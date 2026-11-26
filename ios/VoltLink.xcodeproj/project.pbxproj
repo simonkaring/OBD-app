@@ -28,6 +28,7 @@
 		86909977A627669841C8A52A /* ISO15765Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D4DD320586960CE1B4F0DD /* ISO15765Parser.swift */; };
 		15AD974D6D5358CABB24BD3A /* OBDConnectionProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA85207B1158C8060B33F08 /* OBDConnectionProtocol.swift */; };
 		A886B62157E5D82A9B93B840 /* UDSDiagnosticTroubleCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62390FF05AEB2E6549E290D /* UDSDiagnosticTroubleCode.swift */; };
+		0B4D9C1959C9C1E730DF885A /* voltlink_core.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE990DD2F008E562E4454040 /* voltlink_core.swift */; };
 		8A7736C16FB069A49949F5B6 /* SharedTelemetryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0765617C8DF40413722A6D /* SharedTelemetryStore.swift */; };
 		634D0349796895F4F141C221 /* UnitConversion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4BDB20C61D0AC5A0A5B8AD /* UnitConversion.swift */; };
 		217EB137B537F6CA79DE8EDC /* VoltLinkActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A801A80E1DA56AC9168B353E /* VoltLinkActivityAttributes.swift */; };
@@ -130,6 +131,7 @@
 		39EAF7A92C47F5A337AF35EF /* VoltLinkStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25750A0CA294033C415DAA4E /* VoltLinkStatusWidget.swift */; };
 		AAE7482F93BA7C288DEA11B4 /* VoltLinkWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25C6F42B283AA411669087EB /* VoltLinkWidgets.swift */; };
 		1AA638CE7A53A8C3CE78CB7C /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8B1E0DE4326F9AB1FC7C5080 /* BrandAssets.xcassets */; };
+		CE53C3422479B8507BA6C2DB /* VoltLinkCoreFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB09BD8F2E33049AD6A2A876 /* VoltLinkCoreFFI.xcframework */; };
 		BC45C785AD2B7F3B003D65D4 /* VoltLinkWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = ECE3E7DD5E841251314F7678 /* VoltLinkWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -172,6 +174,7 @@
 		68D4DD320586960CE1B4F0DD /* ISO15765Parser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ISO15765Parser.swift"; sourceTree = "<group>"; };
 		AAA85207B1158C8060B33F08 /* OBDConnectionProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OBDConnectionProtocol.swift"; sourceTree = "<group>"; };
 		A62390FF05AEB2E6549E290D /* UDSDiagnosticTroubleCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UDSDiagnosticTroubleCode.swift"; sourceTree = "<group>"; };
+		EE990DD2F008E562E4454040 /* voltlink_core.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "voltlink_core.swift"; sourceTree = "<group>"; };
 		FB0765617C8DF40413722A6D /* SharedTelemetryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SharedTelemetryStore.swift"; sourceTree = "<group>"; };
 		8A4BDB20C61D0AC5A0A5B8AD /* UnitConversion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UnitConversion.swift"; sourceTree = "<group>"; };
 		A801A80E1DA56AC9168B353E /* VoltLinkActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoltLinkActivityAttributes.swift"; sourceTree = "<group>"; };
@@ -270,6 +273,7 @@
 		25C6F42B283AA411669087EB /* VoltLinkWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoltLinkWidgets.swift"; sourceTree = "<group>"; };
 		215C39D3C9BCA05CB5043C59 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		8B1E0DE4326F9AB1FC7C5080 /* BrandAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "BrandAssets.xcassets"; sourceTree = "<group>"; };
+		BB09BD8F2E33049AD6A2A876 /* VoltLinkCoreFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/VoltLinkCoreFFI.xcframework"; sourceTree = "<group>"; };
 		81F31879437340D5CD6ED968 /* VoltLink.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VoltLink.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1E72342EF5FEED24ED965995 /* VoltLinkUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VoltLinkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		ECE3E7DD5E841251314F7678 /* VoltLinkWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VoltLinkWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -280,6 +284,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CE53C3422479B8507BA6C2DB /* VoltLinkCoreFFI.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -311,6 +316,7 @@
 				ECBE6CA5C8EDA7DD21A43220,
 				3031EBCCEB49F6586C4F19C9,
 				5F94956065094441CE7E6039,
+				BB09BD8F2E33049AD6A2A876,
 				6F7199ED7B63CDA338A0FB82
 			);
 			sourceTree = "<group>";
@@ -357,6 +363,7 @@
 				1E62980071744D1F9CD1F746,
 				7352EE85A9C3C3C2EE801839,
 				DEA064B72C67E675FD07FFDF,
+				2499B7F91BE281DE63BA3F39,
 				B0958EC41404EA033F268740,
 				4ACB777199292DAEADCA2236,
 				7CAD0AB549887EC0F6BD5FC3,
@@ -437,6 +444,14 @@
 				A62390FF05AEB2E6549E290D
 			);
 			path = "OBD";
+			sourceTree = "<group>";
+		};
+		2499B7F91BE281DE63BA3F39 /* RustCore */ = {
+			isa = PBXGroup;
+			children = (
+				EE990DD2F008E562E4454040
+			);
+			path = "RustCore";
 			sourceTree = "<group>";
 		};
 		B0958EC41404EA033F268740 /* Sharing */ = {
@@ -883,6 +898,7 @@
 				86909977A627669841C8A52A /* ISO15765Parser.swift in Sources */,
 				15AD974D6D5358CABB24BD3A /* OBDConnectionProtocol.swift in Sources */,
 				A886B62157E5D82A9B93B840 /* UDSDiagnosticTroubleCode.swift in Sources */,
+				0B4D9C1959C9C1E730DF885A /* voltlink_core.swift in Sources */,
 				8A7736C16FB069A49949F5B6 /* SharedTelemetryStore.swift in Sources */,
 				634D0349796895F4F141C221 /* UnitConversion.swift in Sources */,
 				217EB137B537F6CA79DE8EDC /* VoltLinkActivityAttributes.swift in Sources */,

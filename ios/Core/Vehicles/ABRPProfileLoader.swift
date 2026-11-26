@@ -244,6 +244,14 @@ public struct ABRPGenericVehicleProfile: VehicleProfile {
     /// `1.12*A/2.5-7.16`, `INT16(A:B)*0.1`, `{j:1}`, and two-letter spreadsheet-column tokens
     /// (`ag`, `aa`, `ae`, ...) that address bytes 26 and beyond.
     private func evaluate(equation: String, bytes: [UInt8]) -> Double? {
+        let result = Self.nativeEvaluate(equation: equation, bytes: bytes)
+        CoreShadow.compare(
+            "abrpEvaluate", input: "\(equation) | \(bytes.map { String(format: "%02X", $0) }.joined())", native: result
+        ) { RustCore.abrp(equation, bytes: bytes) }
+        return result
+    }
+
+    static func nativeEvaluate(equation: String, bytes: [UInt8]) -> Double? {
         var expr = equation.trimmingCharacters(in: .whitespacesAndNewlines)
         if expr.isEmpty { return nil }
 
@@ -261,7 +269,7 @@ public struct ABRPGenericVehicleProfile: VehicleProfile {
             let parts = inner.split(separator: ":")
             guard parts.count == 2,
                 let byteIdx = Self.byteIndex(forToken: String(parts[0])),
-                let bitIdx = Int(parts[1]),
+                let bitIdx = Int(parts[1]), (0...7).contains(bitIdx),
                 byteIdx < bytes.count
             else { return nil }
             let isSet = (bytes[byteIdx] & (1 << bitIdx)) != 0

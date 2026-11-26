@@ -74,6 +74,16 @@ def gather_files(directories):
     return sorted(sources), sorted(resources), sorted(catalogs)
 
 
+# Shared Rust core: a static XCFramework linked into the app target only, plus Swift
+# bindings under Core/RustCore that the normal source scan picks up. Both are build
+# outputs of ../core/scripts/build-ios.sh.
+CORE_XCFRAMEWORK = "Frameworks/VoltLinkCoreFFI.xcframework"
+for required in (CORE_XCFRAMEWORK, "Core/RustCore/voltlink_core.swift"):
+    if not os.path.exists(required):
+        raise SystemExit("missing %s: run ../core/scripts/build-ios.sh first" % required)
+core_xcframework_ref = gid("fileref", CORE_XCFRAMEWORK)
+core_xcframework_bf = gid("buildfile:frameworks", CORE_XCFRAMEWORK)
+
 WIDGET_DIR = "Widgets"
 # Activity attributes and the app-group snapshot store compile into both the app and
 # the widget extension; everything under Widgets/ is extension-only.
@@ -154,7 +164,7 @@ def render_groups():
     lines = []
     lines.append("\t\t%s /* Main */ = {\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n" % main_group)
     top = sorted([d for d in groups if d != "." and group_parent.get(d) == "."])
-    children = [groups[d] for d in top] + [products_group]
+    children = [groups[d] for d in top] + [core_xcframework_ref, products_group]
     lines.append(",\n".join("\t\t\t\t%s" % c for c in children))
     lines.append("\n\t\t\t);\n\t\t\tsourceTree = \"<group>\";\n\t\t};\n")
 
@@ -230,6 +240,8 @@ def render_file_references():
     for catalog in app_catalogs + ui_catalogs + widget_catalogs:
         lines.append('\t\t%s /* %s */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "%s"; sourceTree = "<group>"; };\n' % (
             ids_for(catalog)[0], os.path.basename(catalog), os.path.basename(catalog)))
+    lines.append('\t\t%s /* VoltLinkCoreFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "%s"; sourceTree = "<group>"; };\n' % (
+        core_xcframework_ref, CORE_XCFRAMEWORK))
     lines.append('\t\t%s /* %s.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = %s.app; sourceTree = BUILT_PRODUCTS_DIR; };\n' % (
         app_product, PROJECT, PROJECT))
     lines.append('\t\t%s /* %sUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = %sUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };\n' % (
@@ -283,6 +295,8 @@ def render_build_files_with_assets():
     for catalog in widget_catalogs:
         lines.append("\t\t%s /* %s in Resources */ = {isa = PBXBuildFile; fileRef = %s /* %s */; };\n" % (
             widget_catalog_build_ids[catalog], os.path.basename(catalog), ids_for(catalog)[0], os.path.basename(catalog)))
+    lines.append("\t\t%s /* VoltLinkCoreFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = %s /* VoltLinkCoreFFI.xcframework */; };\n" % (
+        core_xcframework_bf, core_xcframework_ref))
     return "".join(lines)
 
 
@@ -663,6 +677,19 @@ content = project_file % (
     app_config_list, PROJECT, configs["app_debug"], configs["app_release"],
     ui_config_list, PROJECT, configs["ui_debug"], configs["ui_release"],
     project_object,
+)
+
+app_frameworks_empty = (
+    "\t\t%s /* Frameworks */ = {\n\t\t\tisa = PBXFrameworksBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t);"
+    % app_frameworks_phase
+)
+if app_frameworks_empty not in content:
+    raise SystemExit("missing app frameworks phase")
+content = content.replace(
+    app_frameworks_empty,
+    app_frameworks_empty.replace(
+        "files = (\n", "files = (\n\t\t\t\t%s /* VoltLinkCoreFFI.xcframework in Frameworks */,\n" % core_xcframework_bf),
+    1,
 )
 
 # ---- Widget extension ---------------------------------------------------------

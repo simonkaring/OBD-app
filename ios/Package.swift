@@ -26,13 +26,20 @@ let package = Package(
         ),
     ],
     targets: [
+        // Shared Rust core; build it with `../core/scripts/build-ios.sh` (gitignored output).
+        .binaryTarget(
+            name: "VoltLinkCoreFFI",
+            path: "Frameworks/VoltLinkCoreFFI.xcframework"
+        ),
         .target(
             name: "VoltLinkEngine",
+            dependencies: ["VoltLinkCoreFFI"],
             path: ".",
             exclude: [
                 "README.md",
                 "build",
                 "docs",
+                "Frameworks",
                 "knowledge",
                 "scratch",
                 "Tools",

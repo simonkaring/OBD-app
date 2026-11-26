@@ -35,6 +35,9 @@ Engineered for Bluetooth Low Energy (BLE) OBD-II adapters—specifically optimiz
 - **macOS Sonoma / Sequoia** with **Xcode 15.0+** or **Xcode 16.0+**
 - **iOS 17.0+** iPhone or Simulator
 - Optional: **Vgate iCar Pro 2S (BLE)** OBD-II adapter (or use built-in **Demo Mode**)
+- **Rust** (rustup) for the shared core: run `../core/scripts/build-ios.sh` once before
+  building or testing, and again after any change under `core/`. It writes the gitignored
+  `Frameworks/VoltLinkCoreFFI.xcframework` and `Core/RustCore/voltlink_core.swift`.
 
 ---
 

@@ -85,3 +85,7 @@ build/
 ruvector.db
 skills-lock.json
 eqa_capture_*.json
+
+# voltlink-core build outputs (core/scripts/build-ios.sh); core/target is ignored in core/.gitignore
+ios/Frameworks/
+ios/Core/RustCore/

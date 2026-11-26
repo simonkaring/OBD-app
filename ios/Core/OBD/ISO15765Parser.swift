@@ -30,6 +30,12 @@ public final class ISO15765Parser: Sendable {
     /// Parses a compact hex string (whitespace is ignored) into bytes. Odd-length or
     /// non-hex input yields an empty array instead of a partially decoded payload.
     public static func hexBytes(_ hex: String) -> [UInt8] {
+        let result = nativeHexBytes(hex)
+        CoreShadow.compare("hexBytes", input: hex, native: result) { RustCore.bytes(hex: hex) }
+        return result
+    }
+
+    fileprivate static func nativeHexBytes(_ hex: String) -> [UInt8] {
         let clean = hex.replacingOccurrences(of: " ", with: "")
             .replacingOccurrences(of: "\r", with: "")
             .replacingOccurrences(of: "\n", with: "")
@@ -60,6 +66,14 @@ public final class ISO15765Parser: Sendable {
     /// Frame no longer clobbers another ECU's in-flight multi-frame message, and an
     /// out-of-order Consecutive Frame invalidates only that ECU's bucket.
     public func assembleISOTPPayloads(_ rawResponse: String) -> [(ecu: String, payload: String)] {
+        let result = nativeAssembleISOTPPayloads(rawResponse)
+        CoreShadow.compare("assembleISOTPPayloads", input: rawResponse, native: result.map { "\($0.ecu)=\($0.payload)" }) {
+            RustCore.payloads(rawResponse).map { "\($0.ecu)=\($0.payload)" }
+        }
+        return result
+    }
+
+    private func nativeAssembleISOTPPayloads(_ rawResponse: String) -> [(ecu: String, payload: String)] {
         let cleanText = cleanELMResponse(rawResponse)
         let lines = cleanText.components(separatedBy: .newlines)
 
@@ -185,21 +199,25 @@ public final class ISO15765Parser: Sendable {
 
 extension String {
     /// Locates `marker` in this (already ISO-TP-assembled) hex string and returns every
-    /// whole byte after it. A trailing odd hex digit (shouldn't normally occur) is dropped
-    /// rather than treated as an error. Shared by every `VehicleProfile`'s decoder so byte
-    /// extraction isn't reimplemented per profile.
+    /// whole byte after it. Whitespace is ignored and a trailing odd hex digit (shouldn't
+    /// normally occur) is dropped; any other non-hex pair yields no bytes. Shared by every
+    /// `VehicleProfile`'s decoder so byte extraction isn't reimplemented per profile.
     func hexBytes(after marker: String) -> [UInt8]? {
+        let result = nativeHexBytes(after: marker)
+        CoreShadow.compare("hexBytesAfter", input: "\(self) | \(marker)", native: result) {
+            RustCore.bytes(hex: self, after: marker)
+        }
+        return result
+    }
+
+    private func nativeHexBytes(after marker: String) -> [UInt8]? {
         // The marker must start on a byte boundary: a plain substring search would match
         // "62F190" inside "A62F190B" at half a byte and shift every value by one byte.
         var index = startIndex
         while distance(from: index, to: endIndex) >= marker.count {
             if self[index...].hasPrefix(marker) {
-                let suffix = self[self.index(index, offsetBy: marker.count)...]
-                let evenCount = suffix.count - suffix.count % 2
-                guard evenCount > 0 else { return [] }
-                return stride(from: 0, to: evenCount, by: 2).compactMap {
-                    UInt8(suffix.dropFirst($0).prefix(2), radix: 16)
-                }
+                let suffix = self[self.index(index, offsetBy: marker.count)...].filter { !$0.isWhitespace }
+                return ISO15765Parser.nativeHexBytes(String(suffix.prefix(suffix.count - suffix.count % 2)))
             }
             index = self.index(index, offsetBy: 2)
         }
