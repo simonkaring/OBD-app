@@ -1,0 +1,30 @@
+[
+  {
+    "name": "odd length",
+    "hex": "ABC",
+    "expected": []
+  },
+  {
+    "name": "non hex",
+    "hex": "ZZ",
+    "expected": []
+  },
+  {
+    "name": "lowercase",
+    "hex": "01ff",
+    "expected": [
+      1,
+      255
+    ]
+  },
+  {
+    "name": "spaces ignored",
+    "hex": "98 33 01 8F",
+    "expected": [
+      152,
+      51,
+      1,
+      143
+    ]
+  }
+]

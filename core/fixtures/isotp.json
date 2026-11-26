@@ -1,0 +1,629 @@
+[
+  {
+    "name": "single frame",
+    "raw": "7E8 03 41 0D 32\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "multi frame trims padding",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r\n7E8 21 E8 00 00 00 00 00 00\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "6201050E7403E8000000"
+      }
+    ]
+  },
+  {
+    "name": "flow control echo ignored",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r\n7E0 30 00 00 00 00 00 00 00\r\n7E8 21 E8 00 00 00 00 00 00\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "6201050E7403E8000000"
+      }
+    ]
+  },
+  {
+    "name": "non-hex chatter skipped",
+    "raw": "NO DATA\r\n7E8 03 41 0D 32\r\nCAN ERROR\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "searching chatter cleaned",
+    "raw": "SEARCHING...\r41 0D 32\r\r>",
+    "expected": [
+      {
+        "ecu": "",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "zero length single frame",
+    "raw": "7E8 00\r\n>",
+    "expected": []
+  },
+  {
+    "name": "29-bit single frame",
+    "raw": "18 DA F1 59 05 62 01 0A 0D 3E\r\n>",
+    "expected": [
+      {
+        "ecu": "18DAF159",
+        "payload": "62010A0D3E"
+      }
+    ]
+  },
+  {
+    "name": "invalid single frame 03 41 0D",
+    "raw": "03 41 0D",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 00 41 0D 32",
+    "raw": "00 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 08 41 0D 32 00 00 00 00 00",
+    "raw": "08 41 0D 32 00 00 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 7E8 03 41 0D",
+    "raw": "7E8 03 41 0D",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 7E8 00 41 0D 32",
+    "raw": "7E8 00 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 7E8 08 41 0D 32 00 00 00 00 00",
+    "raw": "7E8 08 41 0D 32 00 00 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 18 DA F1 59 03 41 0D",
+    "raw": "18 DA F1 59 03 41 0D",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 18 DA F1 59 00 41 0D 32",
+    "raw": "18 DA F1 59 00 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 18 DA F1 59 08 41 0D 32 00 00 00 00 00",
+    "raw": "18 DA F1 59 08 41 0D 32 00 00 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 18DAF159 03 41 0D",
+    "raw": "18DAF159 03 41 0D",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 18DAF159 00 41 0D 32",
+    "raw": "18DAF159 00 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "invalid single frame 18DAF159 08 41 0D 32 00 00 00 00 00",
+    "raw": "18DAF159 08 41 0D 32 00 00 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "single frame ignores trailing padding",
+    "raw": "7E8 03 41 0D 32 AA AA AA AA",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "interrupted multi frame ''",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03",
+    "expected": []
+  },
+  {
+    "name": "interrupted multi frame '\\r7E8 21 E8'",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r7E8 21 E8",
+    "expected": []
+  },
+  {
+    "name": "interrupted multi frame '\\r7E8 21'",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r7E8 21",
+    "expected": []
+  },
+  {
+    "name": "interrupted multi frame '\\r7E8 03 41 0D 32'",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r7E8 03 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "interrupted multi frame '\\r7E8 10 08 62 01 0A 00 00 00\\r7E8 21 11 22'",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r7E8 10 08 62 01 0A 00 00 00\r7E8 21 11 22",
+    "expected": []
+  },
+  {
+    "name": "interrupted multi frame '\\r7E8 62 01 05 E8 00 00 00'",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r7E8 62 01 05 E8 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "invalid first frame 7E8 10",
+    "raw": "7E8 10",
+    "expected": []
+  },
+  {
+    "name": "invalid first frame 7E8 10 0A",
+    "raw": "7E8 10 0A",
+    "expected": []
+  },
+  {
+    "name": "invalid first frame 7E8 10 00 62",
+    "raw": "7E8 10 00 62",
+    "expected": []
+  },
+  {
+    "name": "invalid first frame 7E8 10 01 62",
+    "raw": "7E8 10 01 62",
+    "expected": []
+  },
+  {
+    "name": "orphan or extra consecutive frame '7E8 21 62 01 0A 0D 3E'",
+    "raw": "7E8 21 62 01 0A 0D 3E",
+    "expected": []
+  },
+  {
+    "name": "orphan or extra consecutive frame '21 62 01 0A 0D 3E'",
+    "raw": "21 62 01 0A 0D 3E",
+    "expected": []
+  },
+  {
+    "name": "orphan or extra consecutive frame '7E8 03 41 0D 32\\r7E8 21 00'",
+    "raw": "7E8 03 41 0D 32\r7E8 21 00",
+    "expected": []
+  },
+  {
+    "name": "orphan or extra consecutive frame '7E8 10 08 62 01 0A 0D 3E 00\\r7E8 21 00 00\\r7E8 22 00'",
+    "raw": "7E8 10 08 62 01 0A 0D 3E 00\r7E8 21 00 00\r7E8 22 00",
+    "expected": []
+  },
+  {
+    "name": "orphan or extra consecutive frame '7E8 10 0E 62 01 0A 0D 3E 00\\r7E8 21 00 00 00 00 00 00 00\\r7E8 21 00'",
+    "raw": "7E8 10 0E 62 01 0A 0D 3E 00\r7E8 21 00 00 00 00 00 00 00\r7E8 21 00",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 GG 41 0D 32'",
+    "raw": "7E8 GG 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D GG'",
+    "raw": "7E8 03 41 0D GG",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 32 GG'",
+    "raw": "7E8 03 41 0D 32 GG",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 GG 62 01 0A 00 00 00'",
+    "raw": "7E8 10 GG 62 01 0A 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A GG 00 00\\r7E8 21 11 22'",
+    "raw": "7E8 10 08 62 01 0A GG 00 00\r7E8 21 11 22",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 00 00 00\\r7E8 21 11 GG'",
+    "raw": "7E8 10 08 62 01 0A 00 00 00\r7E8 21 11 GG",
+    "expected": []
+  },
+  {
+    "name": "malformed token '62 01 0A 0D GG'",
+    "raw": "62 01 0A 0D GG",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 F 41 0D 32'",
+    "raw": "7E8 F 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D F'",
+    "raw": "7E8 03 41 0D F",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 32 F'",
+    "raw": "7E8 03 41 0D 32 F",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 F 62 01 0A 00 00 00'",
+    "raw": "7E8 10 F 62 01 0A 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A F 00 00\\r7E8 21 11 22'",
+    "raw": "7E8 10 08 62 01 0A F 00 00\r7E8 21 11 22",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 00 00 00\\r7E8 21 11 F'",
+    "raw": "7E8 10 08 62 01 0A 00 00 00\r7E8 21 11 F",
+    "expected": []
+  },
+  {
+    "name": "malformed token '62 01 0A 0D F'",
+    "raw": "62 01 0A 0D F",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 000 41 0D 32'",
+    "raw": "7E8 000 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 000'",
+    "raw": "7E8 03 41 0D 000",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 32 000'",
+    "raw": "7E8 03 41 0D 32 000",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 000 62 01 0A 00 00 00'",
+    "raw": "7E8 10 000 62 01 0A 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 000 00 00\\r7E8 21 11 22'",
+    "raw": "7E8 10 08 62 01 0A 000 00 00\r7E8 21 11 22",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 00 00 00\\r7E8 21 11 000'",
+    "raw": "7E8 10 08 62 01 0A 00 00 00\r7E8 21 11 000",
+    "expected": []
+  },
+  {
+    "name": "malformed token '62 01 0A 0D 000'",
+    "raw": "62 01 0A 0D 000",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 100 41 0D 32'",
+    "raw": "7E8 100 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 100'",
+    "raw": "7E8 03 41 0D 100",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 32 100'",
+    "raw": "7E8 03 41 0D 32 100",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 100 62 01 0A 00 00 00'",
+    "raw": "7E8 10 100 62 01 0A 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 100 00 00\\r7E8 21 11 22'",
+    "raw": "7E8 10 08 62 01 0A 100 00 00\r7E8 21 11 22",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 00 00 00\\r7E8 21 11 100'",
+    "raw": "7E8 10 08 62 01 0A 00 00 00\r7E8 21 11 100",
+    "expected": []
+  },
+  {
+    "name": "malformed token '62 01 0A 0D 100'",
+    "raw": "62 01 0A 0D 100",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 0x01 41 0D 32'",
+    "raw": "7E8 0x01 41 0D 32",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 0x01'",
+    "raw": "7E8 03 41 0D 0x01",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 03 41 0D 32 0x01'",
+    "raw": "7E8 03 41 0D 32 0x01",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 0x01 62 01 0A 00 00 00'",
+    "raw": "7E8 10 0x01 62 01 0A 00 00 00",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 0x01 00 00\\r7E8 21 11 22'",
+    "raw": "7E8 10 08 62 01 0A 0x01 00 00\r7E8 21 11 22",
+    "expected": []
+  },
+  {
+    "name": "malformed token '7E8 10 08 62 01 0A 00 00 00\\r7E8 21 11 0x01'",
+    "raw": "7E8 10 08 62 01 0A 00 00 00\r7E8 21 11 0x01",
+    "expected": []
+  },
+  {
+    "name": "malformed token '62 01 0A 0D 0x01'",
+    "raw": "62 01 0A 0D 0x01",
+    "expected": []
+  },
+  {
+    "name": "invalid ECU does not discard others '7E8 03 41 0D'",
+    "raw": "7E8 03 41 0D\r7E9 03 41 0D 32",
+    "expected": [
+      {
+        "ecu": "7E9",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "invalid ECU does not discard others '7E8 10 0A 62 01 05 0E 74 03'",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r7E9 03 41 0D 32",
+    "expected": [
+      {
+        "ecu": "7E9",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "invalid ECU does not discard others '7E8 21 00'",
+    "raw": "7E8 21 00\r7E9 03 41 0D 32",
+    "expected": [
+      {
+        "ecu": "7E9",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "invalid ECU does not discard others '7E8 03 41 0D GG'",
+    "raw": "7E8 03 41 0D GG\r7E9 03 41 0D 32",
+    "expected": [
+      {
+        "ecu": "7E9",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "invalid ECU does not discard others '7E8 10 08 62 01 0A 00 00 00\\r7E8 22 11 22'",
+    "raw": "7E8 10 08 62 01 0A 00 00 00\r7E8 22 11 22\r7E9 03 41 0D 32",
+    "expected": [
+      {
+        "ecu": "7E9",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "multiple messages same ECU",
+    "raw": "7E8 10 08 62 01 0A 0D 3E 00\r7E8 21 11 22 AA AA AA AA AA\r7E8 03 41 0D 32\r7E8 10 08 62 01 0A 0D 3E 00\r7E8 21 11 22 AA AA AA AA AA",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "62010A0D3E001122410D3262010A0D3E001122"
+      }
+    ]
+  },
+  {
+    "name": "consecutive frame sequence wraps",
+    "raw": "7E8 10 76 62 01 0A 00 00 00\r7E8 21 00 00 00 00 00 00 00\r7E8 22 00 00 00 00 00 00 00\r7E8 23 00 00 00 00 00 00 00\r7E8 24 00 00 00 00 00 00 00\r7E8 25 00 00 00 00 00 00 00\r7E8 26 00 00 00 00 00 00 00\r7E8 27 00 00 00 00 00 00 00\r7E8 28 00 00 00 00 00 00 00\r7E8 29 00 00 00 00 00 00 00\r7E8 2A 00 00 00 00 00 00 00\r7E8 2B 00 00 00 00 00 00 00\r7E8 2C 00 00 00 00 00 00 00\r7E8 2D 00 00 00 00 00 00 00\r7E8 2E 00 00 00 00 00 00 00\r7E8 2F 00 00 00 00 00 00 00\r7E8 20 00 00 00 00 00 00 00",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "62010A00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      }
+    ]
+  },
+  {
+    "name": "headerless formatted payload",
+    "raw": "62 01 0A 0D 3E\r>",
+    "expected": [
+      {
+        "ecu": "",
+        "payload": "62010A0D3E"
+      }
+    ]
+  },
+  {
+    "name": "29-bit multi frame",
+    "raw": "18 DA F1 59 10 0B 62 01 00 00 00\r\n18 DA F1 59 21 FF 00 02 FF FF AA\r\n>",
+    "expected": [
+      {
+        "ecu": "18DAF159",
+        "payload": "6201000000FF0002FFFFAA"
+      }
+    ]
+  },
+  {
+    "name": "multi ECU broadcast demux",
+    "raw": "7E8 02 43 00\r\n7E9 04 43 01 0A 80\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "4300"
+      },
+      {
+        "ecu": "7E9",
+        "payload": "43010A80"
+      }
+    ]
+  },
+  {
+    "name": "out of order consecutive frame drops message",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r\n7E8 22 FF FF FF FF FF FF\r\n7E8 21 E8 00 00 00 00 00 00\r\n>",
+    "expected": []
+  },
+  {
+    "name": "interleaved multi frame contexts per ECU",
+    "raw": "7E8 10 0A 62 01 05 0E 74 03\r\n7E9 10 09 62 01 0A 0D 3E 00\r\n7E8 21 E8 00 00 00 00 00 00\r\n7E9 21 11 22 33\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "6201050E7403E8000000"
+      },
+      {
+        "ecu": "7E9",
+        "payload": "62010A0D3E00112233"
+      }
+    ]
+  },
+  {
+    "name": "out of order CF invalidates only that ECU",
+    "raw": "7E8 10 0A 62 60 50 01 02 03\n7E8 22 04 05 06 07 00 00 00\n7E9 03 41 0D 32\n>",
+    "expected": [
+      {
+        "ecu": "7E9",
+        "payload": "410D32"
+      }
+    ]
+  },
+  {
+    "name": "two ECUs single and multi",
+    "raw": "7E8 06 41 0D 32 41 0C 32\n7EA 10 08 62 20 01 00 00\n7EA 21 00 00 00 00 00 00\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "410D32410C32"
+      },
+      {
+        "ecu": "7EA",
+        "payload": "6220010000000000"
+      }
+    ]
+  },
+  {
+    "name": "29-bit short single frame invalid",
+    "raw": "18 DA F1 59 06 62 01 0B\r\n>",
+    "expected": []
+  },
+  {
+    "name": "EQA 220210 at 100% AC",
+    "raw": "18 DA F1 59 10 0B 62 02 10 04 00 00\r\n18 DA F1 59 21 40 F4 00 00 00 AA AA\r\n>",
+    "expected": [
+      {
+        "ecu": "18DAF159",
+        "payload": "62021004000040F4000000"
+      }
+    ]
+  },
+  {
+    "name": "EQA truncated multi frame 18 DA F1 59",
+    "raw": "18 DA F1 59 10 0B 62 02 10 04 00 00\r18 DA F1 59 21 39 90\r>",
+    "expected": []
+  },
+  {
+    "name": "EQA truncated multi frame 18DAF159",
+    "raw": "18DAF159 10 0B 62 02 10 04 00 00\r18DAF159 21 39 90\r>",
+    "expected": []
+  },
+  {
+    "name": "EQA inverter 012F",
+    "raw": "18 DA F1 29 05 62 01 2F 01 6F\r\n>",
+    "expected": [
+      {
+        "ecu": "18DAF129",
+        "payload": "62012F016F"
+      }
+    ]
+  },
+  {
+    "name": "MEB 29-bit single token",
+    "raw": "17FE007B 07 62 1E 3D 00 02 49 F0\r\n>",
+    "expected": [
+      {
+        "ecu": "17FE007B",
+        "payload": "621E3D000249F0"
+      }
+    ]
+  },
+  {
+    "name": "MEB charging state",
+    "raw": "17FE007B 04 62 74 48 04\r\n>",
+    "expected": [
+      {
+        "ecu": "17FE007B",
+        "payload": "62744804"
+      }
+    ]
+  },
+  {
+    "name": "BMW i3 SOC",
+    "raw": "607 05 62 DD BC 02 EE\r\n>",
+    "expected": [
+      {
+        "ecu": "607",
+        "payload": "62DDBC02EE"
+      }
+    ]
+  },
+  {
+    "name": "Mach-E multi frame current",
+    "raw": "7E8 10 0A 62 48 F9 FF\r\n7E8 21 9C 00 00 00 00 00\r\n>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "6248F9FF9C0000000000"
+      }
+    ]
+  },
+  {
+    "name": "lowercase header and bytes keep case",
+    "raw": "7e8 03 41 0d 32\r>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "410d32"
+      }
+    ]
+  },
+  {
+    "name": "STOPPED and BUS INIT chatter",
+    "raw": "BUS INIT...\rSTOPPED\r7E8 03 41 0D 32\r>",
+    "expected": [
+      {
+        "ecu": "7E8",
+        "payload": "410D32"
+      }
+    ]
+  }
+]

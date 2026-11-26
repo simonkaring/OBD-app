@@ -1,0 +1,65 @@
+[
+  {
+    "name": "aligned marker",
+    "hex": "62F190AABB",
+    "marker": "62F190",
+    "expected": [
+      170,
+      187
+    ]
+  },
+  {
+    "name": "half-byte match rejected",
+    "hex": "A62F190B",
+    "marker": "62F190",
+    "expected": null
+  },
+  {
+    "name": "half-byte match rejected 2",
+    "hex": "A62F190BAA",
+    "marker": "62F190",
+    "expected": null
+  },
+  {
+    "name": "trailing odd digit dropped",
+    "hex": "626050010203045",
+    "marker": "626050",
+    "expected": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "name": "marker at end",
+    "hex": "62F190",
+    "marker": "62F190",
+    "expected": []
+  },
+  {
+    "name": "marker later on boundary",
+    "hex": "0062F19001",
+    "marker": "62F190",
+    "expected": [
+      1
+    ]
+  },
+  {
+    "name": "whitespace after marker ignored",
+    "hex": "6260500102 0304",
+    "marker": "626050",
+    "expected": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "name": "non-hex pair yields no bytes",
+    "hex": "62F190AAZZ",
+    "marker": "62F190",
+    "expected": []
+  }
+]

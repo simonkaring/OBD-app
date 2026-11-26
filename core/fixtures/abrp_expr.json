@@ -1,0 +1,487 @@
+[
+  {
+    "name": "soc half",
+    "equation": "A*0.5",
+    "bytes": [
+      200
+    ],
+    "expected": 100.0
+  },
+  {
+    "name": "voltage",
+    "equation": "((A*256)+B)*0.1",
+    "bytes": [
+      14,
+      116
+    ],
+    "expected": 370.0
+  },
+  {
+    "name": "shift voltage",
+    "equation": "((A<<8)+B)*0.01",
+    "bytes": [
+      144,
+      136
+    ],
+    "expected": 370.0
+  },
+  {
+    "name": "signed nested",
+    "equation": "((Signed(K)*256)+L)/10",
+    "bytes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      255,
+      156
+    ],
+    "expected": -10.0
+  },
+  {
+    "name": "lower signed",
+    "equation": "-0.01*((signed(C)*256)+D)",
+    "bytes": [
+      0,
+      0,
+      255,
+      156
+    ],
+    "expected": 1.0
+  },
+  {
+    "name": "INT16",
+    "equation": "INT16(A:B)*0.1",
+    "bytes": [
+      128,
+      44
+    ],
+    "expected": -3272.4
+  },
+  {
+    "name": "bit set",
+    "equation": "{A:0}",
+    "bytes": [
+      1
+    ],
+    "expected": 1.0
+  },
+  {
+    "name": "bit clear",
+    "equation": "{A:2}",
+    "bytes": [
+      1
+    ],
+    "expected": 0.0
+  },
+  {
+    "name": "bit and",
+    "equation": "{A:1}&&{A:2}",
+    "bytes": [
+      6
+    ],
+    "expected": 1.0
+  },
+  {
+    "name": "bit and parenthesised",
+    "equation": "({A:1}&&{A:2})",
+    "bytes": [
+      2
+    ],
+    "expected": 0.0
+  },
+  {
+    "name": "bit index above 7",
+    "equation": "{A:8}",
+    "bytes": [
+      255
+    ],
+    "expected": null
+  },
+  {
+    "name": "bit byte out of range",
+    "equation": "{B:0}",
+    "bytes": [
+      1
+    ],
+    "expected": null
+  },
+  {
+    "name": "negated bit",
+    "equation": "!{A:0}",
+    "bytes": [
+      1
+    ],
+    "expected": 0.0
+  },
+  {
+    "name": "comparison unsupported",
+    "equation": "A==6",
+    "bytes": [
+      6
+    ],
+    "expected": null
+  },
+  {
+    "name": "or comparison unsupported",
+    "equation": "(A==6)||(A==8)",
+    "bytes": [
+      6
+    ],
+    "expected": null
+  },
+  {
+    "name": "byte out of range",
+    "equation": "Z",
+    "bytes": [
+      1
+    ],
+    "expected": null
+  },
+  {
+    "name": "no bytes constant",
+    "equation": "1+2",
+    "bytes": [],
+    "expected": 3.0
+  },
+  {
+    "name": "two letter column",
+    "equation": "aa/50",
+    "bytes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      100
+    ],
+    "expected": 2.0
+  },
+  {
+    "name": "two letter shift",
+    "equation": "((aa<<8)+ab)/10",
+    "bytes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      44
+    ],
+    "expected": 30.0
+  },
+  {
+    "name": "lowercase byte",
+    "equation": "((A*256)+b)/100",
+    "bytes": [
+      1,
+      44
+    ],
+    "expected": 3.0
+  },
+  {
+    "name": "zoe soc",
+    "equation": "1.12*A/2.5-7.16",
+    "bytes": [
+      100
+    ],
+    "expected": 37.64
+  },
+  {
+    "name": "big shift",
+    "equation": "((A<<32+B<<16+C<<8+D-150000)/100)*-1",
+    "bytes": [
+      0,
+      2,
+      73,
+      240
+    ],
+    "expected": -0.0
+  },
+  {
+    "name": "three bytes",
+    "equation": "0.001*(A*65536+B*256+C)",
+    "bytes": [
+      1,
+      2,
+      3
+    ],
+    "expected": 66.051
+  },
+  {
+    "name": "offset temp",
+    "equation": "A-40",
+    "bytes": [
+      65
+    ],
+    "expected": 25.0
+  },
+  {
+    "name": "precedence",
+    "equation": "1+2*3",
+    "bytes": [],
+    "expected": 7.0
+  },
+  {
+    "name": "parentheses",
+    "equation": "(1+2)*3",
+    "bytes": [],
+    "expected": 9.0
+  },
+  {
+    "name": "left assoc minus",
+    "equation": "10-4-3",
+    "bytes": [],
+    "expected": 3.0
+  },
+  {
+    "name": "left assoc divide",
+    "equation": "20/5/2",
+    "bytes": [],
+    "expected": 2.0
+  },
+  {
+    "name": "double minus",
+    "equation": "5--3",
+    "bytes": [],
+    "expected": 8.0
+  },
+  {
+    "name": "unary minus group",
+    "equation": "-(2+3)",
+    "bytes": [],
+    "expected": -5.0
+  },
+  {
+    "name": "times negative",
+    "equation": "2*-3",
+    "bytes": [],
+    "expected": -6.0
+  },
+  {
+    "name": "whitespace",
+    "equation": "  1 + 2  ",
+    "bytes": [],
+    "expected": 3.0
+  },
+  {
+    "name": "malformed ''",
+    "equation": "",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '   '",
+    "equation": "   ",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed 'GARBAGE(A;B'",
+    "equation": "GARBAGE(A;B",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1+'",
+    "equation": "1+",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1++'",
+    "equation": "1++",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '()'",
+    "equation": "()",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '2(3)'",
+    "equation": "2(3)",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '(1+2'",
+    "equation": "(1+2",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1+2)'",
+    "equation": "1+2)",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1 2'",
+    "equation": "1 2",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1.2.3'",
+    "equation": "1.2.3",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '*5'",
+    "equation": "*5",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1/0'",
+    "equation": "1/0",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '5/(2-2)'",
+    "equation": "5/(2-2)",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1e3'",
+    "equation": "1e3",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '5%2'",
+    "equation": "5%2",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '.'",
+    "equation": ".",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed 'NaN'",
+    "equation": "NaN",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  },
+  {
+    "name": "malformed '1$'",
+    "equation": "1$",
+    "bytes": [
+      1,
+      2
+    ],
+    "expected": null
+  }
+]
