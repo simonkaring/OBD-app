@@ -1,5 +1,7 @@
 package com.simonkaring.voltlink.core.vehicles
 
+import com.simonkaring.voltlink.core.CoreShadow
+
 /**
  * Byte-math evaluator for ABRP (A Better Routeplanner) PID equations.
  *
@@ -27,7 +29,14 @@ internal object AbrpExpression {
     }
 
     /** Returns null when the equation cannot be evaluated against these bytes. */
-    fun evaluate(equation: String, bytes: ByteArray): Double? {
+    fun evaluate(equation: String, bytes: ByteArray): Double? =
+        nativeEvaluate(equation, bytes).also { result ->
+            CoreShadow.compare("abrpEvaluate", "$equation | ${bytes.joinToString("") { "%02X".format(it) }}", result) {
+                uniffi.voltlink_core.abrpEvaluate(equation, bytes)
+            }
+        }
+
+    private fun nativeEvaluate(equation: String, bytes: ByteArray): Double? {
         var expr = equation.trim()
         if (expr.isEmpty()) return null
 

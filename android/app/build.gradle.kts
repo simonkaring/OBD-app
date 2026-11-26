@@ -1,5 +1,7 @@
+import javax.inject.Inject
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.Test
+import org.gradle.process.ExecOperations
 
 plugins {
     id("com.android.application")
@@ -14,6 +16,8 @@ fun signingValue(name: String): String? =
 android {
     namespace = "com.simonkaring.voltlink"
     compileSdk = 36
+    // cargo-ndk links voltlink-core against this NDK (see buildRustCore below).
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.simonkaring.voltlink"
@@ -67,6 +71,69 @@ android {
     }
 }
 
+/**
+ * Builds the shared Rust core (`../core`) via `core/scripts/build-android.sh`: device
+ * libraries for jniLibs, the UniFFI Kotlin bindings, and a host library that JVM unit
+ * tests load through JNA. Needs Rust, the Android targets and cargo-ndk installed.
+ */
+abstract class BuildRustCore @Inject constructor(private val execOps: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val coreSources: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val script: RegularFileProperty
+
+    @get:Internal
+    abstract val ndkDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val jniLibsDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val kotlinDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val hostLibDir: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        execOps.exec {
+            environment("ANDROID_NDK_HOME", ndkDirectory.get().asFile.absolutePath)
+            commandLine(
+                script.get().asFile.absolutePath,
+                jniLibsDir.get().asFile.absolutePath,
+                kotlinDir.get().asFile.absolutePath,
+                hostLibDir.get().asFile.absolutePath,
+            )
+        }
+    }
+}
+
+val coreDir = rootProject.file("../core")
+val buildRustCore = tasks.register<BuildRustCore>("buildRustCore") {
+    coreSources.from(
+        fileTree(coreDir) { include("Cargo.toml", "Cargo.lock", "*/Cargo.toml", "*/src/**") },
+    )
+    script.set(File(coreDir, "scripts/build-android.sh"))
+    ndkDirectory.set(androidComponents.sdkComponents.ndkDirectory)
+    jniLibsDir.set(layout.buildDirectory.dir("rust/jniLibs"))
+    kotlinDir.set(layout.buildDirectory.dir("rust/kotlin"))
+    hostLibDir.set(layout.buildDirectory.dir("rust/host"))
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.java?.addGeneratedSourceDirectory(buildRustCore, BuildRustCore::kotlinDir)
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(buildRustCore, BuildRustCore::jniLibsDir)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(buildRustCore)
+    systemProperty("jna.library.path", buildRustCore.get().hostLibDir.get().asFile.absolutePath)
+    systemProperty("core.fixtures", File(coreDir, "fixtures").absolutePath)
+}
+
 // The OKF bundle generator lives in the unit-test source set (src/test/.../okf) so it can read
 // the live profiles; these properties tell it where the repository and the asset seeds are.
 // Regenerate with `-Pokf.export=true`, validate with a plain `testDebugUnitTest`.
@@ -106,6 +173,10 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+
+    // UniFFI's Kotlin bindings call voltlink-core through JNA; unit tests need the JVM jar.
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
+    testImplementation("net.java.dev.jna:jna:5.19.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

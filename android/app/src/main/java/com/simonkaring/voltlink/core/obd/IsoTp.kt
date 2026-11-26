@@ -1,5 +1,7 @@
 package com.simonkaring.voltlink.core.obd
 
+import com.simonkaring.voltlink.core.CoreShadow
+
 /**
  * ISO 15765-4 (ISO-TP) frame reassembly for multi-line ELM327 CAN responses.
  *
@@ -30,7 +32,12 @@ object IsoTp {
         assemblePayloads(rawResponse).joinToString("") { it.payload }
 
     /** Parses a compact hex string (whitespace ignored); odd-length or non-hex input yields []. */
-    fun hexBytes(hex: String): ByteArray {
+    fun hexBytes(hex: String): ByteArray =
+        nativeHexBytes(hex).also { result ->
+            CoreShadow.compare("hexBytes", hex, result.toList()) { uniffi.voltlink_core.hexBytes(hex).toList() }
+        }
+
+    private fun nativeHexBytes(hex: String): ByteArray {
         val clean = hex.replace(" ", "").replace("\r", "").replace("\n", "")
         if (clean.length % 2 != 0) return ByteArray(0)
         val result = ByteArray(clean.length / 2)
@@ -48,7 +55,14 @@ object IsoTp {
         var isInvalid = false
     }
 
-    fun assemblePayloads(rawResponse: String): List<EcuPayload> {
+    fun assemblePayloads(rawResponse: String): List<EcuPayload> =
+        nativeAssemblePayloads(rawResponse).also { result ->
+            CoreShadow.compare("assemblePayloads", rawResponse, result) {
+                uniffi.voltlink_core.assembleIsotpPayloads(rawResponse).map { EcuPayload(it.ecu, it.payload) }
+            }
+        }
+
+    private fun nativeAssemblePayloads(rawResponse: String): List<EcuPayload> {
         val lines = cleanElmResponse(rawResponse).split("\n")
         val buckets = LinkedHashMap<String, Bucket>()
 
@@ -158,7 +172,14 @@ object IsoTp {
 }
 
 /** Whole hex bytes following [marker] in an already assembled payload. */
-fun String.hexBytesAfter(marker: String): ByteArray? {
+fun String.hexBytesAfter(marker: String): ByteArray? =
+    nativeHexBytesAfter(marker).also { result ->
+        CoreShadow.compare("hexBytesAfter", "$this | $marker", result?.toList()) {
+            uniffi.voltlink_core.hexBytesAfter(this, marker)?.toList()
+        }
+    }
+
+private fun String.nativeHexBytesAfter(marker: String): ByteArray? {
     // The marker must start on a byte boundary: a plain substring search would match
     // "62F190" inside "A62F190B" at half a byte and shift every value by one byte.
     var index = 0

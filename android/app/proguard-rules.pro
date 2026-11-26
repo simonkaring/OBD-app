@@ -19,3 +19,10 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+# voltlink-core: JNA looks up native methods and structures by name, so neither JNA nor the
+# generated UniFFI bindings may be renamed. JNA's desktop AWT helpers do not exist on Android.
+-keep class com.sun.jna.** { *; }
+-keep class * extends com.sun.jna.** { *; }
+-keep class uniffi.voltlink_core.** { *; }
+-dontwarn java.awt.**

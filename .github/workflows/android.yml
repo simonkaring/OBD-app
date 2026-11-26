@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "core/**"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
+      - "core/**"
       - ".github/workflows/android.yml"
 
 jobs:
@@ -26,6 +28,19 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # The Gradle build compiles the shared Rust core (core/scripts/build-android.sh).
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+          components: clippy, rustfmt
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Rust core checks
+        working-directory: core
+        run: cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
