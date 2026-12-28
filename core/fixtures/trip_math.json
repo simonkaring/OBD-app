@@ -1,0 +1,266 @@
+[
+  {
+    "name": "fresh speed adds distance",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 60,
+      "power_kw": 0,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 1,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "positive power adds energy along with distance",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 60,
+      "power_kw": 36,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 1,
+      "kwh_used": 0.6,
+      "kwh_recovered": 0,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "stale speed adds no distance",
+    "input": {
+      "distance_km": 5,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 60,
+      "power_kw": 0,
+      "has_fresh_speed": false,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 5,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "stale power adds no energy and marks the trip incomplete",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 2,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 60,
+      "power_kw": 11,
+      "has_fresh_speed": true,
+      "has_fresh_power": false,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 1,
+      "kwh_used": 2,
+      "kwh_recovered": 0,
+      "energy_complete": false
+    }
+  },
+  {
+    "name": "profile without power data marks the trip incomplete",
+    "input": {
+      "distance_km": 3,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 0,
+      "power_kw": 0,
+      "has_fresh_speed": true,
+      "has_fresh_power": false,
+      "has_power_data": false,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 3,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": false
+    }
+  },
+  {
+    "name": "regen counts while the car is moving",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 50,
+      "power_kw": -20,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 0.8333333333333334,
+      "kwh_used": 0,
+      "kwh_recovered": 0.3333333333333333,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "regen while parked is ignored",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 0,
+      "power_kw": -20,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "regen with stale speed is ignored and makes energy incomplete",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 50,
+      "power_kw": -20,
+      "has_fresh_speed": false,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": false
+    }
+  },
+  {
+    "name": "charging power is not trip energy",
+    "input": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 60,
+      "speed_kmh": 0,
+      "power_kw": 11,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": true
+    },
+    "expected": {
+      "distance_km": 0,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "a gap of five minutes or more marks energy incomplete",
+    "input": {
+      "distance_km": 3,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": true,
+      "interval_seconds": 600,
+      "speed_kmh": 60,
+      "power_kw": 36,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 3,
+      "kwh_used": 0,
+      "kwh_recovered": 0,
+      "energy_complete": false
+    }
+  },
+  {
+    "name": "zero interval changes nothing",
+    "input": {
+      "distance_km": 3,
+      "kwh_used": 1.5,
+      "kwh_recovered": 0.25,
+      "energy_complete": true,
+      "interval_seconds": 0,
+      "speed_kmh": 100,
+      "power_kw": 50,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 3,
+      "kwh_used": 1.5,
+      "kwh_recovered": 0.25,
+      "energy_complete": true
+    }
+  },
+  {
+    "name": "negative interval changes nothing",
+    "input": {
+      "distance_km": 3,
+      "kwh_used": 1.5,
+      "kwh_recovered": 0.25,
+      "energy_complete": false,
+      "interval_seconds": -5,
+      "speed_kmh": 100,
+      "power_kw": 50,
+      "has_fresh_speed": true,
+      "has_fresh_power": true,
+      "has_power_data": true,
+      "is_charging": false
+    },
+    "expected": {
+      "distance_km": 3,
+      "kwh_used": 1.5,
+      "kwh_recovered": 0.25,
+      "energy_complete": false
+    }
+  }
+]

@@ -11,7 +11,7 @@ use voltlink_core::{
     clean_elm_response, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
     freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
     freeze_frame_unit, hex_bytes, hex_bytes_after, telemetry_is_plausible, trip_export_csv,
-    trip_export_filename, trip_export_gpx, trip_history_summarize,
+    trip_export_filename, trip_export_gpx, trip_history_summarize, trip_math_advance,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -767,6 +767,79 @@ fn freeze_frame() {
         assert_eq!(
             freeze_frame_ordered_values(case.frames.clone()),
             expected,
+            "{}",
+            case.name
+        );
+    }
+}
+
+#[derive(Deserialize)]
+struct TripMathInput {
+    distance_km: f64,
+    kwh_used: f64,
+    kwh_recovered: f64,
+    energy_complete: bool,
+    interval_seconds: f64,
+    speed_kmh: f64,
+    power_kw: f64,
+    has_fresh_speed: bool,
+    has_fresh_power: bool,
+    has_power_data: bool,
+    is_charging: bool,
+}
+
+#[derive(Deserialize)]
+struct TripMathExpected {
+    distance_km: f64,
+    kwh_used: f64,
+    kwh_recovered: f64,
+    energy_complete: bool,
+}
+
+#[derive(Deserialize)]
+struct TripMathCase {
+    name: String,
+    input: TripMathInput,
+    expected: TripMathExpected,
+}
+
+#[test]
+fn trip_math() {
+    for case in load::<TripMathCase>("trip_math.json") {
+        let input = &case.input;
+        let actual = trip_math_advance(
+            input.distance_km,
+            input.kwh_used,
+            input.kwh_recovered,
+            input.energy_complete,
+            input.interval_seconds,
+            input.speed_kmh,
+            input.power_kw,
+            input.has_fresh_speed,
+            input.has_fresh_power,
+            input.has_power_data,
+            input.is_charging,
+        );
+        assert_close(
+            Some(actual.distance_km),
+            Some(case.expected.distance_km),
+            1e-9,
+            &case.name,
+        );
+        assert_close(
+            Some(actual.kwh_used),
+            Some(case.expected.kwh_used),
+            1e-9,
+            &case.name,
+        );
+        assert_close(
+            Some(actual.kwh_recovered),
+            Some(case.expected.kwh_recovered),
+            1e-9,
+            &case.name,
+        );
+        assert_eq!(
+            actual.energy_complete, case.expected.energy_complete,
             "{}",
             case.name
         );

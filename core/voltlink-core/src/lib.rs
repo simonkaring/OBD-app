@@ -9,6 +9,7 @@ mod isotp;
 mod telemetry_plausibility;
 mod trip_export;
 mod trip_history_insights;
+mod trip_math;
 
 pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
@@ -18,6 +19,7 @@ pub use freeze_frame::{FreezeFrameOrderedValue, FreezeFrameSignalKind};
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
 pub use trip_history_insights::{TripHistoryEntry, TripHistorySummary};
+pub use trip_math::TripMathProgress;
 
 uniffi::setup_scaffolding!();
 
@@ -248,4 +250,35 @@ pub fn trip_history_summarize(
     price_per_kwh: f64,
 ) -> TripHistorySummary {
     trip_history_insights::summarize(&trips, since_ms, price_per_kwh)
+}
+
+/// Adds one interval of travel and energy to a trip in progress.
+#[allow(clippy::too_many_arguments)]
+#[uniffi::export]
+pub fn trip_math_advance(
+    distance_km: f64,
+    kwh_used: f64,
+    kwh_recovered: f64,
+    energy_complete: bool,
+    interval_seconds: f64,
+    speed_kmh: f64,
+    power_kw: f64,
+    has_fresh_speed: bool,
+    has_fresh_power: bool,
+    has_power_data: bool,
+    is_charging: bool,
+) -> TripMathProgress {
+    trip_math::advance(
+        distance_km,
+        kwh_used,
+        kwh_recovered,
+        energy_complete,
+        interval_seconds,
+        speed_kmh,
+        power_kw,
+        has_fresh_speed,
+        has_fresh_power,
+        has_power_data,
+        is_charging,
+    )
 }
