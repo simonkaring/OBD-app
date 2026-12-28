@@ -3,9 +3,8 @@ import XCTest
 
 @testable import VoltLinkEngine
 
-/// Runs the shared `core/fixtures` corpus against both the Swift implementation and the
-/// Rust core (voltlink-core). Each case must give the expected value on both, so a
-/// failure names the case and the side that drifted.
+/// Runs the shared `core/fixtures` corpus against the app-facing parser and evaluator
+/// (which delegate to the Rust core). Each failure names the case.
 final class CoreParityTests: XCTestCase {
     private struct Payload: Decodable {
         let ecu: String
@@ -16,6 +15,12 @@ final class CoreParityTests: XCTestCase {
         let name: String
         let raw: String
         let expected: [Payload]
+    }
+
+    private struct CleanCase: Decodable {
+        let name: String
+        let raw: String
+        let expected: String
     }
 
     private struct HexCase: Decodable {
@@ -49,26 +54,30 @@ final class CoreParityTests: XCTestCase {
         XCTAssertFalse(coreVersion().isEmpty)
     }
 
+    func testCleanELMResponse() throws {
+        let parser = ISO15765Parser()
+        for test in try cases("clean_elm_response.json") as [CleanCase] {
+            XCTAssertEqual(parser.cleanELMResponse(test.raw), test.expected, test.name)
+        }
+    }
+
     func testISOTP() throws {
         let parser = ISO15765Parser()
         for test in try cases("isotp.json") as [ISOTPCase] {
             let expected = test.expected.map { "\($0.ecu)=\($0.payload)" }
-            XCTAssertEqual(parser.assembleISOTPPayloads(test.raw).map { "\($0.ecu)=\($0.payload)" }, expected, "swift: \(test.name)")
-            XCTAssertEqual(RustCore.payloads(test.raw).map { "\($0.ecu)=\($0.payload)" }, expected, "rust: \(test.name)")
+            XCTAssertEqual(parser.assembleISOTPPayloads(test.raw).map { "\($0.ecu)=\($0.payload)" }, expected, test.name)
         }
     }
 
     func testHexBytes() throws {
         for test in try cases("hex_bytes.json") as [HexCase] {
-            XCTAssertEqual(ISO15765Parser.hexBytes(test.hex), test.expected, "swift: \(test.name)")
-            XCTAssertEqual(RustCore.bytes(hex: test.hex), test.expected, "rust: \(test.name)")
+            XCTAssertEqual(ISO15765Parser.hexBytes(test.hex), test.expected, test.name)
         }
     }
 
     func testHexBytesAfter() throws {
         for test in try cases("hex_bytes_after.json") as [HexAfterCase] {
-            XCTAssertEqual(test.hex.hexBytes(after: test.marker), test.expected, "swift: \(test.name)")
-            XCTAssertEqual(RustCore.bytes(hex: test.hex, after: test.marker), test.expected, "rust: \(test.name)")
+            XCTAssertEqual(test.hex.hexBytes(after: test.marker), test.expected, test.name)
         }
     }
 

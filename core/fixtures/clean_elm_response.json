@@ -1,0 +1,32 @@
+[
+  {
+    "name": "prompt and crlf",
+    "raw": "41 0D 32\r\n>",
+    "expected": "41 0D 32"
+  },
+  {
+    "name": "searching chatter removed",
+    "raw": "SEARCHING...\r41 0D 32\r\r>",
+    "expected": "41 0D 32"
+  },
+  {
+    "name": "bus init and stopped chatter removed",
+    "raw": "BUS INIT...\rSTOPPED\r7E8 03 41 0D 32\r>",
+    "expected": "7E8 03 41 0D 32"
+  },
+  {
+    "name": "one newline between lines",
+    "raw": "7E8 03 41 0D 32\r\n7E8 21 32 00 00\r>",
+    "expected": "7E8 03 41 0D 32\n7E8 21 32 00 00"
+  },
+  {
+    "name": "trims outer whitespace",
+    "raw": "  7E8 03 41 0D 32  \r\n>",
+    "expected": "7E8 03 41 0D 32"
+  },
+  {
+    "name": "bare prompt",
+    "raw": ">",
+    "expected": ""
+  }
+]

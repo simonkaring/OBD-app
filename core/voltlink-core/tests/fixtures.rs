@@ -3,7 +3,8 @@
 
 use serde::Deserialize;
 use voltlink_core::{
-    EcuPayload, abrp_evaluate, assemble_isotp_payloads, hex_bytes, hex_bytes_after,
+    EcuPayload, abrp_evaluate, assemble_isotp_payloads, clean_elm_response, hex_bytes,
+    hex_bytes_after,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -22,6 +23,13 @@ struct IsoTpCase {
     name: String,
     raw: String,
     expected: Vec<Payload>,
+}
+
+#[derive(Deserialize)]
+struct CleanCase {
+    name: String,
+    raw: String,
+    expected: String,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +67,13 @@ fn isotp() {
             })
             .collect();
         assert_eq!(assemble_isotp_payloads(case.raw), expected, "{}", case.name);
+    }
+}
+
+#[test]
+fn clean_response() {
+    for case in load::<CleanCase>("clean_elm_response.json") {
+        assert_eq!(clean_elm_response(case.raw), case.expected, "{}", case.name);
     }
 }
 

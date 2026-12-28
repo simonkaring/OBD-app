@@ -18,9 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Runs the shared `core/fixtures` corpus against both the Kotlin implementation and the
- * Rust core. Each case must give the expected value on both, so a failure names the
- * case and the side that drifted.
+ * Runs the shared `core/fixtures` corpus against the app-facing parser and evaluator
+ * (which delegate to the Rust core). Each failure names the case.
  */
 class CoreParityTest {
     private fun cases(name: String): List<JsonObject> {
@@ -40,18 +39,20 @@ class CoreParityTest {
     }
 
     @Test
+    fun cleanResponse() {
+        for (case in cases("clean_elm_response.json")) {
+            assertEquals("app: ${case.name()}", case.str("expected"), IsoTp.cleanElmResponse(case.str("raw")))
+        }
+    }
+
+    @Test
     fun isoTp() {
         for (case in cases("isotp.json")) {
             val raw = case.str("raw")
             val expected = case.getValue("expected").jsonArray.map {
                 IsoTp.EcuPayload(it.jsonObject.str("ecu"), it.jsonObject.str("payload"))
             }
-            assertEquals("kotlin: ${case.name()}", expected, IsoTp.assemblePayloads(raw))
-            assertEquals(
-                "rust: ${case.name()}",
-                expected,
-                uniffi.voltlink_core.assembleIsotpPayloads(raw).map { IsoTp.EcuPayload(it.ecu, it.payload) },
-            )
+            assertEquals("app: ${case.name()}", expected, IsoTp.assemblePayloads(raw))
         }
     }
 
@@ -59,8 +60,7 @@ class CoreParityTest {
     fun hexBytes() {
         for (case in cases("hex_bytes.json")) {
             val expected = bytes(case["expected"])
-            assertEquals("kotlin: ${case.name()}", expected, IsoTp.hexBytes(case.str("hex")).toList())
-            assertEquals("rust: ${case.name()}", expected, uniffi.voltlink_core.hexBytes(case.str("hex")).toList())
+            assertEquals("app: ${case.name()}", expected, IsoTp.hexBytes(case.str("hex")).toList())
         }
     }
 
@@ -70,8 +70,7 @@ class CoreParityTest {
             val hex = case.str("hex")
             val marker = case.str("marker")
             val expected = bytes(case["expected"])
-            assertEquals("kotlin: ${case.name()}", expected, hex.hexBytesAfter(marker)?.toList())
-            assertEquals("rust: ${case.name()}", expected, uniffi.voltlink_core.hexBytesAfter(hex, marker)?.toList())
+            assertEquals("app: ${case.name()}", expected, hex.hexBytesAfter(marker)?.toList())
         }
     }
 
