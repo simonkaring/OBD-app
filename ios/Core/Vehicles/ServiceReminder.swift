@@ -92,11 +92,16 @@ public struct ServiceReminderMonitor {
         enabled: Bool,
         at date: Date
     ) -> Bool {
-        guard enabled, remainingKm.isFinite, thresholdKm.isFinite, thresholdKm > 0, remainingKm <= thresholdKm else {
-            return false
-        }
-        guard let lastNotifiedAt else { return true }
-        return date.timeIntervalSince(lastNotifiedAt) >= reminderCooldown
+        RustCore.serviceReminderDecision(
+            remainingKm: remainingKm,
+            thresholdKm: thresholdKm,
+            lastNotifiedAtMs: lastNotifiedAt.map(milliseconds),
+            enabled: enabled,
+            atMs: milliseconds(date))
+    }
+
+    private static func milliseconds(_ date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded(.towardZero))
     }
 
     private static func lastDistanceKey(_ vehicleName: String) -> String {

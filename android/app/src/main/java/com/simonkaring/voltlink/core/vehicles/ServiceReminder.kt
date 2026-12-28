@@ -3,6 +3,7 @@ package com.simonkaring.voltlink.core.vehicles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import uniffi.voltlink_core.serviceReminderShouldRemind
 
 /** The most recent service distance a vehicle profile has reported. */
 data class ServiceIntervalSnapshot(
@@ -52,12 +53,13 @@ class ServiceReminderMonitor(private val store: ServiceReminderStore) {
             lastNotifiedAtMillis: Long?,
             enabled: Boolean,
             atMillis: Long,
-        ): Boolean {
-            if (!enabled || !remainingKm.isFinite() || !thresholdKm.isFinite() || thresholdKm <= 0) return false
-            if (remainingKm > thresholdKm) return false
-            if (lastNotifiedAtMillis == null) return true
-            return atMillis - lastNotifiedAtMillis >= REMINDER_COOLDOWN_MS
-        }
+        ): Boolean = serviceReminderShouldRemind(
+            remainingKm = remainingKm,
+            thresholdKm = thresholdKm,
+            lastNotifiedAtMs = lastNotifiedAtMillis,
+            enabled = enabled,
+            atMs = atMillis,
+        )
     }
 
     private val _thresholdKm = MutableStateFlow(loadThreshold())

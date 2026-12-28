@@ -15,6 +15,7 @@ import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.telemetry.TripMath
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
+import com.simonkaring.voltlink.core.vehicles.ServiceReminderMonitor
 import com.simonkaring.voltlink.data.ChargingSessionRecord
 import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
@@ -487,6 +488,25 @@ class CoreParityTest {
             assertEquals(label, expected.dbl("kwh_used"), actual.kWhUsed, 1e-9)
             assertEquals(label, expected.dbl("kwh_recovered"), actual.kWhRecovered, 1e-9)
             assertEquals(label, expected.getValue("energy_complete").jsonPrimitive.boolean, actual.energyComplete)
+        }
+    }
+
+    @Test
+    fun serviceReminder() {
+        for (case in cases("service_reminder.json")) {
+            val remaining = case.getValue("remaining_km").plausibilityDouble()!!
+            val threshold = case.getValue("threshold_km").plausibilityDouble()!!
+            val lastNotified = case.get("last_notified_at_ms")
+                ?.takeIf { it !is JsonNull }
+                ?.jsonPrimitive?.content?.toLong()
+            val actual = ServiceReminderMonitor.shouldRemind(
+                remainingKm = remaining,
+                thresholdKm = threshold,
+                lastNotifiedAtMillis = lastNotified,
+                enabled = case.getValue("enabled").jsonPrimitive.boolean,
+                atMillis = case.getValue("at_ms").jsonPrimitive.content.toLong(),
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
         }
     }
 }

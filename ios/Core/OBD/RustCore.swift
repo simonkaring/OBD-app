@@ -171,4 +171,19 @@ enum RustCore {
             hasPowerData: hasPowerData,
             isCharging: isCharging)
     }
+
+    static func serviceReminderDecision(
+        remainingKm: Double,
+        thresholdKm: Double,
+        lastNotifiedAtMs: Int64?,
+        enabled: Bool,
+        atMs: Int64
+    ) -> Bool {
+        serviceReminderShouldRemind(
+            remainingKm: remainingKm,
+            thresholdKm: thresholdKm,
+            lastNotifiedAtMs: lastNotifiedAtMs,
+            enabled: enabled,
+            atMs: atMs)
+    }
 }

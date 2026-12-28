@@ -806,4 +806,37 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(actual.energyComplete, expected.energyComplete, test.name)
         }
     }
+
+    private struct ServiceReminderCaseFixture: Decodable {
+        let name: String
+        let remainingKm: FixtureDouble
+        let thresholdKm: FixtureDouble
+        let lastNotifiedAtMs: Int64?
+        let enabled: Bool
+        let atMs: Int64
+        let expected: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case name, enabled, expected
+            case remainingKm = "remaining_km"
+            case thresholdKm = "threshold_km"
+            case lastNotifiedAtMs = "last_notified_at_ms"
+            case atMs = "at_ms"
+        }
+    }
+
+    @MainActor
+    func testServiceReminder() throws {
+        for test in try cases("service_reminder.json") as [ServiceReminderCaseFixture] {
+            let lastNotified = test.lastNotifiedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            let at = Date(timeIntervalSince1970: Double(test.atMs) / 1000)
+            let actual = ServiceReminderMonitor.shouldRemind(
+                remainingKm: test.remainingKm.value,
+                thresholdKm: test.thresholdKm.value,
+                lastNotifiedAt: lastNotified,
+                enabled: test.enabled,
+                at: at)
+            XCTAssertEqual(actual, test.expected, test.name)
+        }
+    }
 }
