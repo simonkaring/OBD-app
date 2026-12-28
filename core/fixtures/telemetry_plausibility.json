@@ -1,0 +1,1142 @@
+[
+  {
+    "expected": true,
+    "name": "speed accepts zero",
+    "update": "speed",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "speed accepts minimum",
+    "update": "speed",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "speed accepts upper bound",
+    "update": "speed",
+    "values": [
+      400
+    ]
+  },
+  {
+    "expected": false,
+    "name": "speed rejects below zero",
+    "update": "speed",
+    "values": [
+      -0.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "speed rejects above range",
+    "update": "speed",
+    "values": [
+      400.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "speed rejects NaN",
+    "update": "speed",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": false,
+    "name": "speed rejects infinity",
+    "update": "speed",
+    "values": [
+      "Infinity"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "power accepts bounds",
+    "update": "power",
+    "values": [
+      0,
+      -1500,
+      1000
+    ]
+  },
+  {
+    "expected": true,
+    "name": "power accepts typical DC",
+    "update": "power",
+    "values": [
+      400,
+      250,
+      100
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects negative voltage",
+    "update": "power",
+    "values": [
+      -0.1,
+      0,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects voltage above range",
+    "update": "power",
+    "values": [
+      1000.1,
+      0,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects current above range",
+    "update": "power",
+    "values": [
+      400,
+      1500.1,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects current below range",
+    "update": "power",
+    "values": [
+      400,
+      -1500.1,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects kW above range",
+    "update": "power",
+    "values": [
+      400,
+      0,
+      1000.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects kW below range",
+    "update": "power",
+    "values": [
+      400,
+      0,
+      -1000.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "power rejects NaN kW",
+    "update": "power",
+    "values": [
+      400,
+      100,
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "pack voltage accepts zero",
+    "update": "packVoltage",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "pack voltage accepts upper bound",
+    "update": "packVoltage",
+    "values": [
+      1000
+    ]
+  },
+  {
+    "expected": false,
+    "name": "pack voltage rejects below zero",
+    "update": "packVoltage",
+    "values": [
+      -1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "pack voltage rejects NaN",
+    "update": "packVoltage",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "pack current accepts lower bound",
+    "update": "packCurrent",
+    "values": [
+      -1500
+    ]
+  },
+  {
+    "expected": true,
+    "name": "pack current accepts upper bound",
+    "update": "packCurrent",
+    "values": [
+      1500
+    ]
+  },
+  {
+    "expected": false,
+    "name": "pack current rejects above range",
+    "update": "packCurrent",
+    "values": [
+      1500.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "pack current rejects NaN",
+    "update": "packCurrent",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "soc accepts zero",
+    "update": "soc",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "soc accepts 100",
+    "update": "soc",
+    "values": [
+      100
+    ]
+  },
+  {
+    "expected": false,
+    "name": "soc rejects below zero",
+    "update": "soc",
+    "values": [
+      -0.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "soc rejects above 100",
+    "update": "soc",
+    "values": [
+      100.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "soc rejects NaN",
+    "update": "soc",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "soh accepts zero",
+    "update": "soh",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "soh accepts 100",
+    "update": "soh",
+    "values": [
+      100
+    ]
+  },
+  {
+    "expected": false,
+    "name": "soh rejects above 100",
+    "update": "soh",
+    "values": [
+      100.1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "battery temp accepts bounds",
+    "update": "batteryTemp",
+    "values": [
+      -50,
+      100,
+      25
+    ]
+  },
+  {
+    "expected": false,
+    "name": "battery temp rejects min below range",
+    "update": "batteryTemp",
+    "values": [
+      -50.1,
+      0,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "battery temp rejects max above range",
+    "update": "batteryTemp",
+    "values": [
+      0,
+      100.1,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "battery temp rejects avg above range",
+    "update": "batteryTemp",
+    "values": [
+      0,
+      0,
+      100.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "battery temp rejects NaN avg",
+    "update": "batteryTemp",
+    "values": [
+      0,
+      0,
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "aux 12V accepts zero",
+    "update": "aux12V",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "aux 12V accepts upper bound",
+    "update": "aux12V",
+    "values": [
+      36
+    ]
+  },
+  {
+    "expected": false,
+    "name": "aux 12V rejects below zero",
+    "update": "aux12V",
+    "values": [
+      -0.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "aux 12V rejects above range",
+    "update": "aux12V",
+    "values": [
+      36.1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "motor stats accepts bounds",
+    "update": "motorStats",
+    "values": [
+      30000,
+      5000
+    ]
+  },
+  {
+    "expected": true,
+    "name": "motor stats accepts negative bounds",
+    "update": "motorStats",
+    "values": [
+      -30000,
+      -5000
+    ]
+  },
+  {
+    "expected": false,
+    "name": "motor stats rejects rpm above range",
+    "update": "motorStats",
+    "values": [
+      30001,
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "name": "motor stats rejects torque above range",
+    "update": "motorStats",
+    "values": [
+      0,
+      5001
+    ]
+  },
+  {
+    "expected": false,
+    "name": "motor stats rejects NaN torque",
+    "update": "motorStats",
+    "values": [
+      0,
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "motor rpm accepts lower bound",
+    "update": "motorRpm",
+    "values": [
+      -30000
+    ]
+  },
+  {
+    "expected": true,
+    "name": "motor rpm accepts upper bound",
+    "update": "motorRpm",
+    "values": [
+      30000
+    ]
+  },
+  {
+    "expected": false,
+    "name": "motor rpm rejects below range",
+    "update": "motorRpm",
+    "values": [
+      -30001
+    ]
+  },
+  {
+    "expected": false,
+    "name": "motor rpm rejects above range",
+    "update": "motorRpm",
+    "values": [
+      30001
+    ]
+  },
+  {
+    "expected": true,
+    "name": "motor torque accepts lower bound",
+    "update": "motorTorque",
+    "values": [
+      -5000
+    ]
+  },
+  {
+    "expected": true,
+    "name": "motor torque accepts upper bound",
+    "update": "motorTorque",
+    "values": [
+      5000
+    ]
+  },
+  {
+    "expected": false,
+    "name": "motor torque rejects above range",
+    "update": "motorTorque",
+    "values": [
+      5001
+    ]
+  },
+  {
+    "expected": true,
+    "name": "hvac power accepts lower bound",
+    "update": "hvacPower",
+    "values": [
+      -50
+    ]
+  },
+  {
+    "expected": true,
+    "name": "hvac power accepts upper bound",
+    "update": "hvacPower",
+    "values": [
+      50
+    ]
+  },
+  {
+    "expected": false,
+    "name": "hvac power rejects below range",
+    "update": "hvacPower",
+    "values": [
+      -50.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "hvac power rejects above range",
+    "update": "hvacPower",
+    "values": [
+      50.1
+    ]
+  },
+  {
+    "acOrDc": "AC",
+    "expected": true,
+    "name": "charging stats accepts missing rate",
+    "update": "chargingStats",
+    "values": [
+      null
+    ]
+  },
+  {
+    "acOrDc": "AC",
+    "expected": true,
+    "name": "charging stats accepts zero rate",
+    "update": "chargingStats",
+    "values": [
+      0
+    ]
+  },
+  {
+    "acOrDc": "DC",
+    "expected": true,
+    "name": "charging stats accepts upper bound",
+    "update": "chargingStats",
+    "values": [
+      600
+    ]
+  },
+  {
+    "acOrDc": "DC",
+    "expected": false,
+    "name": "charging stats rejects negative rate",
+    "update": "chargingStats",
+    "values": [
+      -0.1
+    ]
+  },
+  {
+    "acOrDc": "DC",
+    "expected": false,
+    "name": "charging stats rejects above range",
+    "update": "chargingStats",
+    "values": [
+      600.1
+    ]
+  },
+  {
+    "acOrDc": "DC",
+    "expected": false,
+    "name": "charging stats rejects NaN rate",
+    "update": "chargingStats",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "fuel level accepts zero",
+    "update": "fuelLevel",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "fuel level accepts 100",
+    "update": "fuelLevel",
+    "values": [
+      100
+    ]
+  },
+  {
+    "expected": false,
+    "name": "fuel level rejects above 100",
+    "update": "fuelLevel",
+    "values": [
+      100.1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "throttle accepts zero",
+    "update": "throttlePosition",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "throttle accepts 100",
+    "update": "throttlePosition",
+    "values": [
+      100
+    ]
+  },
+  {
+    "expected": false,
+    "name": "throttle rejects below zero",
+    "update": "throttlePosition",
+    "values": [
+      -1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "engine load accepts zero",
+    "update": "engineLoad",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "engine load accepts 100",
+    "update": "engineLoad",
+    "values": [
+      100
+    ]
+  },
+  {
+    "expected": false,
+    "name": "engine load rejects above 100",
+    "update": "engineLoad",
+    "values": [
+      101
+    ]
+  },
+  {
+    "expected": true,
+    "name": "coolant temp accepts lower bound",
+    "update": "coolantTemp",
+    "values": [
+      -50
+    ]
+  },
+  {
+    "expected": true,
+    "name": "coolant temp accepts upper bound",
+    "update": "coolantTemp",
+    "values": [
+      250
+    ]
+  },
+  {
+    "expected": false,
+    "name": "coolant temp rejects above range",
+    "update": "coolantTemp",
+    "values": [
+      250.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "coolant temp rejects NaN",
+    "update": "coolantTemp",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "name": "intake air temp accepts lower bound",
+    "update": "intakeAirTemp",
+    "values": [
+      -50
+    ]
+  },
+  {
+    "expected": true,
+    "name": "intake air temp accepts upper bound",
+    "update": "intakeAirTemp",
+    "values": [
+      200
+    ]
+  },
+  {
+    "expected": false,
+    "name": "intake air temp rejects above range",
+    "update": "intakeAirTemp",
+    "values": [
+      200.1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "ambient temp accepts lower bound",
+    "update": "ambientAirTemp",
+    "values": [
+      -60
+    ]
+  },
+  {
+    "expected": true,
+    "name": "ambient temp accepts upper bound",
+    "update": "ambientAirTemp",
+    "values": [
+      80
+    ]
+  },
+  {
+    "expected": false,
+    "name": "ambient temp rejects below range",
+    "update": "ambientAirTemp",
+    "values": [
+      -60.1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "ambient temp rejects above range",
+    "update": "ambientAirTemp",
+    "values": [
+      80.1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "maf accepts zero",
+    "update": "maf",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "maf accepts upper bound",
+    "update": "maf",
+    "values": [
+      700
+    ]
+  },
+  {
+    "expected": false,
+    "name": "maf rejects above range",
+    "update": "maf",
+    "values": [
+      701
+    ]
+  },
+  {
+    "expected": true,
+    "name": "manifold pressure accepts zero",
+    "update": "manifoldPressure",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "manifold pressure accepts upper bound",
+    "update": "manifoldPressure",
+    "values": [
+      500
+    ]
+  },
+  {
+    "expected": false,
+    "name": "manifold pressure rejects above range",
+    "update": "manifoldPressure",
+    "values": [
+      501
+    ]
+  },
+  {
+    "expected": true,
+    "name": "oil temp accepts lower bound",
+    "update": "oilTemp",
+    "values": [
+      -50
+    ]
+  },
+  {
+    "expected": true,
+    "name": "oil temp accepts upper bound",
+    "update": "oilTemp",
+    "values": [
+      250
+    ]
+  },
+  {
+    "expected": false,
+    "name": "oil temp rejects above range",
+    "update": "oilTemp",
+    "values": [
+      250.1
+    ]
+  },
+  {
+    "expected": true,
+    "name": "timing advance accepts lower bound",
+    "update": "timingAdvance",
+    "values": [
+      -70
+    ]
+  },
+  {
+    "expected": true,
+    "name": "timing advance accepts upper bound",
+    "update": "timingAdvance",
+    "values": [
+      70
+    ]
+  },
+  {
+    "expected": false,
+    "name": "timing advance rejects above range",
+    "update": "timingAdvance",
+    "values": [
+      71
+    ]
+  },
+  {
+    "expected": true,
+    "name": "barometric pressure accepts zero",
+    "update": "barometricPressure",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "barometric pressure accepts upper bound",
+    "update": "barometricPressure",
+    "values": [
+      300
+    ]
+  },
+  {
+    "expected": false,
+    "name": "barometric pressure rejects above range",
+    "update": "barometricPressure",
+    "values": [
+      301
+    ]
+  },
+  {
+    "expected": true,
+    "name": "vehicle range accepts zero",
+    "update": "vehicleRange",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "name": "vehicle range accepts upper bound",
+    "update": "vehicleRange",
+    "values": [
+      1000
+    ]
+  },
+  {
+    "expected": false,
+    "name": "vehicle range rejects below zero",
+    "update": "vehicleRange",
+    "values": [
+      -1
+    ]
+  },
+  {
+    "expected": false,
+    "name": "vehicle range rejects NaN",
+    "update": "vehicleRange",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "frontLeftWheelSpeed",
+    "name": "front left wheel speed accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      400
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "frontLeftWheelSpeed",
+    "name": "front left wheel speed rejects above range",
+    "update": "communityMetric",
+    "values": [
+      401
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "frontRightWheelSpeed",
+    "name": "front right wheel speed rejects below zero",
+    "update": "communityMetric",
+    "values": [
+      -1
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "rearLeftWheelSpeed",
+    "name": "rear left wheel speed accepts zero",
+    "update": "communityMetric",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "rearRightWheelSpeed",
+    "name": "rear right wheel speed rejects NaN",
+    "update": "communityMetric",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "longitudinalAcceleration",
+    "name": "longitudinal acceleration accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      10
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "longitudinalAcceleration",
+    "name": "longitudinal acceleration rejects above range",
+    "update": "communityMetric",
+    "values": [
+      10.1
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "lateralAcceleration",
+    "name": "lateral acceleration accepts lower bound",
+    "update": "communityMetric",
+    "values": [
+      -10
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "lateralAcceleration",
+    "name": "lateral acceleration rejects below range",
+    "update": "communityMetric",
+    "values": [
+      -10.1
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "yawRate",
+    "name": "yaw rate accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      10
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "yawRate",
+    "name": "yaw rate rejects above range",
+    "update": "communityMetric",
+    "values": [
+      10.1
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "steeringAngle",
+    "name": "steering angle accepts lower bound",
+    "update": "communityMetric",
+    "values": [
+      -3600
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "steeringAngle",
+    "name": "steering angle accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      3600
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "steeringAngle",
+    "name": "steering angle rejects above range",
+    "update": "communityMetric",
+    "values": [
+      3601
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "brakeCylinderPressure",
+    "name": "brake cylinder pressure accepts lower bound",
+    "update": "communityMetric",
+    "values": [
+      -500
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "brakeCylinderPressure",
+    "name": "brake cylinder pressure rejects above range",
+    "update": "communityMetric",
+    "values": [
+      501
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "vacuumBrakePressure",
+    "name": "vacuum brake pressure accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      500
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "vacuumBrakePressure",
+    "name": "vacuum brake pressure rejects below range",
+    "update": "communityMetric",
+    "values": [
+      -501
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "aux12VHighDefinition",
+    "name": "aux 12V high definition accepts zero",
+    "update": "communityMetric",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "aux12VHighDefinition",
+    "name": "aux 12V high definition rejects above range",
+    "update": "communityMetric",
+    "values": [
+      36.1
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "converterRequestedVoltage",
+    "name": "converter requested voltage accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      36
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "converterRequestedVoltage",
+    "name": "converter requested voltage rejects NaN",
+    "update": "communityMetric",
+    "values": [
+      "NaN"
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "serviceDistance",
+    "name": "service distance accepts zero",
+    "update": "communityMetric",
+    "values": [
+      0
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "serviceDistance",
+    "name": "service distance accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      65535
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "serviceDistance",
+    "name": "service distance rejects above range",
+    "update": "communityMetric",
+    "values": [
+      65536
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "driveUnitTemp",
+    "name": "drive unit temp accepts lower bound",
+    "update": "communityMetric",
+    "values": [
+      -50
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "driveUnitTemp",
+    "name": "drive unit temp rejects above range",
+    "update": "communityMetric",
+    "values": [
+      250.1
+    ]
+  },
+  {
+    "expected": true,
+    "metric": "motorTemp",
+    "name": "motor temp accepts upper bound",
+    "update": "communityMetric",
+    "values": [
+      250
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "motorTemp",
+    "name": "motor temp rejects above range",
+    "update": "communityMetric",
+    "values": [
+      251
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "instantEfficiency",
+    "name": "community metric without bounds is rejected",
+    "update": "communityMetric",
+    "values": [
+      50
+    ]
+  },
+  {
+    "expected": false,
+    "metric": "speed",
+    "name": "non-community speed metric is rejected",
+    "update": "communityMetric",
+    "values": [
+      100
+    ]
+  },
+  {
+    "expected": true,
+    "name": "generic pid is always plausible",
+    "update": "genericPid",
+    "values": []
+  }
+]

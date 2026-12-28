@@ -3,9 +3,10 @@
 
 use serde::Deserialize;
 use voltlink_core::{
-    ChargingCurvePoint, EcuPayload, abrp_evaluate, assemble_isotp_payloads,
-    charging_observed_taper_slope, charging_projected_power_kw, charging_seconds_to_target,
-    clean_elm_response, hex_bytes, hex_bytes_after,
+    ChargingCurvePoint, CommunityMetric, EcuPayload, TelemetryCheck, abrp_evaluate,
+    assemble_isotp_payloads, charging_observed_taper_slope, charging_projected_power_kw,
+    charging_seconds_to_target, clean_elm_response, hex_bytes, hex_bytes_after,
+    telemetry_is_plausible,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -200,5 +201,123 @@ fn charging_time_estimator() {
             case.observed_curve.iter().map(|p| p.point()).collect();
         let actual = charging_observed_taper_slope(curve);
         assert_close(actual, case.expected, 1e-9, &case.name);
+    }
+}
+
+#[derive(Deserialize)]
+struct PlausibilityCase {
+    name: String,
+    update: String,
+    values: Vec<serde_json::Value>,
+    metric: Option<String>,
+    expected: bool,
+}
+
+fn fixture_double(value: &serde_json::Value) -> f64 {
+    match value {
+        serde_json::Value::Number(number) => number.as_f64().unwrap(),
+        serde_json::Value::String(text) => match text.as_str() {
+            "NaN" => f64::NAN,
+            "Infinity" => f64::INFINITY,
+            "-Infinity" => f64::NEG_INFINITY,
+            other => panic!("unknown number text {other}"),
+        },
+        other => panic!("expected a number, got {other}"),
+    }
+}
+
+fn community_metric(metric: &str) -> CommunityMetric {
+    match metric {
+        "frontLeftWheelSpeed" => CommunityMetric::FrontLeftWheelSpeed,
+        "frontRightWheelSpeed" => CommunityMetric::FrontRightWheelSpeed,
+        "rearLeftWheelSpeed" => CommunityMetric::RearLeftWheelSpeed,
+        "rearRightWheelSpeed" => CommunityMetric::RearRightWheelSpeed,
+        "longitudinalAcceleration" => CommunityMetric::LongitudinalAcceleration,
+        "lateralAcceleration" => CommunityMetric::LateralAcceleration,
+        "yawRate" => CommunityMetric::YawRate,
+        "steeringAngle" => CommunityMetric::SteeringAngle,
+        "brakeCylinderPressure" => CommunityMetric::BrakeCylinderPressure,
+        "vacuumBrakePressure" => CommunityMetric::VacuumBrakePressure,
+        "aux12VHighDefinition" => CommunityMetric::Aux12VHighDefinition,
+        "converterRequestedVoltage" => CommunityMetric::ConverterRequestedVoltage,
+        "serviceDistance" => CommunityMetric::ServiceDistance,
+        "driveUnitTemp" => CommunityMetric::DriveUnitTemp,
+        "motorTemp" => CommunityMetric::MotorTemp,
+        _ => CommunityMetric::Other,
+    }
+}
+
+fn telemetry_check(case: &PlausibilityCase) -> TelemetryCheck {
+    let number = |index: usize| {
+        fixture_double(
+            case.values
+                .get(index)
+                .unwrap_or_else(|| panic!("{}: missing value {index}", case.name)),
+        )
+    };
+    match case.update.as_str() {
+        "speed" => TelemetryCheck::Speed { value: number(0) },
+        "power" => TelemetryCheck::Power {
+            voltage: number(0),
+            current: number(1),
+            power_kw: number(2),
+        },
+        "packVoltage" => TelemetryCheck::PackVoltage { value: number(0) },
+        "packCurrent" => TelemetryCheck::PackCurrent { value: number(0) },
+        "soc" => TelemetryCheck::Soc { value: number(0) },
+        "soh" => TelemetryCheck::Soh { value: number(0) },
+        "batteryTemp" => TelemetryCheck::BatteryTemp {
+            min: number(0),
+            max: number(1),
+            avg: number(2),
+        },
+        "aux12V" => TelemetryCheck::Aux12V { value: number(0) },
+        "motorStats" => TelemetryCheck::MotorStats {
+            rpm: number(0),
+            torque: number(1),
+        },
+        "motorRpm" => TelemetryCheck::MotorRpm { value: number(0) },
+        "motorTorque" => TelemetryCheck::MotorTorque { value: number(0) },
+        "hvacPower" => TelemetryCheck::HvacPower { value: number(0) },
+        "chargingStats" => TelemetryCheck::ChargingStats {
+            kw_rate: match case.values.first() {
+                None | Some(serde_json::Value::Null) => None,
+                Some(value) => Some(fixture_double(value)),
+            },
+        },
+        "genericPid" => TelemetryCheck::GenericPid,
+        "fuelLevel" => TelemetryCheck::FuelLevel { value: number(0) },
+        "throttlePosition" => TelemetryCheck::ThrottlePosition { value: number(0) },
+        "engineLoad" => TelemetryCheck::EngineLoad { value: number(0) },
+        "coolantTemp" => TelemetryCheck::CoolantTemp { value: number(0) },
+        "intakeAirTemp" => TelemetryCheck::IntakeAirTemp { value: number(0) },
+        "ambientAirTemp" => TelemetryCheck::AmbientAirTemp { value: number(0) },
+        "maf" => TelemetryCheck::Maf { value: number(0) },
+        "manifoldPressure" => TelemetryCheck::ManifoldPressure { value: number(0) },
+        "oilTemp" => TelemetryCheck::OilTemp { value: number(0) },
+        "timingAdvance" => TelemetryCheck::TimingAdvance { value: number(0) },
+        "barometricPressure" => TelemetryCheck::BarometricPressure { value: number(0) },
+        "vehicleRange" => TelemetryCheck::VehicleRange { value: number(0) },
+        "communityMetric" => TelemetryCheck::CommunityMetric {
+            metric: community_metric(
+                case.metric
+                    .as_deref()
+                    .unwrap_or_else(|| panic!("{}: missing metric", case.name)),
+            ),
+            value: number(0),
+        },
+        other => panic!("unknown update {other}"),
+    }
+}
+
+#[test]
+fn telemetry_plausibility() {
+    for case in load::<PlausibilityCase>("telemetry_plausibility.json") {
+        assert_eq!(
+            telemetry_is_plausible(telemetry_check(&case)),
+            case.expected,
+            "{}",
+            case.name
+        );
     }
 }

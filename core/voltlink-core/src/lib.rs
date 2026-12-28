@@ -4,8 +4,10 @@
 mod abrp_expr;
 mod charging_time_estimator;
 mod isotp;
+mod telemetry_plausibility;
 
 pub use charging_time_estimator::ChargingCurvePoint;
+pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 
 uniffi::setup_scaffolding!();
 
@@ -120,4 +122,10 @@ pub fn charging_projected_power_kw(
 #[uniffi::export]
 pub fn charging_observed_taper_slope(curve: Vec<ChargingCurvePoint>) -> Option<f64> {
     charging_time_estimator::observed_taper_slope(&curve)
+}
+
+/// True when every value in a decoded telemetry update is finite and plausible.
+#[uniffi::export]
+pub fn telemetry_is_plausible(update: TelemetryCheck) -> bool {
+    telemetry_plausibility::is_plausible(&update)
 }
