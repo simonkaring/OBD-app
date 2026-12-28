@@ -3,16 +3,19 @@
 
 use serde::Deserialize;
 use voltlink_core::{
-    ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, EcuPayload,
-    FreezeFrameOrderedValue, FreezeFrameSignalKind, TelemetryCheck, TripExportData,
-    TripExportSample, TripHistoryEntry, abrp_evaluate, assemble_isotp_payloads,
-    charging_average_power_kw, charging_export_csv, charging_export_filename,
-    charging_observed_taper_slope, charging_power_update, charging_projected_power_kw,
-    charging_seconds_to_target, clean_elm_response, freeze_frame_command, freeze_frame_decode,
-    freeze_frame_display, freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse,
-    freeze_frame_pid, freeze_frame_unit, hex_bytes, hex_bytes_after,
-    service_reminder_should_remind, telemetry_is_plausible, trip_export_csv, trip_export_filename,
-    trip_export_gpx, trip_history_summarize, trip_math_advance,
+    ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, DistanceSystem,
+    EcuPayload, FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale, TelemetryCheck,
+    TemperatureScale, TripExportData, TripExportSample, TripHistoryEntry, abrp_evaluate,
+    assemble_isotp_payloads, charging_average_power_kw, charging_export_csv,
+    charging_export_filename, charging_observed_taper_slope, charging_power_update,
+    charging_projected_power_kw, charging_seconds_to_target, clean_elm_response,
+    freeze_frame_command, freeze_frame_decode, freeze_frame_display, freeze_frame_label,
+    freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid, freeze_frame_unit,
+    hex_bytes, hex_bytes_after, service_reminder_should_remind, telemetry_is_plausible,
+    trip_export_csv, trip_export_filename, trip_export_gpx, trip_history_summarize,
+    trip_math_advance, units_distance_symbol, units_distance_value, units_efficiency_symbol,
+    units_efficiency_value, units_power_symbol, units_power_value, units_speed_symbol,
+    units_speed_value, units_temperature_symbol, units_temperature_value,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -888,5 +891,129 @@ fn charging_session_math() {
             fixture_double(&case.elapsed_seconds),
         );
         assert_close(actual, case.expected, 1e-9, &case.name);
+    }
+}
+
+fn distance_system(name: &str) -> DistanceSystem {
+    match name {
+        "kilometers" => DistanceSystem::Kilometers,
+        "miles" => DistanceSystem::Miles,
+        other => panic!("unknown distance unit {other}"),
+    }
+}
+
+fn temperature_scale(name: &str) -> TemperatureScale {
+    match name {
+        "celsius" => TemperatureScale::Celsius,
+        "fahrenheit" => TemperatureScale::Fahrenheit,
+        other => panic!("unknown temperature unit {other}"),
+    }
+}
+
+fn power_scale(name: &str) -> PowerScale {
+    match name {
+        "kilowatts" => PowerScale::Kilowatts,
+        "horsepower" => PowerScale::Horsepower,
+        other => panic!("unknown power unit {other}"),
+    }
+}
+
+#[derive(Deserialize)]
+struct UnitValueCase {
+    name: String,
+    unit: String,
+    expected: f64,
+    #[serde(flatten)]
+    values: std::collections::HashMap<String, f64>,
+}
+
+impl UnitValueCase {
+    fn value(&self, key: &str) -> f64 {
+        *self
+            .values
+            .get(key)
+            .unwrap_or_else(|| panic!("{}: missing {key}", self.name))
+    }
+}
+
+#[derive(Deserialize)]
+struct UnitSymbolCase {
+    name: String,
+    distance_unit: String,
+    temperature_unit: String,
+    power_unit: String,
+    distance: String,
+    speed: String,
+    temperature: String,
+    power: String,
+    efficiency: String,
+}
+
+#[derive(Deserialize)]
+struct UnitsFixture {
+    distance: Vec<UnitValueCase>,
+    speed: Vec<UnitValueCase>,
+    temperature: Vec<UnitValueCase>,
+    power: Vec<UnitValueCase>,
+    efficiency: Vec<UnitValueCase>,
+    symbols: Vec<UnitSymbolCase>,
+}
+
+#[test]
+fn units() {
+    let path = format!("{}/../fixtures/units.json", env!("CARGO_MANIFEST_DIR"));
+    let fixture: UnitsFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for case in &fixture.distance {
+        let actual = units_distance_value(case.value("kilometers"), distance_system(&case.unit));
+        assert_close(Some(actual), Some(case.expected), 1e-9, &case.name);
+    }
+    for case in &fixture.speed {
+        let actual = units_speed_value(
+            case.value("kilometers_per_hour"),
+            distance_system(&case.unit),
+        );
+        assert_close(Some(actual), Some(case.expected), 1e-9, &case.name);
+    }
+    for case in &fixture.temperature {
+        let actual = units_temperature_value(case.value("celsius"), temperature_scale(&case.unit));
+        assert_close(Some(actual), Some(case.expected), 1e-9, &case.name);
+    }
+    for case in &fixture.power {
+        let actual = units_power_value(case.value("kilowatts"), power_scale(&case.unit));
+        assert_close(Some(actual), Some(case.expected), 1e-9, &case.name);
+    }
+    for case in &fixture.efficiency {
+        let actual = units_efficiency_value(
+            case.value("kilowatt_hours_per_100_kilometers"),
+            distance_system(&case.unit),
+        );
+        assert_close(Some(actual), Some(case.expected), 1e-9, &case.name);
+    }
+    for case in &fixture.symbols {
+        let distance = distance_system(&case.distance_unit);
+        let temperature = temperature_scale(&case.temperature_unit);
+        let power = power_scale(&case.power_unit);
+        assert_eq!(
+            units_distance_symbol(distance),
+            case.distance,
+            "{}",
+            case.name
+        );
+        assert_eq!(units_speed_symbol(distance), case.speed, "{}", case.name);
+        assert_eq!(
+            units_temperature_symbol(temperature),
+            case.temperature,
+            "{}",
+            case.name
+        );
+        assert_eq!(units_power_symbol(power), case.power, "{}", case.name);
+        assert_eq!(
+            units_efficiency_symbol(distance),
+            case.efficiency,
+            "{}",
+            case.name
+        );
     }
 }

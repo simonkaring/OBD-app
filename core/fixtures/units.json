@@ -1,0 +1,53 @@
+{
+  "distance": [
+    { "name": "kilometres unchanged", "kilometers": 160.9344, "unit": "kilometers", "expected": 160.9344 },
+    { "name": "one hundred miles", "kilometers": 160.9344, "unit": "miles", "expected": 100.0 },
+    { "name": "negative kilometres to miles", "kilometers": -32.18688, "unit": "miles", "expected": -20.0 },
+    { "name": "zero", "kilometers": 0, "unit": "miles", "expected": 0.0 }
+  ],
+  "speed": [
+    { "name": "kilometres per hour unchanged", "kilometers_per_hour": 100, "unit": "kilometers", "expected": 100.0 },
+    { "name": "one hundred km/h in mph", "kilometers_per_hour": 100, "unit": "miles", "expected": 62.13711922373339 },
+    { "name": "zero", "kilometers_per_hour": 0, "unit": "miles", "expected": 0.0 }
+  ],
+  "temperature": [
+    { "name": "celsius unchanged", "celsius": 20, "unit": "celsius", "expected": 20.0 },
+    { "name": "freezing point", "celsius": 0, "unit": "fahrenheit", "expected": 32.0 },
+    { "name": "boiling point", "celsius": 100, "unit": "fahrenheit", "expected": 212.0 },
+    { "name": "twenty below", "celsius": -20, "unit": "fahrenheit", "expected": -4.0 }
+  ],
+  "power": [
+    { "name": "kilowatts unchanged", "kilowatts": 100, "unit": "kilowatts", "expected": 100.0 },
+    { "name": "one hundred kilowatts in horsepower", "kilowatts": 100, "unit": "horsepower", "expected": 134.10220888438076 },
+    { "name": "negative regen power", "kilowatts": -11, "unit": "horsepower", "expected": -14.751242977281885 }
+  ],
+  "efficiency": [
+    { "name": "per hundred kilometres unchanged", "kilowatt_hours_per_100_kilometers": 18.5, "unit": "kilometers", "expected": 18.5 },
+    { "name": "per hundred miles", "kilowatt_hours_per_100_kilometers": 10, "unit": "miles", "expected": 16.09344 },
+    { "name": "negative consumption", "kilowatt_hours_per_100_kilometers": -5, "unit": "miles", "expected": -8.04672 }
+  ],
+  "symbols": [
+    {
+      "name": "metric",
+      "distance_unit": "kilometers",
+      "temperature_unit": "celsius",
+      "power_unit": "kilowatts",
+      "distance": "km",
+      "speed": "km/h",
+      "temperature": "°C",
+      "power": "kW",
+      "efficiency": "kWh/100km"
+    },
+    {
+      "name": "imperial distance and power",
+      "distance_unit": "miles",
+      "temperature_unit": "fahrenheit",
+      "power_unit": "horsepower",
+      "distance": "mi",
+      "speed": "mph",
+      "temperature": "°F",
+      "power": "hp",
+      "efficiency": "kWh/100mi"
+    }
+  ]
+}

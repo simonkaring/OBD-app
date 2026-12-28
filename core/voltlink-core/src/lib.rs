@@ -12,6 +12,7 @@ mod telemetry_plausibility;
 mod trip_export;
 mod trip_history_insights;
 mod trip_math;
+mod units;
 
 pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
@@ -22,6 +23,7 @@ pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
 pub use trip_history_insights::{TripHistoryEntry, TripHistorySummary};
 pub use trip_math::TripMathProgress;
+pub use units::{DistanceSystem, PowerScale, TemperatureScale};
 
 uniffi::setup_scaffolding!();
 
@@ -276,6 +278,66 @@ pub fn trip_history_summarize(
     price_per_kwh: f64,
 ) -> TripHistorySummary {
     trip_history_insights::summarize(&trips, since_ms, price_per_kwh)
+}
+
+/// Kilometres in the selected distance unit.
+#[uniffi::export]
+pub fn units_distance_value(kilometers: f64, unit: DistanceSystem) -> f64 {
+    units::distance_value(kilometers, unit)
+}
+
+/// Kilometres per hour in the selected speed unit.
+#[uniffi::export]
+pub fn units_speed_value(kilometers_per_hour: f64, unit: DistanceSystem) -> f64 {
+    units::speed_value(kilometers_per_hour, unit)
+}
+
+/// Celsius in the selected temperature unit.
+#[uniffi::export]
+pub fn units_temperature_value(celsius: f64, unit: TemperatureScale) -> f64 {
+    units::temperature_value(celsius, unit)
+}
+
+/// Kilowatts in the selected power unit.
+#[uniffi::export]
+pub fn units_power_value(kilowatts: f64, unit: PowerScale) -> f64 {
+    units::power_value(kilowatts, unit)
+}
+
+/// Kilowatt-hours per 100 km in the selected distance unit.
+#[uniffi::export]
+pub fn units_efficiency_value(kilowatt_hours_per_100_kilometers: f64, unit: DistanceSystem) -> f64 {
+    units::efficiency_value(kilowatt_hours_per_100_kilometers, unit)
+}
+
+/// Symbol for a distance or speed unit.
+#[uniffi::export]
+pub fn units_distance_symbol(unit: DistanceSystem) -> String {
+    units::distance_symbol(unit)
+}
+
+/// Symbol for a speed unit.
+#[uniffi::export]
+pub fn units_speed_symbol(unit: DistanceSystem) -> String {
+    units::speed_symbol(unit)
+}
+
+/// Symbol for a temperature unit.
+#[uniffi::export]
+pub fn units_temperature_symbol(unit: TemperatureScale) -> String {
+    units::temperature_symbol(unit)
+}
+
+/// Symbol for a power unit.
+#[uniffi::export]
+pub fn units_power_symbol(unit: PowerScale) -> String {
+    units::power_symbol(unit)
+}
+
+/// Unit label for consumption, e.g. `kWh/100mi`.
+#[uniffi::export]
+pub fn units_efficiency_symbol(unit: DistanceSystem) -> String {
+    units::efficiency_symbol(unit)
 }
 
 /// Adds one interval of travel and energy to a trip in progress.
