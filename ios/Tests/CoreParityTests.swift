@@ -83,16 +83,11 @@ final class CoreParityTests: XCTestCase {
 
     func testABRPEvaluate() throws {
         for test in try cases("abrp_expr.json") as [ABRPCase] {
-            let results = [
-                ("swift", ABRPGenericVehicleProfile.nativeEvaluate(equation: test.equation, bytes: test.bytes)),
-                ("rust", RustCore.abrp(test.equation, bytes: test.bytes)),
-            ]
-            for (side, actual) in results {
-                if let expected = test.expected, let actual {
-                    XCTAssertEqual(actual, expected, accuracy: 1e-9, "\(side): \(test.name)")
-                } else {
-                    XCTAssertEqual(actual, test.expected, "\(side): \(test.name)")
-                }
+            let actual = ABRPGenericVehicleProfile.evaluate(equation: test.equation, bytes: test.bytes)
+            if let expected = test.expected, let actual {
+                XCTAssertEqual(actual, expected, accuracy: 1e-9, test.name)
+            } else {
+                XCTAssertEqual(actual, test.expected, test.name)
             }
         }
     }

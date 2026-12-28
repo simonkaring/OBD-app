@@ -80,15 +80,11 @@ class CoreParityTest {
             val equation = case.str("equation")
             val input = bytes(case["bytes"])!!.toByteArray()
             val expected = case.getValue("expected").jsonPrimitive.doubleOrNull
-            for ((side, actual) in listOf(
-                "kotlin" to AbrpExpression.evaluate(equation, input),
-                "rust" to uniffi.voltlink_core.abrpEvaluate(equation, input),
-            )) {
-                if (expected == null || actual == null) {
-                    assertEquals("$side: ${case.name()}", expected, actual)
-                } else {
-                    assertEquals("$side: ${case.name()}", expected, actual, 1e-9)
-                }
+            val actual = AbrpExpression.evaluate(equation, input)
+            if (expected == null || actual == null) {
+                assertEquals("app: ${case.name()}", expected, actual)
+            } else {
+                assertEquals("app: ${case.name()}", expected, actual, 1e-9)
             }
         }
     }

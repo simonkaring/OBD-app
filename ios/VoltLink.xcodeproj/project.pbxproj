@@ -23,7 +23,6 @@
 		BE28E003F2DC1B242AC344C0 /* OKFDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE27FCB0AB412011524530BE /* OKFDocument.swift */; };
 		957617C2BC4E931047E5903E /* TripLocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B102133ACBEA165E70DD9800 /* TripLocationManager.swift */; };
 		21D15E48590C9ABEF79FBEDF /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E2980F26EA8FFA188CF116 /* NotificationService.swift */; };
-		1C4238EF257614E4B08C8A13 /* CoreShadow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1D7F45F233D3939E187872 /* CoreShadow.swift */; };
 		0DAE288380AA0BC8129A300B /* DTCCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D572D2D769EAD5E4820E7A4E /* DTCCode.swift */; };
 		60D1361C6AD6F802964657BA /* FreezeFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE894CA2D9684E3FA4A9DE1E /* FreezeFrame.swift */; };
 		86909977A627669841C8A52A /* ISO15765Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D4DD320586960CE1B4F0DD /* ISO15765Parser.swift */; };
@@ -171,7 +170,6 @@
 		FE27FCB0AB412011524530BE /* OKFDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OKFDocument.swift"; sourceTree = "<group>"; };
 		B102133ACBEA165E70DD9800 /* TripLocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TripLocationManager.swift"; sourceTree = "<group>"; };
 		A1E2980F26EA8FFA188CF116 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotificationService.swift"; sourceTree = "<group>"; };
-		7D1D7F45F233D3939E187872 /* CoreShadow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoreShadow.swift"; sourceTree = "<group>"; };
 		D572D2D769EAD5E4820E7A4E /* DTCCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DTCCode.swift"; sourceTree = "<group>"; };
 		FE894CA2D9684E3FA4A9DE1E /* FreezeFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FreezeFrame.swift"; sourceTree = "<group>"; };
 		68D4DD320586960CE1B4F0DD /* ISO15765Parser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ISO15765Parser.swift"; sourceTree = "<group>"; };
@@ -441,7 +439,6 @@
 		DEA064B72C67E675FD07FFDF /* OBD */ = {
 			isa = PBXGroup;
 			children = (
-				7D1D7F45F233D3939E187872,
 				D572D2D769EAD5E4820E7A4E,
 				FE894CA2D9684E3FA4A9DE1E,
 				68D4DD320586960CE1B4F0DD,
@@ -899,7 +896,6 @@
 				BE28E003F2DC1B242AC344C0 /* OKFDocument.swift in Sources */,
 				957617C2BC4E931047E5903E /* TripLocationManager.swift in Sources */,
 				21D15E48590C9ABEF79FBEDF /* NotificationService.swift in Sources */,
-				1C4238EF257614E4B08C8A13 /* CoreShadow.swift in Sources */,
 				0DAE288380AA0BC8129A300B /* DTCCode.swift in Sources */,
 				60D1361C6AD6F802964657BA /* FreezeFrame.swift in Sources */,
 				86909977A627669841C8A52A /* ISO15765Parser.swift in Sources */,
