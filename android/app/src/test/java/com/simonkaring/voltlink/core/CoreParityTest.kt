@@ -18,7 +18,11 @@ import com.simonkaring.voltlink.core.telemetry.TripMath
 import com.simonkaring.voltlink.core.units.UnitConversion
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
 import com.simonkaring.voltlink.core.vehicles.CommunityPidContribution
+import com.simonkaring.voltlink.core.vehicles.Powertrain
 import com.simonkaring.voltlink.core.vehicles.ServiceReminderMonitor
+import com.simonkaring.voltlink.core.vehicles.TelemetrySupport
+import com.simonkaring.voltlink.core.vehicles.VehicleCatalog
+import com.simonkaring.voltlink.core.vehicles.VehicleModelEntry
 import com.simonkaring.voltlink.data.ChargingSessionRecord
 import com.simonkaring.voltlink.data.DistanceUnit
 import com.simonkaring.voltlink.data.PowerUnit
@@ -718,6 +722,128 @@ class CoreParityTest {
                 expected.getValue("is_charging").jsonPrimitive.boolean,
                 actual.isCharging,
             )
+        }
+    }
+
+    private fun catalogEntry(case: JsonObject): VehicleModelEntry =
+        VehicleModelEntry(
+            id = case.str("id"),
+            brandName = case.str("brand_name"),
+            modelName = case.str("model_name"),
+            years = case.str("years"),
+            powertrain = when (case.str("powertrain")) {
+                "ev" -> Powertrain.EV
+                "phev" -> Powertrain.PHEV
+                else -> Powertrain.ICE
+            },
+            batteryCapacityKWh = case.dbl("battery_capacity_kwh"),
+            profileId = VehicleCatalog.profileFor(case.str("profile_id")),
+            telemetrySupport = when (case.str("telemetry_support")) {
+                "verified" -> TelemetrySupport.VERIFIED
+                "community" -> TelemetrySupport.COMMUNITY
+                else -> TelemetrySupport.GENERIC
+            },
+            estimatedRangeKm = case.optionalDbl("estimated_range_km"),
+            notes = case.strOrNull("notes"),
+            modelFamilyId = case.strOrNull("model_family_id"),
+            modelFamilyName = case.strOrNull("model_family_name"),
+            variantDisplayName = case.strOrNull("variant_display_name"),
+        )
+
+    private fun JsonObject.strOrNull(key: String): String? {
+        val element = get(key)
+        return if (element == null || element is JsonNull) null else element.jsonPrimitive.content
+    }
+
+    @Test
+    fun vehicleCatalog() {
+        val fixture = fixture("vehicle_catalog.json")
+        val defaults = fixture.getValue("defaults").jsonObject
+        assertEquals(catalogEntry(defaults.getValue("default_model").jsonObject), VehicleCatalog.defaultModel)
+        assertEquals(catalogEntry(defaults.getValue("eqa_obdb_model").jsonObject), VehicleCatalog.eqaOBDbModel)
+        assertEquals(catalogEntry(defaults.getValue("generic_ev_model").jsonObject), VehicleCatalog.genericEVModel)
+
+        for (case in fixture.getValue("years").jsonArray.map { it.jsonObject }) {
+            val model = VehicleCatalog.genericEVModel.copy(years = case.str("label"))
+            assertEquals(
+                "app: ${case.name()}",
+                case.getValue("expected").jsonArray.map { it.jsonPrimitive.int },
+                model.modelYears(case.getValue("latest_year").jsonPrimitive.int),
+            )
+        }
+
+        val models = fixture.getValue("models").jsonObject.mapValues { catalogEntry(it.value.jsonObject) }
+        for (case in fixture.getValue("queries").jsonArray.map { it.jsonObject }) {
+            val model = models.getValue(case.str("model"))
+            assertEquals(
+                "app: ${case.name()}",
+                case.getValue("expected").jsonPrimitive.boolean,
+                model.matchesCatalogQuery(case.str("query")),
+            )
+        }
+
+        for (case in fixture.getValue("parse").jsonArray.map { it.jsonObject }) {
+            val brands = VehicleCatalog.parse(case.str("json"))
+            val label = "app: ${case.name()}"
+            assertEquals(
+                label,
+                case.getValue("expected_brand_ids").jsonArray.map { it.jsonPrimitive.content },
+                brands.map { it.id },
+            )
+            val models = brands.flatMap { brand -> brand.models }
+            assertEquals(
+                label,
+                case.getValue("expected_model_ids").jsonArray.map { it.jsonPrimitive.content },
+                models.map { it.id },
+            )
+            assertEquals(
+                label,
+                VehicleCatalog.genericEVModel,
+                models.first { it.id == VehicleCatalog.genericEVModel.id },
+            )
+        }
+
+        for (case in fixture.getValue("families").jsonArray.map { it.jsonObject }) {
+            val label = "app: ${case.name()}"
+            val families = VehicleCatalog.modelFamilies(
+                case.getValue("models").jsonArray.map { catalogEntry(it.jsonObject) },
+            )
+            val expected = case.getValue("expected").jsonArray.map { it.jsonObject }
+            assertEquals(label, expected.map { it.str("id") }, families.map { it.id })
+            for ((family, item) in families.zip(expected)) {
+                assertEquals(label, item.str("name"), family.name)
+                assertEquals(
+                    label,
+                    item.getValue("variant_ids").jsonArray.map { it.jsonPrimitive.content },
+                    family.variants.map { it.id },
+                )
+                assertEquals(
+                    label,
+                    item.getValue("model_years").jsonArray.map { it.jsonPrimitive.int },
+                    family.modelYears,
+                )
+            }
+        }
+
+        for (case in fixture.getValue("profile_options").jsonArray.map { it.jsonObject }) {
+            val options = VehicleCatalog.profileOptions(
+                case.getValue("models").jsonArray.map { catalogEntry(it.jsonObject) },
+                case.strOrNull("selected_model_id"),
+                VehicleCatalog.profileFor(case.str("current_profile_id")),
+            )
+            assertEquals(
+                "app: ${case.name()}",
+                case.getValue("expected_ids").jsonArray.map { it.jsonPrimitive.content },
+                options.map { it.id },
+            )
+        }
+
+        for (case in fixture.getValue("profile_alternatives").jsonArray.map { it.jsonObject }) {
+            val profile = VehicleCatalog.profileFor(case.str("profile_id"))
+            val expected = case.getValue("expected").jsonArray.map {
+                VehicleCatalog.profileFor(it.jsonPrimitive.content)
+            }
+            assertEquals("app: ${case.name()}", expected, VehicleCatalog.profileAlternatives(profile))
         }
     }
 }

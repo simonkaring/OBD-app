@@ -25,15 +25,7 @@ public struct VehicleProfilePickerSheet: View {
             return byPowertrain
         } else {
             return byPowertrain.filter { brand in
-                brand.name.localizedCaseInsensitiveContains(brandSearchText)
-                    || brand.modelFamilies.contains { family in
-                        family.name.localizedCaseInsensitiveContains(brandSearchText)
-                            || family.variants.contains { variant in
-                                variant.resolvedVariantDisplayName.localizedCaseInsensitiveContains(brandSearchText)
-                                    || variant.modelName.localizedCaseInsensitiveContains(brandSearchText)
-                                    || variant.years.localizedCaseInsensitiveContains(brandSearchText)
-                            }
-                    }
+                brand.models.contains { $0.matchesCatalogQuery(brandSearchText) }
             }
         }
     }
@@ -156,12 +148,7 @@ private struct VehicleModelPickerView: View {
             return families
         } else {
             return families.filter { family in
-                family.name.localizedCaseInsensitiveContains(modelSearchText)
-                    || family.variants.contains {
-                        $0.modelName.localizedCaseInsensitiveContains(modelSearchText)
-                            || $0.resolvedVariantDisplayName.localizedCaseInsensitiveContains(modelSearchText)
-                            || $0.years.localizedCaseInsensitiveContains(modelSearchText)
-                    }
+                family.variants.contains { $0.matchesCatalogQuery(modelSearchText) }
             }
         }
     }

@@ -239,4 +239,51 @@ enum RustCore {
             notes: notes,
             entries: entries)
     }
+
+    static func catalogDefaultModel() -> VehicleCatalogModel {
+        vehicleCatalogDefaultModel()
+    }
+
+    static func catalogEqaObdbModel() -> VehicleCatalogModel {
+        vehicleCatalogEqaObdbModel()
+    }
+
+    static func catalogGenericEvModel() -> VehicleCatalogModel {
+        vehicleCatalogGenericEvModel()
+    }
+
+    static func catalogParse(_ json: String) -> [VehicleCatalogBrand] {
+        vehicleCatalogParse(json: json)
+    }
+
+    static func catalogModelYears(years: String, latestYear: Int) -> [Int] {
+        vehicleCatalogModelYears(years: years, latestYear: Int32(latestYear)).map(Int.init)
+    }
+
+    static func catalogFamilyYears(years: [String], latestYear: Int) -> [Int] {
+        vehicleCatalogFamilyYears(years: years, latestYear: Int32(latestYear)).map(Int.init)
+    }
+
+    static func catalogMatchesQuery(model: VehicleCatalogModel, query: String, latestYear: Int) -> Bool {
+        vehicleCatalogMatchesQuery(model: model, query: query, latestYear: Int32(latestYear))
+    }
+
+    static func catalogModelFamilies(models: [VehicleCatalogModel]) -> [VehicleCatalogFamily] {
+        vehicleCatalogModelFamilies(models: models)
+    }
+
+    static func catalogProfileOptions(
+        models: [VehicleCatalogModel],
+        selectedModelID: String?,
+        currentProfileID: String
+    ) -> [VehicleCatalogModel] {
+        vehicleCatalogProfileOptions(
+            models: models,
+            selectedModelId: selectedModelID,
+            currentProfileId: currentProfileID)
+    }
+
+    static func catalogProfileAlternatives(profileID: String) -> [String] {
+        vehicleCatalogProfileAlternatives(profileId: profileID)
+    }
 }

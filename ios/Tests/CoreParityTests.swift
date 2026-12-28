@@ -1247,4 +1247,223 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(actual.isCharging, expected.isCharging, test.name)
         }
     }
+
+    private struct CatalogModelFixture: Decodable {
+        let id: String
+        let brandName: String
+        let modelName: String
+        let years: String
+        let powertrain: String
+        let batteryCapacityKwh: Double
+        let profileId: String
+        let telemetrySupport: String
+        let estimatedRangeKm: Double?
+        let notes: String?
+        let modelFamilyId: String?
+        let modelFamilyName: String?
+        let variantDisplayName: String?
+    }
+
+    private struct CatalogYearFixtureCase: Decodable {
+        let name: String
+        let label: String
+        let latestYear: Int
+        let expected: [Int]
+    }
+
+    private struct CatalogQueryFixtureCase: Decodable {
+        let name: String
+        let model: String
+        let query: String
+        let latestYear: Int
+        let expected: Bool
+    }
+
+    private struct CatalogExpectedFamilyFixture: Decodable {
+        let id: String
+        let name: String
+        let variantIds: [String]
+        let modelYears: [Int]
+    }
+
+    private struct CatalogFamilyFixtureCase: Decodable {
+        let name: String
+        let models: [CatalogModelFixture]
+        let latestYear: Int
+        let expected: [CatalogExpectedFamilyFixture]
+    }
+
+    private struct CatalogProfileOptionFixtureCase: Decodable {
+        let name: String
+        let models: [CatalogModelFixture]
+        let selectedModelId: String?
+        let currentProfileId: String
+        let expectedIds: [String]
+    }
+
+    private struct CatalogAlternativesFixtureCase: Decodable {
+        let name: String
+        let profileId: String
+        let expected: [String]
+    }
+
+    private struct CatalogParseFixtureCase: Decodable {
+        let name: String
+        let json: String
+        let expectedBrandIds: [String]
+        let expectedModelIds: [String]
+    }
+
+    private struct CatalogDefaultsFixture: Decodable {
+        let defaultModel: CatalogModelFixture
+        let eqaObdbModel: CatalogModelFixture
+        let genericEvModel: CatalogModelFixture
+    }
+
+    private struct VehicleCatalogFixture: Decodable {
+        let years: [CatalogYearFixtureCase]
+        let models: [String: CatalogModelFixture]
+        let queries: [CatalogQueryFixtureCase]
+        let defaults: CatalogDefaultsFixture
+        let parse: [CatalogParseFixtureCase]
+        let families: [CatalogFamilyFixtureCase]
+        let profileOptions: [CatalogProfileOptionFixtureCase]
+        let profileAlternatives: [CatalogAlternativesFixtureCase]
+    }
+
+    private func catalogFixture() throws -> VehicleCatalogFixture {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/vehicle_catalog.json")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(VehicleCatalogFixture.self, from: Data(contentsOf: url))
+    }
+
+    private func catalogEntry(_ fixture: CatalogModelFixture) -> VehicleModelEntry {
+        VehicleModelEntry(
+            id: fixture.id,
+            brandName: fixture.brandName,
+            modelName: fixture.modelName,
+            years: fixture.years,
+            powertrain: {
+                switch fixture.powertrain {
+                case "ev": return .ev
+                case "phev": return .phev
+                default: return .ice
+                }
+            }(),
+            batteryCapacityKWh: fixture.batteryCapacityKwh,
+            profileID: VehicleProfileID(rawValue: fixture.profileId) ?? .genericEV,
+            telemetrySupport: {
+                switch fixture.telemetrySupport {
+                case "verified": return .verified
+                case "community": return .community
+                default: return .generic
+                }
+            }(),
+            estimatedRangeKm: fixture.estimatedRangeKm,
+            notes: fixture.notes,
+            modelFamilyID: fixture.modelFamilyId,
+            modelFamilyName: fixture.modelFamilyName,
+            variantDisplayName: fixture.variantDisplayName)
+    }
+
+    private func catalogRustModel(_ fixture: CatalogModelFixture) -> VehicleCatalogModel {
+        let entry = catalogEntry(fixture)
+        return VehicleCatalogModel(
+            id: entry.id,
+            brandName: entry.brandName,
+            modelName: entry.modelName,
+            years: entry.years,
+            powertrain: {
+                switch entry.powertrain {
+                case .ev: return .ev
+                case .phev: return .phev
+                case .ice: return .ice
+                }
+            }(),
+            batteryCapacityKwh: entry.batteryCapacityKWh,
+            profileId: entry.profileID.rawValue,
+            telemetrySupport: {
+                switch entry.telemetrySupport {
+                case .verified: return .verified
+                case .community: return .community
+                case .generic: return .generic
+                }
+            }(),
+            estimatedRangeKm: entry.estimatedRangeKm,
+            notes: entry.notes,
+            modelFamilyId: entry.modelFamilyID,
+            modelFamilyName: entry.modelFamilyName,
+            variantDisplayName: entry.variantDisplayName)
+    }
+
+    func testVehicleCatalog() throws {
+        let fixture = try catalogFixture()
+
+        XCTAssertEqual(VehicleCatalog.defaultModel, catalogEntry(fixture.defaults.defaultModel))
+        XCTAssertEqual(VehicleCatalog.eqaOBDbModel, catalogEntry(fixture.defaults.eqaObdbModel))
+        XCTAssertEqual(VehicleCatalog.genericEVModel, catalogEntry(fixture.defaults.genericEvModel))
+
+        for test in fixture.years {
+            let entry = VehicleModelEntry(
+                id: "test",
+                brandName: "Test",
+                modelName: "Test",
+                years: test.label,
+                powertrain: .ev,
+                batteryCapacityKWh: 0,
+                profileID: .genericEV)
+            XCTAssertEqual(entry.modelYears(through: test.latestYear), test.expected, test.name)
+        }
+
+        for test in fixture.queries {
+            guard let model = fixture.models[test.model] else {
+                XCTFail("\(test.name): unknown model \(test.model)")
+                continue
+            }
+            XCTAssertEqual(
+                catalogEntry(model).matchesCatalogQuery(test.query),
+                test.expected,
+                test.name)
+        }
+
+        for test in fixture.parse {
+            let brands = RustCore.catalogParse(test.json)
+            XCTAssertEqual(brands.map(\.id), test.expectedBrandIds, test.name)
+            let models = brands.flatMap(\.models)
+            XCTAssertEqual(models.map(\.id), test.expectedModelIds, test.name)
+            XCTAssertEqual(
+                models.first { $0.id == RustCore.catalogGenericEvModel().id },
+                RustCore.catalogGenericEvModel(),
+                test.name)
+        }
+
+        for test in fixture.families {
+            let families = VehicleCatalog.modelFamilies(for: test.models.map(catalogEntry))
+            XCTAssertEqual(families.map(\.id), test.expected.map(\.id), test.name)
+            for (family, expected) in zip(families, test.expected) {
+                XCTAssertEqual(family.name, expected.name, test.name)
+                XCTAssertEqual(family.variants.map(\.id), expected.variantIds, test.name)
+                XCTAssertEqual(family.modelYears, expected.modelYears, test.name)
+            }
+        }
+
+        for test in fixture.profileOptions {
+            let options = RustCore.catalogProfileOptions(
+                models: test.models.map(catalogRustModel),
+                selectedModelID: test.selectedModelId,
+                currentProfileID: test.currentProfileId)
+            XCTAssertEqual(options.map(\.id), test.expectedIds, test.name)
+        }
+
+        for test in fixture.profileAlternatives {
+            let profile = try XCTUnwrap(VehicleProfileID(rawValue: test.profileId), test.name)
+            XCTAssertEqual(
+                VehicleCatalog.profileAlternatives(for: profile).map(\.rawValue),
+                test.expected,
+                test.name)
+        }
+    }
 }

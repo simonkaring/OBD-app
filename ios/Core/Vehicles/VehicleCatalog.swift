@@ -87,19 +87,16 @@ public struct VehicleModelEntry: Identifiable, Hashable, Codable, Sendable {
 
     /// Expand the catalog's year labels, preserving gaps such as "2023, 2025".
     /// Open-ended entries include the next model year; closed ranges stay exact.
-    public func modelYears(through latestYear: Int = Calendar.current.component(.year, from: .now) + 1) -> [Int] {
-        var result = Set<Int>()
-        // Hand-maintained entries may append a qualification, e.g. "2021 · experimental".
-        for segment in years.components(separatedBy: "·")[0].components(separatedBy: ",") {
-            let label = segment.filter { !$0.isWhitespace }.replacingOccurrences(of: "–", with: "-")
-            guard label.range(of: #"^[0-9]{4}(-[0-9]{4}|\+)?$"#, options: .regularExpression) != nil,
-                let first = Int(label.prefix(4))
-            else { return [] }
-            let last = label.hasSuffix("+") ? max(first, latestYear) : Int(label.suffix(4))!
-            guard first <= last, last <= 9999 else { return [] }
-            result.formUnion(first...last)
-        }
-        return result.sorted(by: >)
+    public func modelYears(through latestYear: Int = VehicleCatalog.latestModelYear) -> [Int] {
+        RustCore.catalogModelYears(years: years, latestYear: latestYear)
+    }
+
+    /// Matches a free-text query against brand, family, model, variant name and model year.
+    public func matchesCatalogQuery(_ query: String) -> Bool {
+        RustCore.catalogMatchesQuery(
+            model: rustModel,
+            query: query,
+            latestYear: VehicleCatalog.latestModelYear)
     }
 }
 
@@ -109,7 +106,9 @@ public struct VehicleModelFamily: Identifiable, Hashable, Sendable {
     public let variants: [VehicleModelEntry]
 
     public var modelYears: [Int] {
-        Set(variants.flatMap { $0.modelYears() }).sorted(by: >)
+        RustCore.catalogFamilyYears(
+            years: variants.map(\.years),
+            latestYear: VehicleCatalog.latestModelYear)
     }
 
     public func variants(forModelYear year: Int) -> [VehicleModelEntry] {
@@ -133,14 +132,12 @@ public struct VehicleBrand: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-private struct VehicleCatalogContainer: Codable {
-    let version: String?
-    let source: String?
-    let brands: [VehicleBrand]
-}
-
 public struct VehicleCatalog {
     public static let dataSource = "OpenEV Data Dataset & Iternio EV-OBD-PIDs"
+
+    public static var latestModelYear: Int {
+        Calendar.current.component(.year, from: .now) + 1
+    }
 
     public static let brands: [VehicleBrand] = loadCatalogFromData()
 
@@ -161,120 +158,33 @@ public struct VehicleCatalog {
         selectedModelID: String?,
         currentProfileID: VehicleProfileID
     ) -> [VehicleModelEntry] {
-        let models = allModels
-        guard
-            let anchor = models.first(where: { $0.id == selectedModelID })
-                ?? models.first(where: { $0.profileID == currentProfileID }),
-            let familyID = anchor.modelFamilyID, !familyID.isEmpty
-        else { return [] }
-        let familyModels = models.filter { $0.modelFamilyID == familyID }
-        let dedicated = familyModels.filter { $0.profileID != .genericEV && $0.profileID != .genericOBD2 }
-        var seen: Set<VehicleProfileID> = []
-        return (dedicated.isEmpty ? familyModels : dedicated)
-            .filter { seen.insert($0.profileID).inserted }
-            .sorted {
-                $0.resolvedVariantDisplayName.localizedStandardCompare($1.resolvedVariantDisplayName) == .orderedAscending
-            }
+        RustCore.catalogProfileOptions(
+            models: allModels.map(\.rustModel),
+            selectedModelID: selectedModelID,
+            currentProfileID: currentProfileID.rawValue
+        ).map(VehicleModelEntry.init(rust:))
     }
 
     /// ABRP tables that decode cars the catalog binds to a compiled-in profile, so they have no
     /// catalog row of their own. Settings offers them next to the car's row for comparison.
     public static func profileAlternatives(for profileID: VehicleProfileID) -> [VehicleProfileID] {
-        decoderAlternatives[profileID] ?? []
+        RustCore.catalogProfileAlternatives(profileID: profileID.rawValue)
+            .compactMap(VehicleProfileID.init(rawValue:))
     }
-
-    private static let decoderAlternatives: [VehicleProfileID: [VehicleProfileID]] = [
-        .volkswagenMEB: [.volkswagenMEBABRP],
-        .volkswagenMEBABRP: [.volkswagenMEB],
-        .hyundaiKiaEGMP: [.hyundaiKiaEGMPABRP],
-        .hyundaiKiaEGMPABRP: [.hyundaiKiaEGMP],
-    ]
 
     public static func modelFamilies(for models: [VehicleModelEntry]) -> [VehicleModelFamily] {
-        struct FamilyKey: Hashable {
-            let explicitID: String?
-            let legacyName: String?
-        }
-
-        let grouped = Dictionary(grouping: models) { model in
-            if let familyID = model.modelFamilyID, !familyID.isEmpty {
-                return FamilyKey(explicitID: familyID, legacyName: nil)
-            }
-
-            // Legacy rows have no hierarchy. Group only identical display metadata;
-            // leaf IDs are opaque and must not be interpreted for model information.
-            let familyName = model.modelFamilyName ?? model.modelName
-            return FamilyKey(
-                explicitID: nil,
-                legacyName: familyName.folding(
-                    options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        RustCore.catalogModelFamilies(models: models.map(\.rustModel)).map { family in
+            VehicleModelFamily(
+                id: family.id,
+                name: family.name,
+                variants: family.variants.map(VehicleModelEntry.init(rust:))
             )
-        }
-
-        return grouped.values.map { variants in
-            let sortedVariants = variants.sorted {
-                let result = $0.resolvedVariantDisplayName.localizedStandardCompare($1.resolvedVariantDisplayName)
-                return result == .orderedSame ? $0.id < $1.id : result == .orderedAscending
-            }
-            let first = sortedVariants[0]
-            return VehicleModelFamily(
-                id: first.modelFamilyID ?? "legacy:\(sortedVariants.map(\.id).min() ?? first.id)",
-                name: first.modelFamilyName ?? first.modelName,
-                variants: sortedVariants
-            )
-        }.sorted {
-            let result = $0.name.localizedStandardCompare($1.name)
-            return result == .orderedSame ? $0.id < $1.id : result == .orderedAscending
         }
     }
 
-    public static let defaultModel = VehicleModelEntry(
-        id: "mb-eqa-250",
-        brandName: "Mercedes-Benz",
-        modelName: "EQA 250",
-        years: "2021",
-        powertrain: .ev,
-        batteryCapacityKWh: 66.5,
-        profileID: .mercedesEQA250,
-        telemetrySupport: .verified,
-        estimatedRangeKm: 426,
-        notes: "Pack-voltage decoding only. SOC and SOC-derived charging are unavailable; DID 0x0210 is retained for raw capture pending validation.",
-        modelFamilyID: "mercedes_benz-eqa",
-        modelFamilyName: "EQA",
-        variantDisplayName: "EQA 250 · 2021"
-    )
-
-    public static let eqaOBDbModel = VehicleModelEntry(
-        id: "mb-eqa-250-obdb",
-        brandName: "Mercedes-Benz",
-        modelName: "EQA 250 (OBDb community)",
-        years: "2021 · experimental",
-        powertrain: .ev,
-        batteryCapacityKWh: 66.5,
-        profileID: .mercedesEQAOBDb,
-        telemetrySupport: .community,
-        estimatedRangeKm: 426,
-        notes:
-            "Experimental 11-bit OBDb requests. SOC, voltage, current, wheel speed, 12 V and HV coolant temperature. Validate readings and current direction on your car; coolant is not cell temperature.",
-        modelFamilyID: "mercedes_benz-eqa",
-        modelFamilyName: "EQA",
-        variantDisplayName: "EQA 250 · OBDb community (experimental)"
-    )
-
-    public static let genericEVModel = VehicleModelEntry(
-        id: "generic-ev-can",
-        brandName: "Generic",
-        modelName: "EV / Vehicle Not Listed",
-        years: "2015+",
-        powertrain: .ev,
-        batteryCapacityKWh: 0.0,
-        profileID: .genericEV,
-        telemetrySupport: .generic,
-        notes:
-            "Standard OBD readings only, where available. Battery SOC, power and charging telemetry are not guaranteed. Battery capacity and range are unknown.",
-        modelFamilyID: "generic-ev",
-        modelFamilyName: "Generic EV"
-    )
+    public static let defaultModel = VehicleModelEntry(rust: RustCore.catalogDefaultModel())
+    public static let eqaOBDbModel = VehicleModelEntry(rust: RustCore.catalogEqaObdbModel())
+    public static let genericEVModel = VehicleModelEntry(rust: RustCore.catalogGenericEvModel())
 
     private static func loadCatalogFromData() -> [VehicleBrand] {
         #if SWIFT_PACKAGE
@@ -282,60 +192,97 @@ public struct VehicleCatalog {
         #else
         let bundle = Bundle.main
         #endif
-
+        let text: String
         if let url = bundle.url(forResource: "vehicle_catalog", withExtension: "json")
             ?? bundle.url(forResource: "vehicle_catalog", withExtension: "json", subdirectory: "Seed"),
             let data = try? Data(contentsOf: url),
-            let container = try? JSONDecoder().decode(VehicleCatalogContainer.self, from: data)
+            let contents = String(data: data, encoding: .utf8)
         {
-            let brands = container.brands.compactMap { brand -> VehicleBrand? in
-                let normalized: [VehicleModelEntry] = brand.models.map { $0.id == genericEVModel.id ? genericEVModel : $0 }
-                let models = normalized.filter {
-                    // A zero pack size means a bad dataset row for a BEV/PHEV, but is
-                    // correct for an ICE entry — don't let the sanity check eat those.
-                    ($0.batteryCapacityKWh > 0 || $0.powertrain == .ice || $0.id == genericEVModel.id)
-                        && ($0.profileID != .mercedesEQA250 || $0.id == defaultModel.id)
-                }
-                .sorted { $0.modelName.localizedStandardCompare($1.modelName) == .orderedAscending }
-                guard !models.isEmpty else { return nil }
-                return VehicleBrand(id: brand.id, name: brand.name, iconSymbol: brand.iconSymbol, models: models)
-            }
-
-            if !brands.isEmpty {
-                var mapped = brands.map { brand -> VehicleBrand in
-                    guard brand.name == defaultModel.brandName else { return brand }
-                    let additions = [defaultModel, eqaOBDbModel].filter { model in
-                        !brand.models.contains(where: { $0.id == model.id })
-                    }
-                    let updatedModels = (additions + brand.models).sorted { $0.modelName.localizedStandardCompare($1.modelName) == .orderedAscending }
-                    return VehicleBrand(id: brand.id, name: brand.name, iconSymbol: brand.iconSymbol, models: updatedModels)
-                }
-                if !mapped.flatMap(\.models).contains(where: { $0.id == genericEVModel.id }) {
-                    mapped.append(VehicleBrand(id: "generic-ev-fallback", name: "Generic EV", iconSymbol: "bolt.car", models: [genericEVModel]))
-                }
-                return mapped.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            }
+            text = contents
+        } else {
+            text = ""
         }
+        return RustCore.catalogParse(text).map { brand in
+            VehicleBrand(
+                id: brand.id,
+                name: brand.name,
+                iconSymbol: brand.iconSymbol,
+                models: brand.models.map(VehicleModelEntry.init(rust:))
+            )
+        }
+    }
+}
 
-        // Fallback minimal default
-        return [
-            VehicleBrand(
-                id: "generic",
-                name: "Generic OBD-II & Others",
-                iconSymbol: "wrench.and.screwdriver.fill",
-                models: [
-                    genericEVModel,
-                    VehicleModelEntry(
-                        id: "generic-sae-j1979", brandName: "Generic", modelName: "Standard SAE J1979 (Gas / Hybrid)", years: "1996+", powertrain: .ice,
-                        batteryCapacityKWh: 0.0, profileID: .genericOBD2),
-                ]
-            ),
-            VehicleBrand(
-                id: "mercedes",
-                name: "Mercedes-Benz",
-                iconSymbol: "star.circle.fill",
-                models: [defaultModel, eqaOBDbModel]
-            ),
-        ].sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+extension VehicleModelEntry {
+    fileprivate init(rust value: VehicleCatalogModel) {
+        self.init(
+            id: value.id,
+            brandName: value.brandName,
+            modelName: value.modelName,
+            years: value.years,
+            powertrain: PowertrainType(rust: value.powertrain),
+            batteryCapacityKWh: value.batteryCapacityKwh,
+            profileID: VehicleProfileID(rawValue: value.profileId) ?? .genericEV,
+            telemetrySupport: LiveTelemetrySupport(rust: value.telemetrySupport),
+            estimatedRangeKm: value.estimatedRangeKm,
+            notes: value.notes,
+            modelFamilyID: value.modelFamilyId,
+            modelFamilyName: value.modelFamilyName,
+            variantDisplayName: value.variantDisplayName
+        )
+    }
+
+    fileprivate var rustModel: VehicleCatalogModel {
+        VehicleCatalogModel(
+            id: id,
+            brandName: brandName,
+            modelName: modelName,
+            years: years,
+            powertrain: powertrain.rustValue,
+            batteryCapacityKwh: batteryCapacityKWh,
+            profileId: profileID.rawValue,
+            telemetrySupport: telemetrySupport.rustValue,
+            estimatedRangeKm: estimatedRangeKm,
+            notes: notes,
+            modelFamilyId: modelFamilyID,
+            modelFamilyName: modelFamilyName,
+            variantDisplayName: variantDisplayName
+        )
+    }
+}
+
+extension PowertrainType {
+    fileprivate init(rust value: CatalogPowertrain) {
+        switch value {
+        case .ev: self = .ev
+        case .phev: self = .phev
+        case .ice: self = .ice
+        }
+    }
+
+    fileprivate var rustValue: CatalogPowertrain {
+        switch self {
+        case .ev: return .ev
+        case .phev: return .phev
+        case .ice: return .ice
+        }
+    }
+}
+
+extension LiveTelemetrySupport {
+    fileprivate init(rust value: CatalogTelemetrySupport) {
+        switch value {
+        case .verified: self = .verified
+        case .community: self = .community
+        case .generic: self = .generic
+        }
+    }
+
+    fileprivate var rustValue: CatalogTelemetrySupport {
+        switch self {
+        case .verified: return .verified
+        case .community: return .community
+        case .generic: return .generic
+        }
     }
 }
