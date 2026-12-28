@@ -67,6 +67,6 @@ ATFCSM1
 
 # Catalog Coverage
 
+- BMW i3 120Ah · 2018-2022 · Community live telemetry
 - BMW i3 60Ah · 2013-2016 · Community live telemetry
 - BMW i3 94Ah · 2016-2018 · Community live telemetry
-- BMW i3 120Ah · 2018-2022 · Community live telemetry

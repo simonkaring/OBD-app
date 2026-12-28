@@ -51,3 +51,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Display-unit conversion (`UnitPrefs` / `UnitFormatter`) | Cutover |
 | Community contribution filename, failure filter, response cleaning and JSON (`CommunityPidContribution`) | Cutover |
 | Demo driving simulation tick (`MockDrivingSimulation`) | Cutover |
+| Vehicle catalog parsing, defaults, year expansion, families, query matching, decoder options and ABRP alternatives (`VehicleCatalog`) | Cutover |

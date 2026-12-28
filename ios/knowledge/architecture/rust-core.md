@@ -18,7 +18,7 @@ an Xcode build, and again after any change under `core/`. It builds a static
 `swift test` links) and writes the bindings to `Core/RustCore/voltlink_core.swift`, which
 compiles into the app module. Both outputs are gitignored. `Package.swift` links the
 XCFramework as a binary target; the generated Xcode project links it into the app and
-widget targets so `SharedDisplayUnits` converts units with the same core.
+widget targets so `SharedDisplayUnits` converts units with the same core. The catalog asset and its JSON text stay platform-side; Rust parses, normalizes and sorts them with canonical lowercase ordering on both apps.
 
 Call Rust through `RustCore` (`Core/OBD/RustCore.swift`): the generated free functions
 share names with members such as `ISO15765Parser.hexBytes`, which would shadow them, and
@@ -57,3 +57,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Display-unit conversion (`UnitPreferences` / `SharedDisplayUnits`) | Cutover |
 | Community contribution filename, failure filter, response cleaning and JSON (`CommunityPIDContribution`) | Cutover |
 | Demo driving simulation tick (`MockDrivingSimulation`) | Cutover |
+| Vehicle catalog parsing, defaults, year expansion, families, query matching, decoder options and ABRP alternatives (`VehicleCatalog`) | Cutover |
