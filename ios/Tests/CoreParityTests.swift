@@ -203,4 +203,125 @@ final class CoreParityTests: XCTestCase {
     private func samples(_ points: [ChargingCurvePointFixture]) -> [ChargingCurveSample] {
         points.map { ChargingCurveSample(socPct: $0.socPct, powerKW: $0.powerKw) }
     }
+
+    private enum PlausibilityValue: Decodable {
+        case number(Double)
+        case null
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if container.decodeNil() {
+                self = .null
+                return
+            }
+            if let number = try? container.decode(Double.self) {
+                self = .number(number)
+                return
+            }
+            switch try container.decode(String.self) {
+            case "NaN": self = .number(.nan)
+            case "Infinity": self = .number(.infinity)
+            case "-Infinity": self = .number(-.infinity)
+            default:
+                throw DecodingError.dataCorruptedError(
+                    in: container, debugDescription: "Unexpected number text")
+            }
+        }
+
+        var value: Double? {
+            if case .number(let number) = self { return number }
+            return nil
+        }
+    }
+
+    private struct PlausibilityCase: Decodable {
+        let name: String
+        let update: String
+        let values: [PlausibilityValue]
+        let metric: String?
+        let acOrDc: String?
+        let expected: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case name, update, values, metric, expected
+            case acOrDc = "acOrDc"
+        }
+    }
+
+    private func plausibilityUpdate(_ test: PlausibilityCase) -> TelemetryUpdate? {
+        func number(_ index: Int) -> Double {
+            guard let value = test.values[index].value else {
+                XCTFail("\(test.name): missing number at \(index)")
+                return .nan
+            }
+            return value
+        }
+        switch test.update {
+        case "speed": return .speed(number(0))
+        case "power": return .power(voltage: number(0), current: number(1), powerKW: number(2))
+        case "packVoltage": return .packVoltage(number(0))
+        case "packCurrent": return .packCurrent(number(0))
+        case "soc": return .soc(number(0))
+        case "soh": return .soh(number(0))
+        case "batteryTemp": return .batteryTemp(min: number(0), max: number(1), avg: number(2))
+        case "aux12V": return .aux12V(number(0))
+        case "motorStats": return .motorStats(rpm: number(0), torque: number(1))
+        case "motorRpm": return .motorRpm(number(0))
+        case "motorTorque": return .motorTorque(number(0))
+        case "hvacPower": return .hvacPower(number(0))
+        case "chargingStats": return .chargingStats(kwRate: test.values[0].value, acOrDc: test.acOrDc ?? "AC")
+        case "genericPid": return .genericPid(mode: "01", pid: "0C", rawValue: "1AF8")
+        case "fuelLevel": return .fuelLevel(number(0))
+        case "throttlePosition": return .throttlePosition(number(0))
+        case "engineLoad": return .engineLoad(number(0))
+        case "coolantTemp": return .coolantTemp(number(0))
+        case "intakeAirTemp": return .intakeAirTemp(number(0))
+        case "ambientAirTemp": return .ambientAirTemp(number(0))
+        case "maf": return .maf(number(0))
+        case "manifoldPressure": return .manifoldPressure(number(0))
+        case "oilTemp": return .oilTemp(number(0))
+        case "timingAdvance": return .timingAdvance(number(0))
+        case "barometricPressure": return .barometricPressure(number(0))
+        case "vehicleRange": return .vehicleRange(number(0))
+        case "communityMetric":
+            guard let metric = test.metric.flatMap(plausibilityMetric) else {
+                XCTFail("\(test.name): unknown metric \(test.metric ?? "nil")")
+                return nil
+            }
+            return .communityMetric(metric, number(0))
+        default:
+            XCTFail("\(test.name): unknown update \(test.update)")
+            return nil
+        }
+    }
+
+    private func plausibilityMetric(_ name: String) -> TelemetryMetric? {
+        switch name {
+        case "frontLeftWheelSpeed": return .frontLeftWheelSpeed
+        case "frontRightWheelSpeed": return .frontRightWheelSpeed
+        case "rearLeftWheelSpeed": return .rearLeftWheelSpeed
+        case "rearRightWheelSpeed": return .rearRightWheelSpeed
+        case "longitudinalAcceleration": return .longitudinalAcceleration
+        case "lateralAcceleration": return .lateralAcceleration
+        case "yawRate": return .yawRate
+        case "steeringAngle": return .steeringAngle
+        case "brakeCylinderPressure": return .brakeCylinderPressure
+        case "vacuumBrakePressure": return .vacuumBrakePressure
+        case "aux12VHighDefinition": return .aux12VHighDefinition
+        case "converterRequestedVoltage": return .converterRequestedVoltage
+        case "serviceDistance": return .serviceDistance
+        case "driveUnitTemp": return .driveUnitTemp
+        case "motorTemp": return .motorTemp
+        case "instantEfficiency": return .instantEfficiency
+        case "speed": return .speed
+        default: return nil
+        }
+    }
+
+    func testTelemetryPlausibility() throws {
+        for test in try cases("telemetry_plausibility.json") as [PlausibilityCase] {
+            guard let update = plausibilityUpdate(test) else { continue }
+            XCTAssertEqual(TelemetryPlausibility.isPlausible(update), test.expected, test.name)
+        }
+    }
 }

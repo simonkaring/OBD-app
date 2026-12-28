@@ -63,4 +63,8 @@ enum RustCore {
     static func chargingSlope(observedCurve: [ChargingCurvePoint]) -> Double? {
         chargingObservedTaperSlope(curve: observedCurve)
     }
+
+    static func plausible(_ update: TelemetryCheck) -> Bool {
+        telemetryIsPlausible(update: update)
+    }
 }

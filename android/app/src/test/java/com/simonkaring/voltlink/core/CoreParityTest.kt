@@ -1,15 +1,20 @@
 package com.simonkaring.voltlink.core
 
 import com.simonkaring.voltlink.core.obd.IsoTp
+import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.obd.hexBytesAfter
 import com.simonkaring.voltlink.core.telemetry.ChargingCurveSample
 import com.simonkaring.voltlink.core.telemetry.ChargingTimeEstimator
+import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
+import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
@@ -146,6 +151,93 @@ class CoreParityTest {
             } else {
                 assertEquals("app: ${case.name()}", expected, actual, 1e-9)
             }
+        }
+    }
+
+    private fun JsonElement.plausibilityDouble(): Double? {
+        if (this is JsonNull) return null
+        val primitive = jsonPrimitive
+        if (!primitive.isString) return primitive.double
+        return when (val text = primitive.content) {
+            "NaN" -> Double.NaN
+            "Infinity" -> Double.POSITIVE_INFINITY
+            "-Infinity" -> Double.NEGATIVE_INFINITY
+            else -> error("unknown number text $text")
+        }
+    }
+
+    private fun plausibilityMetric(name: String): TelemetryMetric = when (name) {
+        "frontLeftWheelSpeed" -> TelemetryMetric.FRONT_LEFT_WHEEL_SPEED
+        "frontRightWheelSpeed" -> TelemetryMetric.FRONT_RIGHT_WHEEL_SPEED
+        "rearLeftWheelSpeed" -> TelemetryMetric.REAR_LEFT_WHEEL_SPEED
+        "rearRightWheelSpeed" -> TelemetryMetric.REAR_RIGHT_WHEEL_SPEED
+        "longitudinalAcceleration" -> TelemetryMetric.LONGITUDINAL_ACCELERATION
+        "lateralAcceleration" -> TelemetryMetric.LATERAL_ACCELERATION
+        "yawRate" -> TelemetryMetric.YAW_RATE
+        "steeringAngle" -> TelemetryMetric.STEERING_ANGLE
+        "brakeCylinderPressure" -> TelemetryMetric.BRAKE_CYLINDER_PRESSURE
+        "vacuumBrakePressure" -> TelemetryMetric.VACUUM_BRAKE_PRESSURE
+        "aux12VHighDefinition" -> TelemetryMetric.AUX_12V_HIGH_DEFINITION
+        "converterRequestedVoltage" -> TelemetryMetric.CONVERTER_REQUESTED_VOLTAGE
+        "serviceDistance" -> TelemetryMetric.SERVICE_DISTANCE
+        "driveUnitTemp" -> TelemetryMetric.DRIVE_UNIT_TEMP
+        "motorTemp" -> TelemetryMetric.MOTOR_TEMP
+        "instantEfficiency" -> TelemetryMetric.INSTANT_EFFICIENCY
+        "speed" -> TelemetryMetric.SPEED
+        else -> error("unknown metric $name")
+    }
+
+    private fun plausibilityUpdate(case: JsonObject): TelemetryUpdate {
+        val values = case.getValue("values").jsonArray
+        fun number(index: Int): Double =
+            values[index].plausibilityDouble() ?: error("${case.name()}: missing number at $index")
+        return when (val update = case.str("update")) {
+            "speed" -> TelemetryUpdate.Speed(number(0))
+            "power" -> TelemetryUpdate.Power(number(0), number(1), number(2))
+            "packVoltage" -> TelemetryUpdate.PackVoltage(number(0))
+            "packCurrent" -> TelemetryUpdate.PackCurrent(number(0))
+            "soc" -> TelemetryUpdate.Soc(number(0))
+            "soh" -> TelemetryUpdate.Soh(number(0))
+            "batteryTemp" -> TelemetryUpdate.BatteryTemp(number(0), number(1), number(2))
+            "aux12V" -> TelemetryUpdate.Aux12V(number(0))
+            "motorStats" -> TelemetryUpdate.MotorStats(number(0), number(1))
+            "motorRpm" -> TelemetryUpdate.MotorRpm(number(0))
+            "motorTorque" -> TelemetryUpdate.MotorTorque(number(0))
+            "hvacPower" -> TelemetryUpdate.HvacPower(number(0))
+            "chargingStats" -> TelemetryUpdate.ChargingStats(
+                values.firstOrNull()?.plausibilityDouble(),
+                case["acOrDc"]?.jsonPrimitive?.content ?: "AC",
+            )
+            "genericPid" -> TelemetryUpdate.GenericPid("01", "0C", "1AF8")
+            "fuelLevel" -> TelemetryUpdate.FuelLevel(number(0))
+            "throttlePosition" -> TelemetryUpdate.ThrottlePosition(number(0))
+            "engineLoad" -> TelemetryUpdate.EngineLoad(number(0))
+            "coolantTemp" -> TelemetryUpdate.CoolantTemp(number(0))
+            "intakeAirTemp" -> TelemetryUpdate.IntakeAirTemp(number(0))
+            "ambientAirTemp" -> TelemetryUpdate.AmbientAirTemp(number(0))
+            "maf" -> TelemetryUpdate.Maf(number(0))
+            "manifoldPressure" -> TelemetryUpdate.ManifoldPressure(number(0))
+            "oilTemp" -> TelemetryUpdate.OilTemp(number(0))
+            "timingAdvance" -> TelemetryUpdate.TimingAdvance(number(0))
+            "barometricPressure" -> TelemetryUpdate.BarometricPressure(number(0))
+            "vehicleRange" -> TelemetryUpdate.VehicleRange(number(0))
+            "communityMetric" -> TelemetryUpdate.CommunityMetric(
+                plausibilityMetric(case.str("metric")),
+                number(0),
+            )
+            else -> error("unknown update $update")
+        }
+    }
+
+    @Test
+    fun telemetryPlausibility() {
+        for (case in cases("telemetry_plausibility.json")) {
+            val expected = case.getValue("expected").jsonPrimitive.boolean
+            assertEquals(
+                "app: ${case.name()}",
+                expected,
+                TelemetryPlausibility.isPlausible(plausibilityUpdate(case)),
+            )
         }
     }
 }
