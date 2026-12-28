@@ -84,4 +84,24 @@ enum RustCore {
             chargingPermitted: chargingPermitted,
             measuredAtMs: measuredAtMS)
     }
+
+    static func tripCSV(_ trip: TripExportData) -> String {
+        tripExportCsv(trip: trip)
+    }
+
+    static func tripGPX(_ trip: TripExportData) -> String {
+        tripExportGpx(trip: trip)
+    }
+
+    static func chargingCSV(_ session: ChargingExportData) -> String {
+        chargingExportCsv(session: session)
+    }
+
+    static func tripFilename(startTimeMs: Int64, fileExtension: String) -> String {
+        tripExportFilename(startTimeMs: startTimeMs, fileExtension: fileExtension)
+    }
+
+    static func chargingFilename(startTimeMs: Int64, fileExtension: String) -> String {
+        chargingExportFilename(startTimeMs: startTimeMs, fileExtension: fileExtension)
+    }
 }

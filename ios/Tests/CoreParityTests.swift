@@ -388,4 +388,166 @@ final class CoreParityTests: XCTestCase {
             }
         }
     }
+
+    private struct TripExportSampleFixture: Decodable {
+        let timestampMs: Int64
+        let latitude: Double
+        let longitude: Double
+        let speedKmh: Double
+        let powerKw: Double
+        let socPct: Double
+        let batteryTempC: Double
+
+        enum CodingKeys: String, CodingKey {
+            case latitude, longitude
+            case timestampMs = "timestamp_ms"
+            case speedKmh = "speed_kmh"
+            case powerKw = "power_kw"
+            case socPct = "soc_pct"
+            case batteryTempC = "battery_temp_c"
+        }
+    }
+
+    private struct TripExportTripFixture: Decodable {
+        let vehicleName: String
+        let startTimeMs: Int64
+        let samples: [TripExportSampleFixture]
+
+        enum CodingKeys: String, CodingKey {
+            case samples
+            case vehicleName = "vehicle_name"
+            case startTimeMs = "start_time_ms"
+        }
+    }
+
+    private struct ChargingSessionFixture: Decodable {
+        let startTimeMs: Int64
+        let endTimeMs: Int64?
+        let startSocPct: Double
+        let endSocPct: Double
+        let totalKwhDelivered: Double
+        let peakPowerKw: Double
+        let averagePowerKw: Double
+        let locationName: String
+        let latitude: Double?
+        let longitude: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case latitude, longitude
+            case startTimeMs = "start_time_ms"
+            case endTimeMs = "end_time_ms"
+            case startSocPct = "start_soc_pct"
+            case endSocPct = "end_soc_pct"
+            case totalKwhDelivered = "total_kwh_delivered"
+            case peakPowerKw = "peak_power_kw"
+            case averagePowerKw = "average_power_kw"
+            case locationName = "location_name"
+        }
+    }
+
+    private struct TripExportTextFixture: Decodable {
+        let name: String
+        let trip: TripExportTripFixture?
+        let session: ChargingSessionFixture?
+        let expected: String
+    }
+
+    private struct TripExportFilenameFixture: Decodable {
+        let name: String
+        let kind: String
+        let startTimeMs: Int64
+        let fileExtension: String
+        let expected: String
+
+        enum CodingKeys: String, CodingKey {
+            case name, kind, expected
+            case startTimeMs = "start_time_ms"
+            case fileExtension = "extension"
+        }
+    }
+
+    private struct TripExportFixture: Decodable {
+        let tripCsv: [TripExportTextFixture]
+        let tripGpx: [TripExportTextFixture]
+        let chargingCsv: [TripExportTextFixture]
+        let filenames: [TripExportFilenameFixture]
+
+        enum CodingKeys: String, CodingKey {
+            case filenames
+            case tripCsv = "trip_csv"
+            case tripGpx = "trip_gpx"
+            case chargingCsv = "charging_csv"
+        }
+    }
+
+    private func tripModel(_ trip: TripExportTripFixture) -> TripModel {
+        let model = TripModel(
+            startTime: Date(timeIntervalSince1970: Double(trip.startTimeMs) / 1000),
+            vehicleName: trip.vehicleName)
+        model.samples = trip.samples.map { sample in
+            TelemetryPointModel(
+                timestamp: Date(timeIntervalSince1970: Double(sample.timestampMs) / 1000),
+                latitude: sample.latitude, longitude: sample.longitude,
+                speedKmH: sample.speedKmh, powerKW: sample.powerKw,
+                socPct: sample.socPct, batteryTempC: sample.batteryTempC)
+        }
+        return model
+    }
+
+    private func sessionModel(_ session: ChargingSessionFixture) -> ChargingSessionModel {
+        let model = ChargingSessionModel(
+            startTime: Date(timeIntervalSince1970: Double(session.startTimeMs) / 1000),
+            startSocPct: session.startSocPct,
+            locationName: session.locationName,
+            latitude: session.latitude,
+            longitude: session.longitude)
+        model.endTime = session.endTimeMs.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+        model.endSocPct = session.endSocPct
+        model.totalKWhDelivered = session.totalKwhDelivered
+        model.peakPowerKW = session.peakPowerKw
+        model.averagePowerKW = session.averagePowerKw
+        return model
+    }
+
+    @MainActor
+    func testTripExport() throws {
+        let fixture: TripExportFixture = try fixture("trip_export.json")
+        for test in fixture.tripCsv {
+            guard let trip = test.trip else {
+                XCTFail("\(test.name): missing trip")
+                continue
+            }
+            XCTAssertEqual(TripExport.csv(for: tripModel(trip)), test.expected, test.name)
+        }
+        for test in fixture.tripGpx {
+            guard let trip = test.trip else {
+                XCTFail("\(test.name): missing trip")
+                continue
+            }
+            XCTAssertEqual(TripExport.gpx(for: tripModel(trip)), test.expected, test.name)
+        }
+        for test in fixture.chargingCsv {
+            guard let session = test.session else {
+                XCTFail("\(test.name): missing session")
+                continue
+            }
+            XCTAssertEqual(TripExport.chargingCSV(for: sessionModel(session)), test.expected, test.name)
+        }
+        for test in fixture.filenames {
+            let start = Date(timeIntervalSince1970: Double(test.startTimeMs) / 1000)
+            let actual: String
+            switch test.kind {
+            case "trip":
+                actual = TripExport.filename(
+                    for: TripModel(startTime: start), extension: test.fileExtension)
+            case "charging":
+                actual = TripExport.filename(
+                    for: ChargingSessionModel(startTime: start), extension: test.fileExtension)
+            default:
+                XCTFail("\(test.name): unknown kind \(test.kind)")
+                continue
+            }
+            XCTAssertEqual(actual, test.expected, test.name)
+        }
+    }
 }

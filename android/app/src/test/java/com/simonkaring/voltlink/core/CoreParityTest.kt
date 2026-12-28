@@ -1,5 +1,6 @@
 package com.simonkaring.voltlink.core
 
+import com.simonkaring.voltlink.core.export.TripExport
 import com.simonkaring.voltlink.core.obd.IsoTp
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.obd.hexBytesAfter
@@ -11,6 +12,9 @@ import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
 import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
+import com.simonkaring.voltlink.data.ChargingSessionRecord
+import com.simonkaring.voltlink.data.TripRecord
+import com.simonkaring.voltlink.data.TripSample
 import java.io.File
 import java.time.Instant
 import kotlinx.serialization.json.Json
@@ -305,6 +309,61 @@ class CoreParityTest {
                 )
                 assertEquals("$label power", expected.dbl("power_kw"), snapshot.chargePowerKW, 1e-6)
             }
+        }
+    }
+
+    private fun tripSample(case: JsonObject): TripSample = TripSample(
+        timestamp = Instant.ofEpochMilli(case.getValue("timestamp_ms").jsonPrimitive.content.toLong()),
+        latitude = case.dbl("latitude"),
+        longitude = case.dbl("longitude"),
+        speedKmH = case.dbl("speed_kmh"),
+        powerKW = case.dbl("power_kw"),
+        socPct = case.dbl("soc_pct"),
+        batteryTempC = case.dbl("battery_temp_c"),
+    )
+
+    private fun tripRecord(case: JsonObject): TripRecord = TripRecord(
+        startTime = Instant.ofEpochMilli(case.getValue("start_time_ms").jsonPrimitive.content.toLong()),
+        vehicleName = case.str("vehicle_name"),
+        samples = case.getValue("samples").jsonArray.map { tripSample(it.jsonObject) },
+    )
+
+    private fun chargingRecord(case: JsonObject): ChargingSessionRecord = ChargingSessionRecord(
+        startTime = Instant.ofEpochMilli(case.getValue("start_time_ms").jsonPrimitive.content.toLong()),
+        endTime = case.optionalLong("end_time_ms")?.let(Instant::ofEpochMilli),
+        startSocPct = case.dbl("start_soc_pct"),
+        endSocPct = case.dbl("end_soc_pct"),
+        totalKWhDelivered = case.dbl("total_kwh_delivered"),
+        peakPowerKW = case.dbl("peak_power_kw"),
+        averagePowerKW = case.dbl("average_power_kw"),
+        locationName = case.str("location_name"),
+        latitude = case.optionalDbl("latitude"),
+        longitude = case.optionalDbl("longitude"),
+    )
+
+    @Test
+    fun tripExport() {
+        val fixture = fixture("trip_export.json")
+        for (case in fixture.getValue("trip_csv").jsonArray.map { it.jsonObject }) {
+            val trip = tripRecord(case.getValue("trip").jsonObject)
+            assertEquals("app: ${case.name()}", case.str("expected"), TripExport.csv(trip))
+        }
+        for (case in fixture.getValue("trip_gpx").jsonArray.map { it.jsonObject }) {
+            val trip = tripRecord(case.getValue("trip").jsonObject)
+            assertEquals("app: ${case.name()}", case.str("expected"), TripExport.gpx(trip))
+        }
+        for (case in fixture.getValue("charging_csv").jsonArray.map { it.jsonObject }) {
+            val session = chargingRecord(case.getValue("session").jsonObject)
+            assertEquals("app: ${case.name()}", case.str("expected"), TripExport.chargingCsv(session))
+        }
+        for (case in fixture.getValue("filenames").jsonArray.map { it.jsonObject }) {
+            val start = Instant.ofEpochMilli(case.getValue("start_time_ms").jsonPrimitive.content.toLong())
+            val actual = when (case.str("kind")) {
+                "trip" -> TripExport.tripFilename(TripRecord(startTime = start), case.str("extension"))
+                "charging" -> TripExport.chargingFilename(ChargingSessionRecord(startTime = start), case.str("extension"))
+                else -> error("unknown filename kind")
+            }
+            assertEquals("app: ${case.name()}", case.str("expected"), actual)
         }
     }
 }
