@@ -144,4 +144,31 @@ enum RustCore {
     static func freezeFrameSignalOrderedValues(_ frames: [String: String]) -> [FreezeFrameOrderedValue] {
         freezeFrameOrderedValues(frames: frames)
     }
+
+    static func tripMathStep(
+        distanceKm: Double,
+        kwhUsed: Double,
+        kwhRecovered: Double,
+        energyComplete: Bool,
+        intervalSeconds: Double,
+        speedKmh: Double,
+        powerKw: Double,
+        hasFreshSpeed: Bool,
+        hasFreshPower: Bool,
+        hasPowerData: Bool,
+        isCharging: Bool
+    ) -> TripMathProgress {
+        tripMathAdvance(
+            distanceKm: distanceKm,
+            kwhUsed: kwhUsed,
+            kwhRecovered: kwhRecovered,
+            energyComplete: energyComplete,
+            intervalSeconds: intervalSeconds,
+            speedKmh: speedKmh,
+            powerKw: powerKw,
+            hasFreshSpeed: hasFreshSpeed,
+            hasFreshPower: hasFreshPower,
+            hasPowerData: hasPowerData,
+            isCharging: isCharging)
+    }
 }

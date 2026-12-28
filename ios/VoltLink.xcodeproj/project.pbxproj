@@ -41,6 +41,7 @@
 		0610E5B77FF13868AA22B903 /* SOCReferenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83D7F66EBA6161618ACB4FFA /* SOCReferenceStore.swift */; };
 		D05E9262A1F9526B0B07B2B8 /* TelemetryMetric.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C81613BD9E310CB69C7AB64 /* TelemetryMetric.swift */; };
 		E3A5F09F5DBB8E176A09AE19 /* TelemetryPlausibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9A0EF8954A10E49D599842 /* TelemetryPlausibility.swift */; };
+		09AECA7E514297D7DD68D715 /* TripMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD9D608742C9C8E2F34AF30 /* TripMath.swift */; };
 		289F895E70E41EFF9C02C0D9 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBBE069D3CE2851A4296E17 /* Haptics.swift */; };
 		3D6E59CB213972CCAD5383B1 /* UnitPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F5B076389475DDF0422477 /* UnitPreferences.swift */; };
 		C33012F4AACBC04184720251 /* ABRPProfileLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B4378FB6D57EE077C9450A /* ABRPProfileLoader.swift */; };
@@ -188,6 +189,7 @@
 		83D7F66EBA6161618ACB4FFA /* SOCReferenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SOCReferenceStore.swift"; sourceTree = "<group>"; };
 		8C81613BD9E310CB69C7AB64 /* TelemetryMetric.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TelemetryMetric.swift"; sourceTree = "<group>"; };
 		6D9A0EF8954A10E49D599842 /* TelemetryPlausibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TelemetryPlausibility.swift"; sourceTree = "<group>"; };
+		4BD9D608742C9C8E2F34AF30 /* TripMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TripMath.swift"; sourceTree = "<group>"; };
 		7EBBE069D3CE2851A4296E17 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Haptics.swift"; sourceTree = "<group>"; };
 		D8F5B076389475DDF0422477 /* UnitPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UnitPreferences.swift"; sourceTree = "<group>"; };
 		C1B4378FB6D57EE077C9450A /* ABRPProfileLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ABRPProfileLoader.swift"; sourceTree = "<group>"; };
@@ -477,7 +479,8 @@
 				00F7C8EAAB381D6F0D595740,
 				83D7F66EBA6161618ACB4FFA,
 				8C81613BD9E310CB69C7AB64,
-				6D9A0EF8954A10E49D599842
+				6D9A0EF8954A10E49D599842,
+				4BD9D608742C9C8E2F34AF30
 			);
 			path = "Telemetry";
 			sourceTree = "<group>";
@@ -914,6 +917,7 @@
 				0610E5B77FF13868AA22B903 /* SOCReferenceStore.swift in Sources */,
 				D05E9262A1F9526B0B07B2B8 /* TelemetryMetric.swift in Sources */,
 				E3A5F09F5DBB8E176A09AE19 /* TelemetryPlausibility.swift in Sources */,
+				09AECA7E514297D7DD68D715 /* TripMath.swift in Sources */,
 				289F895E70E41EFF9C02C0D9 /* Haptics.swift in Sources */,
 				3D6E59CB213972CCAD5383B1 /* UnitPreferences.swift in Sources */,
 				C33012F4AACBC04184720251 /* ABRPProfileLoader.swift in Sources */,

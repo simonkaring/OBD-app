@@ -1,13 +1,13 @@
 package com.simonkaring.voltlink.core.telemetry
 
+import uniffi.voltlink_core.tripMathAdvance
+
 /**
  * Distance and energy integration for the trip recorder, kept pure so the arithmetic and its
- * freshness rules can be tested without a database, a clock or a coroutine scope.
+ * freshness rules can be tested without a database, a clock or a coroutine scope. The
+ * arithmetic lives in the shared Rust core so iOS and Android advance trips identically.
  */
 object TripMath {
-    /** A longer gap means the recorder missed readings, so the energy total is incomplete. */
-    const val MAX_INTERVAL_SECONDS = 300.0
-
     data class Progress(
         val distanceKm: Double,
         val kWhUsed: Double,
@@ -17,7 +17,8 @@ object TripMath {
 
     /**
      * Adds one interval of travel and energy. A value whose reading is stale is never
-     * integrated: a frozen speed would otherwise keep counting kilometres while parked.
+     * integrated: a frozen speed would otherwise keep counting kilometres while parked, and
+     * a frozen power reading would keep adding energy while parked or charging.
      */
     fun advance(
         distanceKm: Double,
@@ -32,26 +33,24 @@ object TripMath {
         hasPowerData: Boolean,
         isCharging: Boolean,
     ): Progress {
-        if (intervalSeconds <= 0.0) {
-            return Progress(distanceKm, kWhUsed, kWhRecovered, energyComplete)
-        }
-        if (intervalSeconds >= MAX_INTERVAL_SECONDS) {
-            return Progress(distanceKm, kWhUsed, kWhRecovered, false)
-        }
-
-        val hours = intervalSeconds / 3600.0
-        val distance = if (hasFreshSpeed) distanceKm + speedKmH * hours else distanceKm
-        var used = kWhUsed
-        var recovered = kWhRecovered
-        var complete = energyComplete
-        if (!isCharging) {
-            when {
-                !hasPowerData || !hasFreshPower -> complete = false
-                powerKW > 0 -> used += powerKW * hours
-                // Regen only counts while the car is actually moving.
-                powerKW < 0 && hasFreshSpeed && speedKmH >= 1 -> recovered -= powerKW * hours
-            }
-        }
-        return Progress(distance, used, recovered, complete)
+        val progress = tripMathAdvance(
+            distanceKm = distanceKm,
+            kwhUsed = kWhUsed,
+            kwhRecovered = kWhRecovered,
+            energyComplete = energyComplete,
+            intervalSeconds = intervalSeconds,
+            speedKmh = speedKmH,
+            powerKw = powerKW,
+            hasFreshSpeed = hasFreshSpeed,
+            hasFreshPower = hasFreshPower,
+            hasPowerData = hasPowerData,
+            isCharging = isCharging,
+        )
+        return Progress(
+            distanceKm = progress.distanceKm,
+            kWhUsed = progress.kwhUsed,
+            kWhRecovered = progress.kwhRecovered,
+            energyComplete = progress.energyComplete,
+        )
     }
 }

@@ -390,24 +390,22 @@ public final class TripTrackingManager {
         // Integrate every update, but persist route/chart points at one-second resolution.
         // This keeps energy independent of the number of PIDs returned by a response.
         if let last = lastSampleTime {
-            let interval = now.timeIntervalSince(last)
-            if interval > 0, interval < 300 {
-                if !telemetry.isCharging {
-                    if !hasPowerData { hasCompleteEnergyData = false }
-                    if hasPowerData && telemetry.powerKW > 0 {
-                        trip.totalKWhUsed += telemetry.powerKW * interval / 3600
-                    } else if hasPowerData && telemetry.powerKW < 0 {
-                        if telemetry.hasFreshSpeed && telemetry.speedKmH >= 1 {
-                            trip.totalKWhRecovered = (trip.totalKWhRecovered ?? 0) - telemetry.powerKW * interval / 3600
-                        } else if !telemetry.hasFreshSpeed {
-                            hasCompleteEnergyData = false
-                        }
-                    }
-                }
-                if isDemoMode { trip.distanceKm += telemetry.speedKmH * interval / 3600 }
-            } else if interval >= 300 {
-                hasCompleteEnergyData = false
-            }
+            let progress = TripMath.advance(
+                distanceKm: trip.distanceKm,
+                kWhUsed: trip.totalKWhUsed,
+                kWhRecovered: trip.totalKWhRecovered ?? 0,
+                energyComplete: hasCompleteEnergyData,
+                intervalSeconds: now.timeIntervalSince(last),
+                speedKmH: telemetry.speedKmH,
+                powerKW: telemetry.powerKW,
+                hasFreshSpeed: telemetry.hasFreshSpeed,
+                hasFreshPower: telemetry.hasFreshPower,
+                hasPowerData: hasPowerData,
+                isCharging: telemetry.isCharging)
+            hasCompleteEnergyData = progress.energyComplete
+            if isDemoMode { trip.distanceKm = progress.distanceKm }
+            trip.totalKWhUsed = progress.kWhUsed
+            trip.totalKWhRecovered = progress.kWhRecovered
         }
         lastSampleTime = now
         if !isDemoMode { trip.distanceKm = locationManager.totalDistanceMeters / 1000 }

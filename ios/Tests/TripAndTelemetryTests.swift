@@ -67,6 +67,7 @@ final class TripAndTelemetryTests: XCTestCase {
         tracker.startTrip()
         var snapshot = TelemetrySnapshot()
         snapshot.powerKW = 36
+        snapshot.powerUpdatedAt = snapshot.timestamp
         let start = Date.now
         for tick in 0...100 {
             tracker.recordSnapshot(snapshot, at: start.addingTimeInterval(Double(tick) / 10))
@@ -244,6 +245,7 @@ final class TripAndTelemetryTests: XCTestCase {
 
         var telemetry = TelemetrySnapshot()
         telemetry.powerKW = 36.0  // chosen so 1 second of draw = 0.01 kWh, easy to sanity-check
+        telemetry.powerUpdatedAt = telemetry.timestamp
         telemetry.speedKmH = 50.0
 
         tracker.recordSnapshot(telemetry)

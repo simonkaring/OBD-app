@@ -735,4 +735,75 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(actual.map(\.value), test.expected.map(\.value), test.name)
         }
     }
+
+    private struct TripMathInputFixture: Decodable {
+        let distanceKm: Double
+        let kwhUsed: Double
+        let kwhRecovered: Double
+        let energyComplete: Bool
+        let intervalSeconds: Double
+        let speedKmh: Double
+        let powerKw: Double
+        let hasFreshSpeed: Bool
+        let hasFreshPower: Bool
+        let hasPowerData: Bool
+        let isCharging: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case isCharging = "is_charging"
+            case distanceKm = "distance_km"
+            case kwhUsed = "kwh_used"
+            case kwhRecovered = "kwh_recovered"
+            case energyComplete = "energy_complete"
+            case intervalSeconds = "interval_seconds"
+            case speedKmh = "speed_kmh"
+            case powerKw = "power_kw"
+            case hasFreshSpeed = "has_fresh_speed"
+            case hasFreshPower = "has_fresh_power"
+            case hasPowerData = "has_power_data"
+        }
+    }
+
+    private struct TripMathExpectedFixture: Decodable {
+        let distanceKm: Double
+        let kwhUsed: Double
+        let kwhRecovered: Double
+        let energyComplete: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case distanceKm = "distance_km"
+            case kwhUsed = "kwh_used"
+            case kwhRecovered = "kwh_recovered"
+            case energyComplete = "energy_complete"
+        }
+    }
+
+    private struct TripMathCaseFixture: Decodable {
+        let name: String
+        let input: TripMathInputFixture
+        let expected: TripMathExpectedFixture
+    }
+
+    func testTripMath() throws {
+        for test in try cases("trip_math.json") as [TripMathCaseFixture] {
+            let input = test.input
+            let actual = TripMath.advance(
+                distanceKm: input.distanceKm,
+                kWhUsed: input.kwhUsed,
+                kWhRecovered: input.kwhRecovered,
+                energyComplete: input.energyComplete,
+                intervalSeconds: input.intervalSeconds,
+                speedKmH: input.speedKmh,
+                powerKW: input.powerKw,
+                hasFreshSpeed: input.hasFreshSpeed,
+                hasFreshPower: input.hasFreshPower,
+                hasPowerData: input.hasPowerData,
+                isCharging: input.isCharging)
+            let expected = test.expected
+            XCTAssertEqual(actual.distanceKm, expected.distanceKm, accuracy: 1e-9, test.name)
+            XCTAssertEqual(actual.kWhUsed, expected.kwhUsed, accuracy: 1e-9, test.name)
+            XCTAssertEqual(actual.kWhRecovered, expected.kwhRecovered, accuracy: 1e-9, test.name)
+            XCTAssertEqual(actual.energyComplete, expected.energyComplete, test.name)
+        }
+    }
 }

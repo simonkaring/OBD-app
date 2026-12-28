@@ -85,6 +85,9 @@ final class ConsumptionTelemetryTests: XCTestCase {
         var snapshot = TelemetrySnapshot()
         snapshot.speedKmH = 60
         snapshot.powerKW = 36
+        snapshot.timestamp = start
+        snapshot.speedUpdatedAt = start
+        snapshot.powerUpdatedAt = start
         tracker.recordSnapshot(snapshot, at: start)
         XCTAssertNil(tracker.averageConsumption)
         tracker.recordSnapshot(snapshot, at: start.addingTimeInterval(60))
@@ -92,6 +95,7 @@ final class ConsumptionTelemetryTests: XCTestCase {
 
         snapshot.timestamp = start.addingTimeInterval(120)
         snapshot.speedUpdatedAt = snapshot.timestamp
+        snapshot.powerUpdatedAt = snapshot.timestamp
         snapshot.powerKW = -18
         tracker.recordSnapshot(snapshot, at: snapshot.timestamp)
         let trip = try XCTUnwrap(tracker.currentTrip)

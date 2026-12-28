@@ -13,6 +13,7 @@ import com.simonkaring.voltlink.core.telemetry.ChargingTimeEstimator
 import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
 import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
+import com.simonkaring.voltlink.core.telemetry.TripMath
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
 import com.simonkaring.voltlink.data.ChargingSessionRecord
 import com.simonkaring.voltlink.data.TripRecord
@@ -460,6 +461,32 @@ class CoreParityTest {
                 it.jsonObject.str("label") to it.jsonObject.str("value")
             }
             assertEquals("app: ${case.name()}", expected, FreezeFrameSignal.orderedValues(frames))
+        }
+    }
+
+    @Test
+    fun tripMath() {
+        for (case in cases("trip_math.json")) {
+            val input = case.getValue("input").jsonObject
+            val actual = TripMath.advance(
+                distanceKm = input.dbl("distance_km"),
+                kWhUsed = input.dbl("kwh_used"),
+                kWhRecovered = input.dbl("kwh_recovered"),
+                energyComplete = input.getValue("energy_complete").jsonPrimitive.boolean,
+                intervalSeconds = input.dbl("interval_seconds"),
+                speedKmH = input.dbl("speed_kmh"),
+                powerKW = input.dbl("power_kw"),
+                hasFreshSpeed = input.getValue("has_fresh_speed").jsonPrimitive.boolean,
+                hasFreshPower = input.getValue("has_fresh_power").jsonPrimitive.boolean,
+                hasPowerData = input.getValue("has_power_data").jsonPrimitive.boolean,
+                isCharging = input.getValue("is_charging").jsonPrimitive.boolean,
+            )
+            val expected = case.getValue("expected").jsonObject
+            val label = "app: ${case.name()}"
+            assertEquals(label, expected.dbl("distance_km"), actual.distanceKm, 1e-9)
+            assertEquals(label, expected.dbl("kwh_used"), actual.kWhUsed, 1e-9)
+            assertEquals(label, expected.dbl("kwh_recovered"), actual.kWhRecovered, 1e-9)
+            assertEquals(label, expected.getValue("energy_complete").jsonPrimitive.boolean, actual.energyComplete)
         }
     }
 }
