@@ -25,4 +25,42 @@ enum RustCore {
     static func abrp(_ equation: String, bytes: [UInt8]) -> Double? {
         abrpEvaluate(equation: equation, bytes: Data(bytes))
     }
+
+    static let dcPowerThresholdKW = chargingDcPowerThresholdKw()
+    static let taperStartSOC = chargingTaperStartSoc()
+    static let taperFloorRatio = chargingTaperFloorRatio()
+    static let taperDecaySOC = chargingTaperDecaySoc()
+    static let maximumEstimate = chargingMaximumEstimate()
+
+    static func chargingSeconds(
+        currentSOC: Double,
+        targetSOC: Double,
+        currentPowerKW: Double,
+        capacityKWh: Double,
+        observedCurve: [ChargingCurvePoint]
+    ) -> Double? {
+        chargingSecondsToTarget(
+            currentSoc: currentSOC,
+            targetSoc: targetSOC,
+            currentPowerKw: currentPowerKW,
+            capacityKwh: capacityKWh,
+            observedCurve: observedCurve)
+    }
+
+    static func chargingPowerKW(
+        soc: Double,
+        currentSOC: Double,
+        currentPowerKW: Double,
+        observedCurve: [ChargingCurvePoint]
+    ) -> Double {
+        chargingProjectedPowerKw(
+            soc: soc,
+            currentSoc: currentSOC,
+            currentPowerKw: currentPowerKW,
+            observedCurve: observedCurve)
+    }
+
+    static func chargingSlope(observedCurve: [ChargingCurvePoint]) -> Double? {
+        chargingObservedTaperSlope(curve: observedCurve)
+    }
 }
