@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: "Shared Rust core"
-description: "voltlink-core: pure Rust logic shared with iOS through UniFFI, rolled out module by module in shadow mode."
+description: "voltlink-core: pure Rust logic shared with iOS through UniFFI, called by both apps after cutover."
 ---
 
 # Shared Rust core (voltlink-core)
@@ -23,10 +23,13 @@ load it through JNA (`jna.library.path`). Prerequisites: Rust, the Android targe
 Modules move one at a time:
 
 1. The case lives in `core/fixtures/*.json`; Rust, Swift and Kotlin tests all run it
-   (`CoreParityTest` here asserts both Kotlin and Rust against the expected value).
-2. Shadow mode: debug builds call Rust next to the Kotlin code through `CoreShadow` and
-   print mismatches to stderr (`adb logcat | grep CoreShadow`). Kotlin stays
-   authoritative; release builds never call Rust.
+   (`CoreParityTest` here runs the app-facing API, which delegates to Rust, and the
+   Rust crate runs the same fixtures).
+2. Shadow mode (only while a module is rolling out): debug builds call Rust next to the
+   Kotlin code and print mismatches to stderr (`adb logcat | grep CoreShadow`). Kotlin
+   stays authoritative; release builds never call Rust. The early comparator
+   (`CoreShadow`) was removed after both cutovers; re-add one if a new module enters
+   shadow mode.
 3. Cutover: once the corpus is green and real drives show no mismatches, the Kotlin
    wrapper delegates to Rust and the Kotlin implementation is deleted.
 
@@ -34,5 +37,5 @@ Every mismatch becomes a fixture before either side is fixed.
 
 | Module | Status |
 | --- | --- |
-| ISO-TP reassembly (`IsoTp`), `hexBytes`, `hexBytesAfter` | Shadow |
-| ABRP equation evaluator (`AbrpExpression`) | Shadow |
+| ELM response cleaning, ISO-TP reassembly (`IsoTp`), `hexBytes`, `hexBytesAfter` | Cutover |
+| ABRP equation evaluator (`AbrpExpression`) | Cutover |
