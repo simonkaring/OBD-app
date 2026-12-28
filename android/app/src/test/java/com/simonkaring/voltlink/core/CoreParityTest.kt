@@ -15,9 +15,13 @@ import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
 import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.telemetry.TripMath
+import com.simonkaring.voltlink.core.units.UnitConversion
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
 import com.simonkaring.voltlink.core.vehicles.ServiceReminderMonitor
 import com.simonkaring.voltlink.data.ChargingSessionRecord
+import com.simonkaring.voltlink.data.DistanceUnit
+import com.simonkaring.voltlink.data.PowerUnit
+import com.simonkaring.voltlink.data.TemperatureUnit
 import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
 import java.io.File
@@ -509,6 +513,66 @@ class CoreParityTest {
                 atMillis = case.getValue("at_ms").jsonPrimitive.content.toLong(),
             )
             assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+    }
+
+    private fun distanceUnit(name: String): DistanceUnit = when (name) {
+        "kilometers" -> DistanceUnit.KILOMETERS
+        "miles" -> DistanceUnit.MILES
+        else -> error("unknown distance unit $name")
+    }
+
+    private fun temperatureUnit(name: String): TemperatureUnit = when (name) {
+        "celsius" -> TemperatureUnit.CELSIUS
+        "fahrenheit" -> TemperatureUnit.FAHRENHEIT
+        else -> error("unknown temperature unit $name")
+    }
+
+    private fun powerUnit(name: String): PowerUnit = when (name) {
+        "kilowatts" -> PowerUnit.KILOWATT
+        "horsepower" -> PowerUnit.HORSEPOWER
+        else -> error("unknown power unit $name")
+    }
+
+    @Test
+    fun units() {
+        val fixture = fixture("units.json")
+        for (case in fixture.getValue("distance").jsonArray.map { it.jsonObject }) {
+            val actual = UnitConversion.distance(case.dbl("kilometers"), distanceUnit(case.str("unit")))
+            assertEquals("app: ${case.name()}", case.dbl("expected"), actual, 1e-9)
+        }
+        for (case in fixture.getValue("speed").jsonArray.map { it.jsonObject }) {
+            val actual = UnitConversion.speed(case.dbl("kilometers_per_hour"), distanceUnit(case.str("unit")))
+            assertEquals("app: ${case.name()}", case.dbl("expected"), actual, 1e-9)
+        }
+        for (case in fixture.getValue("temperature").jsonArray.map { it.jsonObject }) {
+            val actual = UnitConversion.temperature(case.dbl("celsius"), temperatureUnit(case.str("unit")))
+            assertEquals("app: ${case.name()}", case.dbl("expected"), actual, 1e-9)
+        }
+        for (case in fixture.getValue("power").jsonArray.map { it.jsonObject }) {
+            val actual = UnitConversion.power(case.dbl("kilowatts"), powerUnit(case.str("unit")))
+            assertEquals("app: ${case.name()}", case.dbl("expected"), actual, 1e-9)
+        }
+        for (case in fixture.getValue("efficiency").jsonArray.map { it.jsonObject }) {
+            val actual = UnitConversion.efficiency(
+                case.dbl("kilowatt_hours_per_100_kilometers"),
+                distanceUnit(case.str("unit")),
+            )
+            assertEquals("app: ${case.name()}", case.dbl("expected"), actual, 1e-9)
+        }
+        for (case in fixture.getValue("symbols").jsonArray.map { it.jsonObject }) {
+            val distance = distanceUnit(case.str("distance_unit"))
+            val temperature = temperatureUnit(case.str("temperature_unit"))
+            val power = powerUnit(case.str("power_unit"))
+            assertEquals("app: ${case.name()}", case.str("distance"), UnitConversion.distanceSymbol(distance))
+            assertEquals("app: ${case.name()}", case.str("speed"), UnitConversion.speedSymbol(distance))
+            assertEquals(
+                "app: ${case.name()}",
+                case.str("temperature"),
+                UnitConversion.temperatureSymbol(temperature),
+            )
+            assertEquals("app: ${case.name()}", case.str("power"), UnitConversion.powerSymbol(power))
+            assertEquals("app: ${case.name()}", case.str("efficiency"), UnitConversion.efficiencySymbol(distance))
         }
     }
 

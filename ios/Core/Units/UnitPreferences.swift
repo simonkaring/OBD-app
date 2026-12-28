@@ -11,9 +11,11 @@ public enum DistanceUnit: String, CaseIterable, Identifiable, Sendable {
     case miles
 
     public var id: String { rawValue }
-    public var symbol: String { self == .kilometers ? "km" : "mi" }
+    public var symbol: String { UnitConversion.distanceSymbol(system) }
     public var displayName: String { self == .kilometers ? "Kilometers" : "Miles" }
-    public var perHourSymbol: String { self == .kilometers ? "km/h" : "mph" }
+    public var perHourSymbol: String { UnitConversion.speedSymbol(system) }
+
+    fileprivate var system: DistanceSystem { self == .kilometers ? .kilometers : .miles }
 }
 
 public enum TemperatureUnit: String, CaseIterable, Identifiable, Sendable {
@@ -21,8 +23,10 @@ public enum TemperatureUnit: String, CaseIterable, Identifiable, Sendable {
     case fahrenheit
 
     public var id: String { rawValue }
-    public var symbol: String { self == .celsius ? "°C" : "°F" }
+    public var symbol: String { UnitConversion.temperatureSymbol(scale) }
     public var displayName: String { self == .celsius ? "Celsius" : "Fahrenheit" }
+
+    fileprivate var scale: TemperatureScale { self == .celsius ? .celsius : .fahrenheit }
 }
 
 public enum PowerUnit: String, CaseIterable, Identifiable, Sendable {
@@ -30,8 +34,10 @@ public enum PowerUnit: String, CaseIterable, Identifiable, Sendable {
     case horsepower
 
     public var id: String { rawValue }
-    public var symbol: String { self == .kilowatts ? "kW" : "hp" }
+    public var symbol: String { UnitConversion.powerSymbol(scale) }
     public var displayName: String { self == .kilowatts ? "Kilowatts" : "Horsepower" }
+
+    fileprivate var scale: PowerScale { self == .kilowatts ? .kilowatts : .horsepower }
 }
 
 @MainActor
@@ -77,31 +83,34 @@ public final class UnitPreferences {
 
     // MARK: - Conversion
 
-    // The factors live in `Core/Sharing` so the widget extension converts identically.
+    // Conversions and unit labels live in the shared Rust core (`voltlink-core`), through
+    // `Core/Sharing/UnitConversion.swift`, so the widget extension converts identically.
 
     public func distanceValue(fromKilometers kilometers: Double) -> Double {
-        distanceUnit == .kilometers ? kilometers : kilometers / UnitConversion.kilometersPerMile
+        UnitConversion.distance(kilometers: kilometers, unit: distanceUnit.system)
     }
 
     public func speedValue(fromKilometersPerHour speed: Double) -> Double {
-        distanceUnit == .kilometers ? speed : speed / UnitConversion.kilometersPerMile
+        UnitConversion.speed(kilometersPerHour: speed, unit: distanceUnit.system)
     }
 
     public func temperatureValue(fromCelsius celsius: Double) -> Double {
-        temperatureUnit == .celsius ? celsius : celsius * 9 / 5 + 32
+        UnitConversion.temperature(celsius: celsius, unit: temperatureUnit.scale)
     }
 
     public func powerValue(fromKilowatts kilowatts: Double) -> Double {
-        powerUnit == .kilowatts ? kilowatts : kilowatts / UnitConversion.kilowattsPerHorsepower
+        UnitConversion.power(kilowatts: kilowatts, unit: powerUnit.scale)
     }
 
     /// Consumption is expressed per 100 of the selected distance unit.
     public func efficiencyValue(fromKilowattHoursPer100Kilometers value: Double) -> Double {
-        distanceUnit == .kilometers ? value : value * UnitConversion.kilometersPerMile
+        UnitConversion.efficiency(
+            kilowattHoursPer100Kilometers: value,
+            unit: distanceUnit.system)
     }
 
     public var efficiencyUnit: String {
-        "kWh/100\(distanceUnit.symbol)"
+        UnitConversion.efficiencySymbol(distanceUnit.system)
     }
 
     // MARK: - Formatting

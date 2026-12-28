@@ -125,6 +125,7 @@
 		B8141870919441C771619137 /* wal33d_dtc.json in Resources */ = {isa = PBXBuildFile; fileRef = 66A29C3D41BAD394D6E2A19C /* wal33d_dtc.json */; };
 		B2DFBA2BACA2AAB697F70E92 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 215C39D3C9BCA05CB5043C59 /* Assets.xcassets */; };
 		814BB1584AA6481240C61A40 /* VoltLinkSmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BBB71A9DF77569B4CBD69AF /* VoltLinkSmokeUITests.swift */; };
+		150E02509E899FECE979FC15 /* voltlink_core.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE990DD2F008E562E4454040 /* voltlink_core.swift */; };
 		BB903F1735625D43EEA0431B /* SharedTelemetryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0765617C8DF40413722A6D /* SharedTelemetryStore.swift */; };
 		8F249A8F9978FA8E08ACF0D8 /* UnitConversion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4BDB20C61D0AC5A0A5B8AD /* UnitConversion.swift */; };
 		7DEA20DF696CC70B8DAF9110 /* VoltLinkActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A801A80E1DA56AC9168B353E /* VoltLinkActivityAttributes.swift */; };
@@ -134,6 +135,7 @@
 		AAE7482F93BA7C288DEA11B4 /* VoltLinkWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25C6F42B283AA411669087EB /* VoltLinkWidgets.swift */; };
 		1AA638CE7A53A8C3CE78CB7C /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8B1E0DE4326F9AB1FC7C5080 /* BrandAssets.xcassets */; };
 		CE53C3422479B8507BA6C2DB /* VoltLinkCoreFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB09BD8F2E33049AD6A2A876 /* VoltLinkCoreFFI.xcframework */; };
+		F82E22DB201FAB66AB8DBB6A /* VoltLinkCoreFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB09BD8F2E33049AD6A2A876 /* VoltLinkCoreFFI.xcframework */; };
 		BC45C785AD2B7F3B003D65D4 /* VoltLinkWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = ECE3E7DD5E841251314F7678 /* VoltLinkWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -303,6 +305,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F82E22DB201FAB66AB8DBB6A /* VoltLinkCoreFFI.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -987,6 +990,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				150E02509E899FECE979FC15 /* voltlink_core.swift in Sources */,
 				BB903F1735625D43EEA0431B /* SharedTelemetryStore.swift in Sources */,
 				8F249A8F9978FA8E08ACF0D8 /* UnitConversion.swift in Sources */,
 				7DEA20DF696CC70B8DAF9110 /* VoltLinkActivityAttributes.swift in Sources */,

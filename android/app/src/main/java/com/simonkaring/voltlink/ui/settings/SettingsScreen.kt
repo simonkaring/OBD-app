@@ -63,6 +63,7 @@ import com.simonkaring.voltlink.core.widget.TelemetryWidgetProvider
 import com.simonkaring.voltlink.data.DistanceUnit
 import com.simonkaring.voltlink.data.PowerUnit
 import com.simonkaring.voltlink.data.TemperatureUnit
+import com.simonkaring.voltlink.data.UnitFormatter
 import com.simonkaring.voltlink.services.BleDeviceInfo
 import com.simonkaring.voltlink.services.VehicleDataManager
 import com.simonkaring.voltlink.ui.theme.Theme
@@ -336,7 +337,7 @@ fun SettingsScreen(
                             val miles = distanceUnit == DistanceUnit.MILES
                             Text(
                                 text = latest?.let { snapshot ->
-                                    val value = if (miles) snapshot.remainingKm * 0.621371 else snapshot.remainingKm
+                                    val value = UnitFormatter.distance(snapshot.remainingKm, distanceUnit)
                                     stringResource(
                                         R.string.settings_next_service,
                                         value,
@@ -353,7 +354,7 @@ fun SettingsScreen(
                             SegmentedRow(
                                 options = ServiceReminderMonitor.options.map {
                                     val label = if (miles) {
-                                        String.format(Locale.US, "%.0f mi", it * 0.621371)
+                                        String.format(Locale.US, "%.0f mi", UnitFormatter.distance(it, distanceUnit))
                                     } else {
                                         String.format(Locale.US, "%.0f km", it)
                                     }

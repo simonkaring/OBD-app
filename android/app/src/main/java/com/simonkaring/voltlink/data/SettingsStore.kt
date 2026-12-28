@@ -1,6 +1,7 @@
 package com.simonkaring.voltlink.data
 
 import android.content.Context
+import com.simonkaring.voltlink.core.units.UnitConversion
 import com.simonkaring.voltlink.core.vehicles.VehicleProfileId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -189,18 +190,18 @@ class SettingsStore(context: Context) {
 
 /** Display-unit conversions. Telemetry stays SI; exports always use SI. */
 object UnitFormatter {
-    fun speed(kmh: Double, unit: DistanceUnit): Double = if (unit == DistanceUnit.MILES) kmh * 0.621371 else kmh
+    fun speed(kmh: Double, unit: DistanceUnit): Double = UnitConversion.speed(kmh, unit)
 
-    fun distance(km: Double, unit: DistanceUnit): Double = if (unit == DistanceUnit.MILES) km * 0.621371 else km
+    fun distance(km: Double, unit: DistanceUnit): Double = UnitConversion.distance(km, unit)
 
     fun temperature(celsius: Double, unit: TemperatureUnit): Double =
-        if (unit == TemperatureUnit.FAHRENHEIT) celsius * 9.0 / 5.0 + 32.0 else celsius
+        UnitConversion.temperature(celsius, unit)
 
-    fun power(kw: Double, unit: PowerUnit): Double = if (unit == PowerUnit.HORSEPOWER) kw * 1.34102 else kw
+    fun power(kw: Double, unit: PowerUnit): Double = UnitConversion.power(kw, unit)
 
-    fun speedLabel(unit: DistanceUnit): String = if (unit == DistanceUnit.MILES) "mph" else "km/h"
+    fun speedLabel(unit: DistanceUnit): String = UnitConversion.speedSymbol(unit)
 
-    fun distanceLabel(unit: DistanceUnit): String = if (unit == DistanceUnit.MILES) "mi" else "km"
+    fun distanceLabel(unit: DistanceUnit): String = UnitConversion.distanceSymbol(unit)
 
-    fun powerLabel(unit: PowerUnit): String = unit.label
+    fun powerLabel(unit: PowerUnit): String = UnitConversion.powerSymbol(unit)
 }

@@ -10,15 +10,19 @@ public struct SharedDisplayUnits: Codable, Hashable, Sendable {
         case kilometers
         case miles
 
-        public var symbol: String { self == .kilometers ? "km" : "mi" }
-        public var perHourSymbol: String { self == .kilometers ? "km/h" : "mph" }
+        public var symbol: String { UnitConversion.distanceSymbol(system) }
+        public var perHourSymbol: String { UnitConversion.speedSymbol(system) }
+
+        fileprivate var system: DistanceSystem { self == .kilometers ? .kilometers : .miles }
     }
 
     public enum Power: String, Codable, Sendable {
         case kilowatts
         case horsepower
 
-        public var symbol: String { self == .kilowatts ? "kW" : "hp" }
+        public var symbol: String { UnitConversion.powerSymbol(scale) }
+
+        fileprivate var scale: PowerScale { self == .kilowatts ? .kilowatts : .horsepower }
     }
 
     public var distance: Distance
@@ -34,24 +38,26 @@ public struct SharedDisplayUnits: Codable, Hashable, Sendable {
     public var powerSymbol: String { power.symbol }
 
     public func distance(kilometers: Double) -> Double {
-        distance == .kilometers ? kilometers : kilometers / UnitConversion.kilometersPerMile
+        UnitConversion.distance(kilometers: kilometers, unit: distance.system)
     }
 
     public func speed(kilometersPerHour: Double) -> Double {
-        distance == .kilometers ? kilometersPerHour : kilometersPerHour / UnitConversion.kilometersPerMile
+        UnitConversion.speed(kilometersPerHour: kilometersPerHour, unit: distance.system)
     }
 
     public func power(kilowatts: Double) -> Double {
-        power == .kilowatts ? kilowatts : kilowatts / UnitConversion.kilowattsPerHorsepower
+        UnitConversion.power(kilowatts: kilowatts, unit: power.scale)
     }
 
     /// Consumption is expressed per 100 of the selected distance unit, matching
     /// `UnitPreferences.efficiencyValue(fromKilowattHoursPer100Kilometers:)`.
     public func efficiency(kilowattHoursPer100Kilometers value: Double) -> Double {
-        distance == .kilometers ? value : value * UnitConversion.kilometersPerMile
+        UnitConversion.efficiency(
+            kilowattHoursPer100Kilometers: value,
+            unit: distance.system)
     }
 
-    public var efficiencySymbol: String { "kWh/100\(distance.symbol)" }
+    public var efficiencySymbol: String { UnitConversion.efficiencySymbol(distance.system) }
 }
 
 /// The small telemetry snapshot shared with the widget extension through the app group.

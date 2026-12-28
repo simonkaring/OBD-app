@@ -55,7 +55,6 @@ import com.simonkaring.voltlink.R
 import com.simonkaring.voltlink.core.export.ExportShare
 import com.simonkaring.voltlink.core.export.TripExport
 import com.simonkaring.voltlink.core.history.TripHistoryInsights
-import com.simonkaring.voltlink.data.DistanceUnit
 import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
 import com.simonkaring.voltlink.services.TripLocationService
@@ -163,10 +162,8 @@ fun TripsScreen(
                 Text(
                     text = stringResource(
                         R.string.trips_logged,
-                        state.current?.distanceKm?.let {
-                            if (units.distanceLabel() == "mi") it * 0.621371 else it
-                        } ?: 0.0,
-                        units.distanceLabel(),
+                        state.current?.distanceKm?.let { units.distanceValue(it) } ?: 0.0,
+                        units.distanceUnitLabel,
                     ),
                     color = Theme.textPrimary,
                     fontSize = 20.sp,
@@ -259,12 +256,9 @@ fun TripsScreen(
     }
 }
 
-private fun UnitPrefs.distanceLabel(): String = if (distance == DistanceUnit.MILES) "mi" else "km"
-
 /** This month's completed-trip totals: distance, net energy, weighted efficiency and cost. */
 @Composable
 private fun MonthlySummaryCard(insights: TripHistoryInsights, units: UnitPrefs) {
-    val miles = units.distance == DistanceUnit.MILES
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -291,8 +285,8 @@ private fun MonthlySummaryCard(insights: TripHistoryInsights, units: UnitPrefs) 
                 String.format(
                     Locale.US,
                     "%.1f %s",
-                    if (miles) insights.distanceKm * 0.621371 else insights.distanceKm,
-                    units.distanceLabel(),
+                    units.distanceValue(insights.distanceKm),
+                    units.distanceUnitLabel,
                 ),
                 stringResource(R.string.trips_stat_distance),
             )
@@ -331,7 +325,7 @@ private fun androidx.compose.foundation.layout.RowScope.InsightStat(value: Strin
 
 @Composable
 private fun TripCard(trip: TripRecord, units: UnitPrefs, onClick: () -> Unit) {
-    val distance = if (units.distance == com.simonkaring.voltlink.data.DistanceUnit.MILES) trip.distanceKm * 0.621371 else trip.distanceKm
+    val distance = units.distanceValue(trip.distanceKm)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -350,7 +344,7 @@ private fun TripCard(trip: TripRecord, units: UnitPrefs, onClick: () -> Unit) {
         Text(trip.vehicleName, color = Theme.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Stat(
-                String.format(Locale.US, "%.1f %s", distance, units.distanceLabel()),
+                String.format(Locale.US, "%.1f %s", distance, units.distanceUnitLabel),
                 stringResource(R.string.trips_stat_distance),
             )
             Stat(
@@ -387,7 +381,7 @@ private fun TripDetail(
     LaunchedEffect(trip.id) {
         samples = trip.samples.ifEmpty { tracker.loadSamples(trip.id) }
     }
-    val distance = if (units.distance == com.simonkaring.voltlink.data.DistanceUnit.MILES) trip.distanceKm * 0.621371 else trip.distanceKm
+    val distance = units.distanceValue(trip.distanceKm)
 
     Column(
         modifier = Modifier
@@ -424,7 +418,7 @@ private fun TripDetail(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Stat(
-                    String.format(Locale.US, "%.1f %s", distance, units.distanceLabel()),
+                    String.format(Locale.US, "%.1f %s", distance, units.distanceUnitLabel),
                     stringResource(R.string.trips_stat_distance),
                 )
                 Stat(

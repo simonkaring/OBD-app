@@ -865,4 +865,127 @@ final class CoreParityTests: XCTestCase {
             }
         }
     }
+
+    private struct UnitDistanceCase: Decodable {
+        let name: String
+        let kilometers: Double
+        let unit: String
+        let expected: Double
+    }
+
+    private struct UnitSpeedCase: Decodable {
+        let name: String
+        let kilometersPerHour: Double
+        let unit: String
+        let expected: Double
+
+        enum CodingKeys: String, CodingKey {
+            case name, unit, expected
+            case kilometersPerHour = "kilometers_per_hour"
+        }
+    }
+
+    private struct UnitTemperatureCase: Decodable {
+        let name: String
+        let celsius: Double
+        let unit: String
+        let expected: Double
+    }
+
+    private struct UnitPowerCase: Decodable {
+        let name: String
+        let kilowatts: Double
+        let unit: String
+        let expected: Double
+    }
+
+    private struct UnitEfficiencyCase: Decodable {
+        let name: String
+        let kilowattHoursPer100Kilometers: Double
+        let unit: String
+        let expected: Double
+
+        enum CodingKeys: String, CodingKey {
+            case name, unit, expected
+            case kilowattHoursPer100Kilometers = "kilowatt_hours_per_100_kilometers"
+        }
+    }
+
+    private struct UnitSymbolsCase: Decodable {
+        let name: String
+        let distanceUnit: String
+        let temperatureUnit: String
+        let powerUnit: String
+        let distance: String
+        let speed: String
+        let temperature: String
+        let power: String
+        let efficiency: String
+
+        enum CodingKeys: String, CodingKey {
+            case name, distance, speed, temperature, power, efficiency
+            case distanceUnit = "distance_unit"
+            case temperatureUnit = "temperature_unit"
+            case powerUnit = "power_unit"
+        }
+    }
+
+    private struct UnitsFixture: Decodable {
+        let distance: [UnitDistanceCase]
+        let speed: [UnitSpeedCase]
+        let temperature: [UnitTemperatureCase]
+        let power: [UnitPowerCase]
+        let efficiency: [UnitEfficiencyCase]
+        let symbols: [UnitSymbolsCase]
+    }
+
+    private func distanceSystem(_ name: String) -> DistanceSystem {
+        name == "miles" ? .miles : .kilometers
+    }
+
+    private func temperatureScale(_ name: String) -> TemperatureScale {
+        name == "fahrenheit" ? .fahrenheit : .celsius
+    }
+
+    private func powerScale(_ name: String) -> PowerScale {
+        name == "horsepower" ? .horsepower : .kilowatts
+    }
+
+    func testUnits() throws {
+        let fixture: UnitsFixture = try fixture("units.json")
+        for test in fixture.distance {
+            let actual = UnitConversion.distance(kilometers: test.kilometers, unit: distanceSystem(test.unit))
+            XCTAssertEqual(actual, test.expected, accuracy: 1e-9, test.name)
+        }
+        for test in fixture.speed {
+            let actual = UnitConversion.speed(
+                kilometersPerHour: test.kilometersPerHour,
+                unit: distanceSystem(test.unit))
+            XCTAssertEqual(actual, test.expected, accuracy: 1e-9, test.name)
+        }
+        for test in fixture.temperature {
+            let actual = UnitConversion.temperature(celsius: test.celsius, unit: temperatureScale(test.unit))
+            XCTAssertEqual(actual, test.expected, accuracy: 1e-9, test.name)
+        }
+        for test in fixture.power {
+            let actual = UnitConversion.power(kilowatts: test.kilowatts, unit: powerScale(test.unit))
+            XCTAssertEqual(actual, test.expected, accuracy: 1e-9, test.name)
+        }
+        for test in fixture.efficiency {
+            let actual = UnitConversion.efficiency(
+                kilowattHoursPer100Kilometers: test.kilowattHoursPer100Kilometers,
+                unit: distanceSystem(test.unit))
+            XCTAssertEqual(actual, test.expected, accuracy: 1e-9, test.name)
+        }
+        for test in fixture.symbols {
+            let distance = distanceSystem(test.distanceUnit)
+            XCTAssertEqual(UnitConversion.distanceSymbol(distance), test.distance, test.name)
+            XCTAssertEqual(UnitConversion.speedSymbol(distance), test.speed, test.name)
+            XCTAssertEqual(
+                UnitConversion.temperatureSymbol(temperatureScale(test.temperatureUnit)),
+                test.temperature, test.name)
+            XCTAssertEqual(UnitConversion.powerSymbol(powerScale(test.powerUnit)), test.power, test.name)
+            XCTAssertEqual(UnitConversion.efficiencySymbol(distance), test.efficiency, test.name)
+        }
+    }
 }

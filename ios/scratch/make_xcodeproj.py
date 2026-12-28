@@ -74,15 +74,17 @@ def gather_files(directories):
     return sorted(sources), sorted(resources), sorted(catalogs)
 
 
-# Shared Rust core: a static XCFramework linked into the app target only, plus Swift
-# bindings under Core/RustCore that the normal source scan picks up. Both are build
-# outputs of ../core/scripts/build-ios.sh.
+# Shared Rust core: a static XCFramework linked into the app and widget targets, plus
+# Swift bindings under Core/RustCore that the normal source scan picks up. Both are
+# build outputs of ../core/scripts/build-ios.sh.
 CORE_XCFRAMEWORK = "Frameworks/VoltLinkCoreFFI.xcframework"
-for required in (CORE_XCFRAMEWORK, "Core/RustCore/voltlink_core.swift"):
+CORE_BINDINGS = "Core/RustCore/voltlink_core.swift"
+for required in (CORE_XCFRAMEWORK, CORE_BINDINGS):
     if not os.path.exists(required):
         raise SystemExit("missing %s: run ../core/scripts/build-ios.sh first" % required)
 core_xcframework_ref = gid("fileref", CORE_XCFRAMEWORK)
 core_xcframework_bf = gid("buildfile:frameworks", CORE_XCFRAMEWORK)
+core_xcframework_widget_bf = gid("buildfile:widget-frameworks", CORE_XCFRAMEWORK)
 
 WIDGET_DIR = "Widgets"
 # Activity attributes and the app-group snapshot store compile into both the app and
@@ -92,7 +94,9 @@ SHARED_WIDGET_DIRS = ["Core/Sharing"]
 app_sources, app_resources, app_catalogs = gather_files(APP_DIRS)
 ui_sources, ui_resources, ui_catalogs = gather_files([UI_TEST_DIR])
 widget_sources, widget_resources, widget_catalogs = gather_files([WIDGET_DIR] + SHARED_WIDGET_DIRS)
-widget_sources = sorted(set(widget_sources))
+# `SharedDisplayUnits` converts through the Rust core, so the extension compiles the
+# generated bindings too and links the XCFramework below.
+widget_sources = sorted(set(widget_sources + [CORE_BINDINGS]))
 widget_bfs = {path: gid("buildfile:widget", path) for path in widget_sources}
 widget_only_sources = [path for path in widget_sources if path not in app_sources]
 
@@ -297,6 +301,8 @@ def render_build_files_with_assets():
             widget_catalog_build_ids[catalog], os.path.basename(catalog), ids_for(catalog)[0], os.path.basename(catalog)))
     lines.append("\t\t%s /* VoltLinkCoreFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = %s /* VoltLinkCoreFFI.xcframework */; };\n" % (
         core_xcframework_bf, core_xcframework_ref))
+    lines.append("\t\t%s /* VoltLinkCoreFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = %s /* VoltLinkCoreFFI.xcframework */; };\n" % (
+        core_xcframework_widget_bf, core_xcframework_ref))
     return "".join(lines)
 
 
@@ -724,8 +730,11 @@ insert_before(
 
 insert_before(
     "/* End PBXFrameworksBuildPhase section */",
-    "\t\t%s /* Frameworks */ = {\n\t\t\tisa = PBXFrameworksBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t);\n"
-    "\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t};\n" % (widget_frameworks_phase,),
+    "\t\t%s /* Frameworks */ = {\n\t\t\tisa = PBXFrameworksBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n"
+    "\t\t\t\t%s /* VoltLinkCoreFFI.xcframework in Frameworks */,\n"
+    "\t\t\t);\n"
+    "\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t};\n"
+    % (widget_frameworks_phase, core_xcframework_widget_bf),
 )
 
 insert_before(
