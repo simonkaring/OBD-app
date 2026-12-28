@@ -55,3 +55,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Service reminder decision (`ServiceReminderMonitor`) | Cutover |
 | Charging average power (`ChargingSessionSummary` / `ChargingSessionMath`) | Cutover |
 | Display-unit conversion (`UnitPreferences` / `SharedDisplayUnits`) | Cutover |
+| Community contribution filename, failure filter, response cleaning and JSON (`CommunityPIDContribution`) | Cutover |
