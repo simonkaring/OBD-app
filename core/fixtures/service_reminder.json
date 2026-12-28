@@ -1,0 +1,119 @@
+[
+  {
+    "name": "below threshold with no prior reminder",
+    "remaining_km": 800,
+    "threshold_km": 1000,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": true
+  },
+  {
+    "name": "exactly at the threshold",
+    "remaining_km": 1000,
+    "threshold_km": 1000,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": true
+  },
+  {
+    "name": "above the threshold",
+    "remaining_km": 1200,
+    "threshold_km": 1000,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "disabled",
+    "remaining_km": 800,
+    "threshold_km": 1000,
+    "last_notified_at_ms": null,
+    "enabled": false,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "non-finite remaining distance",
+    "remaining_km": "NaN",
+    "threshold_km": 1000,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "infinite remaining distance",
+    "remaining_km": "Infinity",
+    "threshold_km": 1000,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "non-finite threshold",
+    "remaining_km": 800,
+    "threshold_km": "NaN",
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "zero threshold",
+    "remaining_km": 0,
+    "threshold_km": 0,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "negative threshold",
+    "remaining_km": -1,
+    "threshold_km": -10,
+    "last_notified_at_ms": null,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "inside the seven-day cooldown",
+    "remaining_km": 800,
+    "threshold_km": 1000,
+    "last_notified_at_ms": 1699827200000,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  },
+  {
+    "name": "exactly seven days after the prior reminder",
+    "remaining_km": 800,
+    "threshold_km": 1000,
+    "last_notified_at_ms": 1699395200000,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": true
+  },
+  {
+    "name": "eight days after the prior reminder",
+    "remaining_km": 800,
+    "threshold_km": 1000,
+    "last_notified_at_ms": 1699308800000,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": true
+  },
+  {
+    "name": "prior reminder timestamp in the future",
+    "remaining_km": 800,
+    "threshold_km": 1000,
+    "last_notified_at_ms": 1700086400000,
+    "enabled": true,
+    "at_ms": 1700000000000,
+    "expected": false
+  }
+]

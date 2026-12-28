@@ -6,6 +6,7 @@ mod charging_power_estimator;
 mod charging_time_estimator;
 mod freeze_frame;
 mod isotp;
+mod service_reminder;
 mod telemetry_plausibility;
 mod trip_export;
 mod trip_history_insights;
@@ -119,6 +120,24 @@ pub fn freeze_frame_ordered_values(
     frames: std::collections::HashMap<String, String>,
 ) -> Vec<FreezeFrameOrderedValue> {
     freeze_frame::ordered_values(&frames)
+}
+
+/// Whether a service-distance reading should raise a reminder now.
+#[uniffi::export]
+pub fn service_reminder_should_remind(
+    remaining_km: f64,
+    threshold_km: f64,
+    last_notified_at_ms: Option<i64>,
+    enabled: bool,
+    at_ms: i64,
+) -> bool {
+    service_reminder::should_remind(
+        remaining_km,
+        threshold_km,
+        last_notified_at_ms,
+        enabled,
+        at_ms,
+    )
 }
 
 /// Threshold above which charging is treated as a tapering DC session.

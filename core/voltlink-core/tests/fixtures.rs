@@ -10,8 +10,9 @@ use voltlink_core::{
     charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
     clean_elm_response, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
     freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
-    freeze_frame_unit, hex_bytes, hex_bytes_after, telemetry_is_plausible, trip_export_csv,
-    trip_export_filename, trip_export_gpx, trip_history_summarize, trip_math_advance,
+    freeze_frame_unit, hex_bytes, hex_bytes_after, service_reminder_should_remind,
+    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
+    trip_history_summarize, trip_math_advance,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -843,5 +844,30 @@ fn trip_math() {
             "{}",
             case.name
         );
+    }
+}
+
+#[derive(Deserialize)]
+struct ServiceReminderCase {
+    name: String,
+    remaining_km: serde_json::Value,
+    threshold_km: serde_json::Value,
+    last_notified_at_ms: Option<i64>,
+    enabled: bool,
+    at_ms: i64,
+    expected: bool,
+}
+
+#[test]
+fn service_reminder() {
+    for case in load::<ServiceReminderCase>("service_reminder.json") {
+        let actual = service_reminder_should_remind(
+            fixture_double(&case.remaining_km),
+            fixture_double(&case.threshold_km),
+            case.last_notified_at_ms,
+            case.enabled,
+            case.at_ms,
+        );
+        assert_eq!(actual, case.expected, "{}", case.name);
     }
 }
