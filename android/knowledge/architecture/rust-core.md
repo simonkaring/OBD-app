@@ -46,3 +46,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Trip period summary (`TripHistoryInsights`) | Cutover |
 | Freeze-frame decoding (`FreezeFrameSignal`) | Cutover |
 | Trip interval math (`TripMath`) | Cutover |
+| Service reminder decision (`ServiceReminderMonitor`) | Cutover |
