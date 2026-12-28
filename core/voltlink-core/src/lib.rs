@@ -6,6 +6,7 @@ mod charging_power_estimator;
 mod charging_session_math;
 mod charging_time_estimator;
 mod community_contribution;
+mod demo_simulation;
 mod freeze_frame;
 mod isotp;
 mod service_reminder;
@@ -20,6 +21,7 @@ pub use charging_power_estimator::{
 };
 pub use charging_time_estimator::ChargingCurvePoint;
 pub use community_contribution::{CommunityContributionEntry, CommunityContributionMetric};
+pub use demo_simulation::{DemoScenarioKind, DemoSimulationState};
 pub use freeze_frame::{FreezeFrameOrderedValue, FreezeFrameSignalKind};
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
@@ -390,6 +392,26 @@ pub fn units_power_symbol(unit: PowerScale) -> String {
 #[uniffi::export]
 pub fn units_efficiency_symbol(unit: DistanceSystem) -> String {
     units::efficiency_symbol(unit)
+}
+
+/// Advances one 5 Hz demo-simulation tick for a scenario and returns the new state.
+#[uniffi::export]
+pub fn demo_simulate_step(
+    state: DemoSimulationState,
+    scenario: DemoScenarioKind,
+    simulation_step: f64,
+    speed_override: Option<f64>,
+    throttle_override: Option<f64>,
+    regen_override: Option<f64>,
+) -> DemoSimulationState {
+    demo_simulation::simulate_step(
+        state,
+        scenario,
+        simulation_step,
+        speed_override,
+        throttle_override,
+        regen_override,
+    )
 }
 
 /// Adds one interval of travel and energy to a trip in progress.

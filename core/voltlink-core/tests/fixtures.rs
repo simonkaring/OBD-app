@@ -4,21 +4,21 @@
 use serde::Deserialize;
 use voltlink_core::{
     ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityContributionEntry,
-    CommunityContributionMetric, CommunityMetric, DistanceSystem, EcuPayload,
-    FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale, TelemetryCheck, TemperatureScale,
-    TripExportData, TripExportSample, TripHistoryEntry, abrp_evaluate, assemble_isotp_payloads,
-    charging_average_power_kw, charging_export_csv, charging_export_filename,
-    charging_observed_taper_slope, charging_power_update, charging_projected_power_kw,
-    charging_seconds_to_target, clean_elm_response, community_cleaned_response,
-    community_contribution_json, community_current_schema_version, community_is_failure_response,
-    community_maximum_response_length, community_suggested_filename, freeze_frame_command,
-    freeze_frame_decode, freeze_frame_display, freeze_frame_label, freeze_frame_ordered_values,
-    freeze_frame_parse, freeze_frame_pid, freeze_frame_unit, hex_bytes, hex_bytes_after,
-    service_reminder_should_remind, telemetry_is_plausible, trip_export_csv, trip_export_filename,
-    trip_export_gpx, trip_history_summarize, trip_math_advance, units_distance_symbol,
-    units_distance_value, units_efficiency_symbol, units_efficiency_value, units_power_symbol,
-    units_power_value, units_speed_symbol, units_speed_value, units_temperature_symbol,
-    units_temperature_value,
+    CommunityContributionMetric, CommunityMetric, DemoScenarioKind, DemoSimulationState,
+    DistanceSystem, EcuPayload, FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale,
+    TelemetryCheck, TemperatureScale, TripExportData, TripExportSample, TripHistoryEntry,
+    abrp_evaluate, assemble_isotp_payloads, charging_average_power_kw, charging_export_csv,
+    charging_export_filename, charging_observed_taper_slope, charging_power_update,
+    charging_projected_power_kw, charging_seconds_to_target, clean_elm_response,
+    community_cleaned_response, community_contribution_json, community_current_schema_version,
+    community_is_failure_response, community_maximum_response_length, community_suggested_filename,
+    demo_simulate_step, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
+    freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
+    freeze_frame_unit, hex_bytes, hex_bytes_after, service_reminder_should_remind,
+    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
+    trip_history_summarize, trip_math_advance, units_distance_symbol, units_distance_value,
+    units_efficiency_symbol, units_efficiency_value, units_power_symbol, units_power_value,
+    units_speed_symbol, units_speed_value, units_temperature_symbol, units_temperature_value,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -1081,6 +1081,133 @@ fn community_contribution() {
             entries,
         );
         assert_eq!(actual, case.expected, "{}", case.name);
+    }
+}
+
+#[derive(Deserialize)]
+struct DemoStateCase {
+    speed_kmh: f64,
+    power_kw: f64,
+    current_a: f64,
+    voltage_v: f64,
+    state_of_charge_pct: f64,
+    motor_rpm: f64,
+    motor_torque_nm: f64,
+    battery_temp_c: f64,
+    fuel_level_pct: f64,
+    coolant_temp_c: f64,
+    intake_air_temp_c: f64,
+    throttle_position_pct: f64,
+    engine_load_pct: f64,
+    is_charging: bool,
+    charge_power_kw: f64,
+}
+
+impl DemoStateCase {
+    fn state(&self) -> DemoSimulationState {
+        DemoSimulationState {
+            speed_kmh: self.speed_kmh,
+            power_kw: self.power_kw,
+            current_a: self.current_a,
+            voltage_v: self.voltage_v,
+            state_of_charge_pct: self.state_of_charge_pct,
+            motor_rpm: self.motor_rpm,
+            motor_torque_nm: self.motor_torque_nm,
+            battery_temp_c: self.battery_temp_c,
+            fuel_level_pct: self.fuel_level_pct,
+            coolant_temp_c: self.coolant_temp_c,
+            intake_air_temp_c: self.intake_air_temp_c,
+            throttle_position_pct: self.throttle_position_pct,
+            engine_load_pct: self.engine_load_pct,
+            is_charging: self.is_charging,
+            charge_power_kw: self.charge_power_kw,
+            vehicle_range_km: 0.0,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct DemoExpectedCase {
+    #[serde(flatten)]
+    state: DemoStateCase,
+    vehicle_range_km: f64,
+}
+
+#[derive(Deserialize)]
+struct DemoSimulationCase {
+    name: String,
+    scenario: String,
+    simulation_step: f64,
+    state: DemoStateCase,
+    speed_override: Option<f64>,
+    throttle_override: Option<f64>,
+    regen_override: Option<f64>,
+    expected: DemoExpectedCase,
+}
+
+fn demo_scenario(name: &str) -> DemoScenarioKind {
+    match name {
+        "cityDriving" => DemoScenarioKind::CityDriving,
+        "highwayCruising" => DemoScenarioKind::HighwayCruising,
+        "dcFastCharging" => DemoScenarioKind::DcFastCharging,
+        "faultInjection" => DemoScenarioKind::FaultInjection,
+        other => panic!("unknown demo scenario {other}"),
+    }
+}
+
+fn assert_demo_state(actual: &DemoSimulationState, expected: &DemoExpectedCase, name: &str) {
+    let e = &expected.state;
+    let pairs = [
+        (actual.speed_kmh, e.speed_kmh, "speed_kmh"),
+        (actual.power_kw, e.power_kw, "power_kw"),
+        (actual.current_a, e.current_a, "current_a"),
+        (actual.voltage_v, e.voltage_v, "voltage_v"),
+        (
+            actual.state_of_charge_pct,
+            e.state_of_charge_pct,
+            "state_of_charge_pct",
+        ),
+        (actual.motor_rpm, e.motor_rpm, "motor_rpm"),
+        (actual.motor_torque_nm, e.motor_torque_nm, "motor_torque_nm"),
+        (actual.battery_temp_c, e.battery_temp_c, "battery_temp_c"),
+        (actual.fuel_level_pct, e.fuel_level_pct, "fuel_level_pct"),
+        (actual.coolant_temp_c, e.coolant_temp_c, "coolant_temp_c"),
+        (
+            actual.intake_air_temp_c,
+            e.intake_air_temp_c,
+            "intake_air_temp_c",
+        ),
+        (
+            actual.throttle_position_pct,
+            e.throttle_position_pct,
+            "throttle_position_pct",
+        ),
+        (actual.engine_load_pct, e.engine_load_pct, "engine_load_pct"),
+        (actual.charge_power_kw, e.charge_power_kw, "charge_power_kw"),
+        (
+            actual.vehicle_range_km,
+            expected.vehicle_range_km,
+            "vehicle_range_km",
+        ),
+    ];
+    for (a, x, field) in pairs {
+        assert!((a - x).abs() <= 1e-9, "{name}: {field}: {a} != {x}");
+    }
+    assert_eq!(actual.is_charging, e.is_charging, "{name}: is_charging");
+}
+
+#[test]
+fn demo_simulation() {
+    for case in load::<DemoSimulationCase>("demo_simulation.json") {
+        let actual = demo_simulate_step(
+            case.state.state(),
+            demo_scenario(&case.scenario),
+            case.simulation_step,
+            case.speed_override,
+            case.throttle_override,
+            case.regen_override,
+        );
+        assert_demo_state(&actual, &case.expected, &case.name);
     }
 }
 
