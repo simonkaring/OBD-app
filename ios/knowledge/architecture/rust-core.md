@@ -49,3 +49,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Telemetry plausibility bounds (`TelemetryPlausibility`) | Cutover |
 | Charging-power SoC-slope estimate (`ChargingPowerEstimator`) | Cutover |
 | Trip and charging exports (`TripExport`) | Cutover |
+| Trip period summary (`TripHistoryInsights`) | Cutover |
