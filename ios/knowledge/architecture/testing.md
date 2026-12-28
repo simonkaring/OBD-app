@@ -41,7 +41,7 @@ iOS-only code (`UI`, `CarPlay`, `App`).
 | `TripAndTelemetryTests` | Snapshot state machine, charging estimates, sessions |
 | `TripPersistenceTests` | SwiftData trip/charge persistence, curve samples, save failures |
 | `FreezeFrameTests` | Mode 02 PID scaling, frame-number and negative-response rejection |
-| `CoreParityTests` | Shared `core/fixtures` corpus through the app-facing Rust-backed APIs, including charging-time projection and telemetry plausibility bounds |
+| `CoreParityTests` | Shared `core/fixtures` corpus through the app-facing Rust-backed APIs, including charging-time projection, telemetry plausibility bounds, charging-power estimation and trip exports |
 | `BatteryHealthTests` | Daily SOH dedupe/update, recorded distance, trend and annualization |
 | `ServiceReminderTests` | Per-vehicle snapshots, threshold, weekly cooldown, bad readings |
 | `CommunityContributionTests` | Profile decoding, aggregation, JSON round trip, filename safety |

@@ -47,3 +47,5 @@ Every mismatch becomes a fixture before either side is fixed.
 | ABRP equation evaluator (`ABRPGenericVehicleProfile.evaluate`) | Cutover |
 | Charging time projection (`ChargingTimeEstimator`) | Cutover |
 | Telemetry plausibility bounds (`TelemetryPlausibility`) | Cutover |
+| Charging-power SoC-slope estimate (`ChargingPowerEstimator`) | Cutover |
+| Trip and charging exports (`TripExport`) | Cutover |

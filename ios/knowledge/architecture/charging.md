@@ -135,7 +135,10 @@ State of health was previously live-only, so degradation could never be seen.
 - `chargePowerSource` is `.measured` when pack voltage × current or a profile
   power PID supplies the rate, and `.socEstimate` when
   `VehicleDataManager` integrates the SoC slope over at least 30 seconds
-  (a 90 second history window).
+  (a 90 second history window). `ChargingPowerEstimator` keeps the history and
+  snapshot updates in Swift; the window, freshness and plausibility rules live
+  in the shared Rust core (`charging_power_update`), tested by
+  `CoreParityTests` with the shared `charging_power_estimator` fixtures.
 - Estimated power is invalidated after 15 seconds without a fresh SOC reading,
   when the car starts moving, or when polling stops.
 - Pack current sign convention: negative into the battery, positive out.
