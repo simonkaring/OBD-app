@@ -1,6 +1,8 @@
 package com.simonkaring.voltlink.core.demo
 
+import com.simonkaring.voltlink.core.telemetry.ChargePowerSource
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -10,19 +12,31 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.sin
+import uniffi.voltlink_core.DemoScenarioKind
+import uniffi.voltlink_core.DemoSimulationState
+import uniffi.voltlink_core.demoSimulateStep
 
 enum class DemoScenario(val label: String) {
     CITY_DRIVING("City Drive (Regen & Stop-and-Go)"),
     HIGHWAY_CRUISING("Highway Fast Cruise (120 km/h)"),
     DC_FAST_CHARGING("DC Fast Charging (100 kW Tapering)"),
     FAULT_INJECTION("Diagnostic Fault Injection"),
+    ;
+
+    internal val kind: DemoScenarioKind
+        get() = when (this) {
+            CITY_DRIVING -> DemoScenarioKind.CITY_DRIVING
+            HIGHWAY_CRUISING -> DemoScenarioKind.HIGHWAY_CRUISING
+            DC_FAST_CHARGING -> DemoScenarioKind.DC_FAST_CHARGING
+            FAULT_INJECTION -> DemoScenarioKind.FAULT_INJECTION
+        }
 }
 
 /**
  * Physics-ish driving simulation behind Demo Mode. Port of the iOS
  * `MockDrivingSimulation`: a 5 Hz tick produces a full telemetry snapshot, and manual
- * speed/throttle/regen overrides are honoured by the city cycle.
+ * speed/throttle/regen overrides are honoured by the city cycle. The tick math lives in
+ * the shared Rust core; the coroutine timer and flows stay here.
  */
 class MockDrivingSimulation(private val scope: CoroutineScope) {
     private val _scenario = MutableStateFlow(DemoScenario.CITY_DRIVING)
@@ -79,131 +93,65 @@ class MockDrivingSimulation(private val scope: CoroutineScope) {
 
     private fun stepSimulation() {
         simulationStep += 0.2
-        var next = _telemetry.value.copy(timestamp = java.time.Instant.now())
+        val current = _telemetry.value
+        val now = Instant.now()
+        val result = demoSimulateStep(
+            state = DemoSimulationState(
+                speedKmh = current.speedKmH,
+                powerKw = current.powerKW,
+                currentA = current.currentA,
+                voltageV = current.voltageV,
+                stateOfChargePct = current.stateOfChargePct,
+                motorRpm = current.motorRpm,
+                motorTorqueNm = current.motorTorqueNm,
+                batteryTempC = current.batteryTempC,
+                fuelLevelPct = current.fuelLevelPct,
+                coolantTempC = current.coolantTempC,
+                intakeAirTempC = current.intakeAirTempC,
+                throttlePositionPct = current.throttlePositionPct,
+                engineLoadPct = current.engineLoadPct,
+                isCharging = current.isCharging,
+                chargePowerKw = current.chargePowerKW,
+                vehicleRangeKm = current.vehicleRangeKm ?: 0.0,
+            ),
+            scenario = scenario.kind,
+            simulationStep = simulationStep,
+            speedOverride = userSpeedOverride,
+            throttleOverride = userThrottleOverride,
+            regenOverride = userRegenOverride,
+        )
+        if (scenario == DemoScenario.FAULT_INJECTION) _injectedFaultCode.value = "P0A80"
 
-        when (scenario) {
-            DemoScenario.CITY_DRIVING -> next = simulateCityDriving(next)
-            DemoScenario.HIGHWAY_CRUISING -> next = simulateHighwayDriving(next)
-            DemoScenario.DC_FAST_CHARGING -> next = simulateDcFastCharging(next)
-            DemoScenario.FAULT_INJECTION -> {
-                next = simulateCityDriving(next)
-                _injectedFaultCode.value = "P0A80"
-            }
-        }
-
-        next = stepGenericDerivedMetrics(next)
-        val now = next.timestamp
-        next = next.copy(
+        val charging = scenario == DemoScenario.DC_FAST_CHARGING
+        _telemetry.value = current.copy(
+            timestamp = now,
+            speedKmH = result.speedKmh,
+            powerKW = result.powerKw,
+            currentA = result.currentA,
+            voltageV = result.voltageV,
+            stateOfChargePct = result.stateOfChargePct,
+            motorRpm = result.motorRpm,
+            motorTorqueNm = result.motorTorqueNm,
+            batteryTempC = result.batteryTempC,
+            fuelLevelPct = result.fuelLevelPct,
+            coolantTempC = result.coolantTempC,
+            intakeAirTempC = result.intakeAirTempC,
+            throttlePositionPct = result.throttlePositionPct,
+            engineLoadPct = result.engineLoadPct,
+            isCharging = result.isCharging,
+            chargePowerKW = result.chargePowerKw,
+            vehicleRangeKm = result.vehicleRangeKm,
+            chargePowerSource = if (charging) ChargePowerSource.MEASURED else current.chargePowerSource,
+            chargePowerUpdatedAt = if (charging) now else current.chargePowerUpdatedAt,
             speedUpdatedAt = now,
             powerUpdatedAt = now,
             voltageUpdatedAt = now,
             currentUpdatedAt = now,
-            vehicleRangeKm = 426 * next.stateOfChargePct / 100,
             vehicleRangeUpdatedAt = now,
             sohUpdatedAt = now,
             batteryTempUpdatedAt = now,
             coolantTempUpdatedAt = now,
             intakeAirTempUpdatedAt = now,
-        )
-        _telemetry.value = next
-    }
-
-    /** Derives the generic SAE J1979 fields from the same physics state. */
-    private fun stepGenericDerivedMetrics(telemetry: TelemetrySnapshot): TelemetrySnapshot {
-        val throttle = userThrottleOverride ?: (telemetry.powerKW / 85.0).coerceIn(0.0, 1.0)
-        val targetCoolant = 82.0 + minOf(20.0, telemetry.powerKW * 0.15)
-        var fuel = telemetry.fuelLevelPct
-        if (telemetry.powerKW > 0) fuel = maxOf(0.0, fuel - telemetry.powerKW * 0.0006)
-        return telemetry.copy(
-            throttlePositionPct = throttle * 100.0,
-            engineLoadPct = (telemetry.powerKW / 140.0 * 100.0).coerceIn(0.0, 100.0),
-            coolantTempC = telemetry.coolantTempC + (targetCoolant - telemetry.coolantTempC) * 0.02,
-            intakeAirTempC = 24.0 + sin(simulationStep * 0.05) * 2.0,
-            fuelLevelPct = fuel,
-        )
-    }
-
-    private fun simulateCityDriving(telemetry: TelemetrySnapshot): TelemetrySnapshot {
-        val targetSpeed = userSpeedOverride ?: maxOf(0.0, sin(simulationStep * 0.15) * 65.0)
-        val speedDelta = targetSpeed - telemetry.speedKmH
-        val speed = telemetry.speedKmH + speedDelta * 0.1
-
-        val power: Double
-        val current: Double
-        when {
-            speedDelta > 0.5 -> {
-                val throttle = userThrottleOverride ?: (speedDelta / 5.0)
-                power = minOf(140.0, maxOf(5.0, throttle * 85.0))
-                current = power * 1000.0 / telemetry.voltageV
-            }
-            speedDelta < -0.5 -> {
-                val regen = userRegenOverride ?: 0.6
-                power = maxOf(-48.0, -1.0 * regen * 45.0)
-                current = power * 1000.0 / telemetry.voltageV
-            }
-            else -> {
-                power = 2.5
-                current = 6.8
-            }
-        }
-
-        val energyDeltaKWh = power * (0.2 / 3600.0)
-        val soc = (telemetry.stateOfChargePct - (energyDeltaKWh / 66.5) * 100.0).coerceIn(5.0, 100.0)
-        return telemetry.copy(
-            isCharging = false,
-            chargePowerKW = 0.0,
-            speedKmH = speed,
-            powerKW = power,
-            currentA = current,
-            stateOfChargePct = soc,
-            motorRpm = speed * 95.0,
-            motorTorqueNm = power * 3.2,
-            batteryTempC = 25.0 + power * 0.03,
-            voltageV = 370.0 - power * 0.15,
-        )
-    }
-
-    private fun simulateHighwayDriving(telemetry: TelemetrySnapshot): TelemetrySnapshot {
-        val speed = (userSpeedOverride ?: 122.0) + sin(simulationStep * 0.5) * 2.0
-        val power = 26.5 + sin(simulationStep * 0.3) * 4.0
-        val energyDeltaKWh = power * (0.2 / 3600.0)
-        return telemetry.copy(
-            isCharging = false,
-            chargePowerKW = 0.0,
-            speedKmH = speed,
-            powerKW = power,
-            currentA = power * 1000.0 / 362.0,
-            voltageV = 362.0,
-            stateOfChargePct = maxOf(5.0, telemetry.stateOfChargePct - (energyDeltaKWh / 66.5) * 100.0),
-            batteryTempC = minOf(42.0, 31.0 + simulationStep * 0.02),
-            motorRpm = speed * 95.0,
-            motorTorqueNm = 185.0,
-        )
-    }
-
-    private fun simulateDcFastCharging(telemetry: TelemetrySnapshot): TelemetrySnapshot {
-        val soc = telemetry.stateOfChargePct
-        val peakKW = when {
-            soc < 55.0 -> 100.0
-            soc < 75.0 -> 100.0 - ((soc - 55.0) / 20.0) * 30.0
-            soc < 85.0 -> 70.0 - ((soc - 75.0) / 10.0) * 25.0
-            else -> maxOf(12.0, 45.0 - ((soc - 85.0) / 15.0) * 33.0)
-        }
-        val voltage = 370.0 + soc * 0.4
-        val chargedKWh = peakKW * (0.2 / 3600.0) * 15.0 // 15x accelerated simulation
-        return telemetry.copy(
-            speedKmH = 0.0,
-            powerKW = 0.0,
-            motorRpm = 0.0,
-            motorTorqueNm = 0.0,
-            isCharging = true,
-            chargePowerKW = peakKW,
-            chargePowerSource = com.simonkaring.voltlink.core.telemetry.ChargePowerSource.MEASURED,
-            chargePowerUpdatedAt = telemetry.timestamp,
-            voltageV = voltage,
-            currentA = -1.0 * (peakKW * 1000.0) / voltage,
-            stateOfChargePct = minOf(100.0, soc + (chargedKWh / 66.5) * 100.0),
-            batteryTempC = minOf(45.0, 28.0 + soc * 0.15),
         )
     }
 }

@@ -191,6 +191,23 @@ enum RustCore {
         chargingAveragePowerKw(energyKwh: energyKWh, elapsedSeconds: elapsedSeconds)
     }
 
+    static func demoSimulationStep(
+        state: DemoSimulationState,
+        scenario: DemoScenarioKind,
+        simulationStep: Double,
+        speedOverride: Double?,
+        throttleOverride: Double?,
+        regenOverride: Double?
+    ) -> DemoSimulationState {
+        demoSimulateStep(
+            state: state,
+            scenario: scenario,
+            simulationStep: simulationStep,
+            speedOverride: speedOverride,
+            throttleOverride: throttleOverride,
+            regenOverride: regenOverride)
+    }
+
     static let communitySchemaVersion = Int(communityCurrentSchemaVersion())
     static let communityMaxResponseLength = Int(communityMaximumResponseLength())
 

@@ -40,8 +40,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.roundToLong
+import uniffi.voltlink_core.DemoScenarioKind
+import uniffi.voltlink_core.DemoSimulationState
 import uniffi.voltlink_core.communityCleanedResponse
 import uniffi.voltlink_core.communityIsFailureResponse
+import uniffi.voltlink_core.demoSimulateStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -652,6 +655,69 @@ class CoreParityTest {
                 entries = entries,
             )
             assertEquals("app: ${case.name()}", case.str("expected"), contribution.json())
+        }
+    }
+
+    private fun demoScenario(name: String): DemoScenarioKind = when (name) {
+        "cityDriving" -> DemoScenarioKind.CITY_DRIVING
+        "highwayCruising" -> DemoScenarioKind.HIGHWAY_CRUISING
+        "dcFastCharging" -> DemoScenarioKind.DC_FAST_CHARGING
+        "faultInjection" -> DemoScenarioKind.FAULT_INJECTION
+        else -> error("unknown demo scenario $name")
+    }
+
+    private fun demoState(case: JsonObject): DemoSimulationState = DemoSimulationState(
+        speedKmh = case.dbl("speed_kmh"),
+        powerKw = case.dbl("power_kw"),
+        currentA = case.dbl("current_a"),
+        voltageV = case.dbl("voltage_v"),
+        stateOfChargePct = case.dbl("state_of_charge_pct"),
+        motorRpm = case.dbl("motor_rpm"),
+        motorTorqueNm = case.dbl("motor_torque_nm"),
+        batteryTempC = case.dbl("battery_temp_c"),
+        fuelLevelPct = case.dbl("fuel_level_pct"),
+        coolantTempC = case.dbl("coolant_temp_c"),
+        intakeAirTempC = case.dbl("intake_air_temp_c"),
+        throttlePositionPct = case.dbl("throttle_position_pct"),
+        engineLoadPct = case.dbl("engine_load_pct"),
+        isCharging = case.getValue("is_charging").jsonPrimitive.boolean,
+        chargePowerKw = case.dbl("charge_power_kw"),
+        vehicleRangeKm = 0.0,
+    )
+
+    @Test
+    fun demoSimulation() {
+        for (case in cases("demo_simulation.json")) {
+            val actual = demoSimulateStep(
+                state = demoState(case.getValue("state").jsonObject),
+                scenario = demoScenario(case.str("scenario")),
+                simulationStep = case.dbl("simulation_step"),
+                speedOverride = case.optionalDbl("speed_override"),
+                throttleOverride = case.optionalDbl("throttle_override"),
+                regenOverride = case.optionalDbl("regen_override"),
+            )
+            val expected = case.getValue("expected").jsonObject
+            val label = "app: ${case.name()}"
+            assertEquals(label, expected.dbl("speed_kmh"), actual.speedKmh, 1e-9)
+            assertEquals(label, expected.dbl("power_kw"), actual.powerKw, 1e-9)
+            assertEquals(label, expected.dbl("current_a"), actual.currentA, 1e-9)
+            assertEquals(label, expected.dbl("voltage_v"), actual.voltageV, 1e-9)
+            assertEquals(label, expected.dbl("state_of_charge_pct"), actual.stateOfChargePct, 1e-9)
+            assertEquals(label, expected.dbl("motor_rpm"), actual.motorRpm, 1e-9)
+            assertEquals(label, expected.dbl("motor_torque_nm"), actual.motorTorqueNm, 1e-9)
+            assertEquals(label, expected.dbl("battery_temp_c"), actual.batteryTempC, 1e-9)
+            assertEquals(label, expected.dbl("fuel_level_pct"), actual.fuelLevelPct, 1e-9)
+            assertEquals(label, expected.dbl("coolant_temp_c"), actual.coolantTempC, 1e-9)
+            assertEquals(label, expected.dbl("intake_air_temp_c"), actual.intakeAirTempC, 1e-9)
+            assertEquals(label, expected.dbl("throttle_position_pct"), actual.throttlePositionPct, 1e-9)
+            assertEquals(label, expected.dbl("engine_load_pct"), actual.engineLoadPct, 1e-9)
+            assertEquals(label, expected.dbl("charge_power_kw"), actual.chargePowerKw, 1e-9)
+            assertEquals(label, expected.dbl("vehicle_range_km"), actual.vehicleRangeKm, 1e-9)
+            assertEquals(
+                label,
+                expected.getValue("is_charging").jsonPrimitive.boolean,
+                actual.isCharging,
+            )
         }
     }
 }

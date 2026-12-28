@@ -1093,4 +1093,158 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(contribution.json(), test.expected, test.name)
         }
     }
+
+    private struct DemoStateFixture: Decodable {
+        let speedKmh: Double
+        let powerKw: Double
+        let currentA: Double
+        let voltageV: Double
+        let stateOfChargePct: Double
+        let motorRpm: Double
+        let motorTorqueNm: Double
+        let batteryTempC: Double
+        let fuelLevelPct: Double
+        let coolantTempC: Double
+        let intakeAirTempC: Double
+        let throttlePositionPct: Double
+        let engineLoadPct: Double
+        let isCharging: Bool
+        let chargePowerKw: Double
+
+        enum CodingKeys: String, CodingKey {
+            case speedKmh = "speed_kmh"
+            case powerKw = "power_kw"
+            case currentA = "current_a"
+            case voltageV = "voltage_v"
+            case stateOfChargePct = "state_of_charge_pct"
+            case motorRpm = "motor_rpm"
+            case motorTorqueNm = "motor_torque_nm"
+            case batteryTempC = "battery_temp_c"
+            case fuelLevelPct = "fuel_level_pct"
+            case coolantTempC = "coolant_temp_c"
+            case intakeAirTempC = "intake_air_temp_c"
+            case throttlePositionPct = "throttle_position_pct"
+            case engineLoadPct = "engine_load_pct"
+            case isCharging = "is_charging"
+            case chargePowerKw = "charge_power_kw"
+        }
+    }
+
+    private struct DemoExpectedFixture: Decodable {
+        let speedKmh: Double
+        let powerKw: Double
+        let currentA: Double
+        let voltageV: Double
+        let stateOfChargePct: Double
+        let motorRpm: Double
+        let motorTorqueNm: Double
+        let batteryTempC: Double
+        let fuelLevelPct: Double
+        let coolantTempC: Double
+        let intakeAirTempC: Double
+        let throttlePositionPct: Double
+        let engineLoadPct: Double
+        let isCharging: Bool
+        let chargePowerKw: Double
+        let vehicleRangeKm: Double
+
+        enum CodingKeys: String, CodingKey {
+            case speedKmh = "speed_kmh"
+            case powerKw = "power_kw"
+            case currentA = "current_a"
+            case voltageV = "voltage_v"
+            case stateOfChargePct = "state_of_charge_pct"
+            case motorRpm = "motor_rpm"
+            case motorTorqueNm = "motor_torque_nm"
+            case batteryTempC = "battery_temp_c"
+            case fuelLevelPct = "fuel_level_pct"
+            case coolantTempC = "coolant_temp_c"
+            case intakeAirTempC = "intake_air_temp_c"
+            case throttlePositionPct = "throttle_position_pct"
+            case engineLoadPct = "engine_load_pct"
+            case isCharging = "is_charging"
+            case chargePowerKw = "charge_power_kw"
+            case vehicleRangeKm = "vehicle_range_km"
+        }
+    }
+
+    private struct DemoSimulationFixtureCase: Decodable {
+        let name: String
+        let scenario: String
+        let simulationStep: Double
+        let state: DemoStateFixture
+        let speedOverride: Double?
+        let throttleOverride: Double?
+        let regenOverride: Double?
+        let expected: DemoExpectedFixture
+
+        enum CodingKeys: String, CodingKey {
+            case name, scenario, state, expected
+            case simulationStep = "simulation_step"
+            case speedOverride = "speed_override"
+            case throttleOverride = "throttle_override"
+            case regenOverride = "regen_override"
+        }
+    }
+
+    private func demoScenario(_ name: String) -> DemoScenarioKind {
+        switch name {
+        case "cityDriving": return .cityDriving
+        case "highwayCruising": return .highwayCruising
+        case "dcFastCharging": return .dcFastCharging
+        case "faultInjection": return .faultInjection
+        default: fatalError("unknown demo scenario \(name)")
+        }
+    }
+
+    func testDemoSimulation() throws {
+        for test in try cases("demo_simulation.json") as [DemoSimulationFixtureCase] {
+            let input = test.state
+            let actual = RustCore.demoSimulationStep(
+                state: DemoSimulationState(
+                    speedKmh: input.speedKmh,
+                    powerKw: input.powerKw,
+                    currentA: input.currentA,
+                    voltageV: input.voltageV,
+                    stateOfChargePct: input.stateOfChargePct,
+                    motorRpm: input.motorRpm,
+                    motorTorqueNm: input.motorTorqueNm,
+                    batteryTempC: input.batteryTempC,
+                    fuelLevelPct: input.fuelLevelPct,
+                    coolantTempC: input.coolantTempC,
+                    intakeAirTempC: input.intakeAirTempC,
+                    throttlePositionPct: input.throttlePositionPct,
+                    engineLoadPct: input.engineLoadPct,
+                    isCharging: input.isCharging,
+                    chargePowerKw: input.chargePowerKw,
+                    vehicleRangeKm: 0),
+                scenario: demoScenario(test.scenario),
+                simulationStep: test.simulationStep,
+                speedOverride: test.speedOverride,
+                throttleOverride: test.throttleOverride,
+                regenOverride: test.regenOverride)
+            let expected = test.expected
+            let pairs: [(Double, Double, String)] = [
+                (actual.speedKmh, expected.speedKmh, "speed_kmh"),
+                (actual.powerKw, expected.powerKw, "power_kw"),
+                (actual.currentA, expected.currentA, "current_a"),
+                (actual.voltageV, expected.voltageV, "voltage_v"),
+                (actual.stateOfChargePct, expected.stateOfChargePct, "state_of_charge_pct"),
+                (actual.motorRpm, expected.motorRpm, "motor_rpm"),
+                (actual.motorTorqueNm, expected.motorTorqueNm, "motor_torque_nm"),
+                (actual.batteryTempC, expected.batteryTempC, "battery_temp_c"),
+                (actual.fuelLevelPct, expected.fuelLevelPct, "fuel_level_pct"),
+                (actual.coolantTempC, expected.coolantTempC, "coolant_temp_c"),
+                (actual.intakeAirTempC, expected.intakeAirTempC, "intake_air_temp_c"),
+                (actual.throttlePositionPct, expected.throttlePositionPct, "throttle_position_pct"),
+                (actual.engineLoadPct, expected.engineLoadPct, "engine_load_pct"),
+                (actual.chargePowerKw, expected.chargePowerKw, "charge_power_kw"),
+                (actual.vehicleRangeKm, expected.vehicleRangeKm, "vehicle_range_km"),
+            ]
+            for (value, expectedValue, field) in pairs {
+                XCTAssertEqual(value, expectedValue, accuracy: 1e-9, "\(test.name): \(field)")
+            }
+            XCTAssertEqual(actual.isCharging, expected.isCharging, test.name)
+        }
+    }
 }
