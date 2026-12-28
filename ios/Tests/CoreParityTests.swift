@@ -550,4 +550,76 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(actual, test.expected, test.name)
         }
     }
+
+    private struct TripHistoryTripFixture: Decodable {
+        let startTimeMs: Int64
+        let completed: Bool
+        let distanceKm: Double
+        let totalKwhUsed: Double
+        let totalKwhRecovered: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case completed
+            case startTimeMs = "start_time_ms"
+            case distanceKm = "distance_km"
+            case totalKwhUsed = "total_kwh_used"
+            case totalKwhRecovered = "total_kwh_recovered"
+        }
+    }
+
+    private struct TripHistoryExpectedFixture: Decodable {
+        let tripCount: Int
+        let distanceKm: Double
+        let energyKwh: Double
+        let efficiencyKwhPer100Km: Double
+        let cost: Double
+        let hasCost: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case cost
+            case tripCount = "trip_count"
+            case distanceKm = "distance_km"
+            case energyKwh = "energy_kwh"
+            case efficiencyKwhPer100Km = "efficiency_kwh_per_100_km"
+            case hasCost = "has_cost"
+        }
+    }
+
+    private struct TripHistoryCaseFixture: Decodable {
+        let name: String
+        let sinceMs: Int64
+        let pricePerKwh: Double
+        let trips: [TripHistoryTripFixture]
+        let expected: TripHistoryExpectedFixture
+
+        enum CodingKeys: String, CodingKey {
+            case name, trips, expected
+            case sinceMs = "since_ms"
+            case pricePerKwh = "price_per_kwh"
+        }
+    }
+
+    @MainActor
+    func testTripHistoryInsights() throws {
+        for test in try cases("trip_history_insights.json") as [TripHistoryCaseFixture] {
+            let models = test.trips.map { input -> TripModel in
+                let start = Date(timeIntervalSince1970: Double(input.startTimeMs) / 1000)
+                let trip = TripModel(startTime: start, distanceKm: input.distanceKm, startSocPct: 80)
+                trip.endTime = input.completed ? start.addingTimeInterval(600) : nil
+                trip.totalKWhUsed = input.totalKwhUsed
+                trip.totalKWhRecovered = input.totalKwhRecovered
+                return trip
+            }
+            let since = Date(timeIntervalSince1970: Double(test.sinceMs) / 1000)
+            let actual = TripHistoryInsights.summarize(
+                trips: models, since: since, pricePerKWh: test.pricePerKwh)
+            let expected = test.expected
+            XCTAssertEqual(actual.tripCount, expected.tripCount, test.name)
+            XCTAssertEqual(actual.hasCost, expected.hasCost, test.name)
+            XCTAssertEqual(actual.distanceKm, expected.distanceKm, accuracy: 1e-9, test.name)
+            XCTAssertEqual(actual.energyKWh, expected.energyKwh, accuracy: 1e-9, test.name)
+            XCTAssertEqual(actual.efficiencyKWhPer100Km, expected.efficiencyKwhPer100Km, accuracy: 1e-9, test.name)
+            XCTAssertEqual(actual.cost, expected.cost, accuracy: 1e-9, test.name)
+        }
+    }
 }

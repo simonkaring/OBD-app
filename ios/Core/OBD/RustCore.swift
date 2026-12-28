@@ -104,4 +104,12 @@ enum RustCore {
     static func chargingFilename(startTimeMs: Int64, fileExtension: String) -> String {
         chargingExportFilename(startTimeMs: startTimeMs, fileExtension: fileExtension)
     }
+
+    static func tripHistorySummary(
+        _ trips: [TripHistoryEntry],
+        sinceMs: Int64,
+        pricePerKwh: Double
+    ) -> TripHistorySummary {
+        tripHistorySummarize(trips: trips, sinceMs: sinceMs, pricePerKwh: pricePerKwh)
+    }
 }

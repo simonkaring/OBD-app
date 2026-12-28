@@ -1,6 +1,7 @@
 package com.simonkaring.voltlink.core
 
 import com.simonkaring.voltlink.core.export.TripExport
+import com.simonkaring.voltlink.core.history.TripHistoryInsights
 import com.simonkaring.voltlink.core.obd.IsoTp
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.obd.hexBytesAfter
@@ -364,6 +365,42 @@ class CoreParityTest {
                 else -> error("unknown filename kind")
             }
             assertEquals("app: ${case.name()}", case.str("expected"), actual)
+        }
+    }
+
+    private fun tripHistoryTrip(case: JsonObject): TripRecord {
+        val startMs = case.getValue("start_time_ms").jsonPrimitive.content.toLong()
+        return TripRecord(
+            startTime = Instant.ofEpochMilli(startMs),
+            endTime = if (case.getValue("completed").jsonPrimitive.boolean) {
+                Instant.ofEpochMilli(startMs).plusSeconds(600)
+            } else {
+                null
+            },
+            distanceKm = case.dbl("distance_km"),
+            startSocPct = 80.0,
+            totalKWhUsed = case.dbl("total_kwh_used"),
+            totalKWhRecovered = case.optionalDbl("total_kwh_recovered"),
+        )
+    }
+
+    @Test
+    fun tripHistoryInsights() {
+        for (case in cases("trip_history_insights.json")) {
+            val trips = case.getValue("trips").jsonArray.map { tripHistoryTrip(it.jsonObject) }
+            val actual = TripHistoryInsights.summarize(
+                trips,
+                Instant.ofEpochMilli(case.getValue("since_ms").jsonPrimitive.content.toLong()),
+                pricePerKWh = case.dbl("price_per_kwh"),
+            )
+            val expected = case.getValue("expected").jsonObject
+            val label = "app: ${case.name()}"
+            assertEquals(label, expected.getValue("trip_count").jsonPrimitive.int, actual.tripCount)
+            assertEquals(label, expected.getValue("has_cost").jsonPrimitive.boolean, actual.hasCost)
+            assertEquals(label, expected.dbl("distance_km"), actual.distanceKm, 1e-9)
+            assertEquals(label, expected.dbl("energy_kwh"), actual.energyKWh, 1e-9)
+            assertEquals(label, expected.dbl("efficiency_kwh_per_100_km"), actual.efficiencyKWhPer100Km, 1e-9)
+            assertEquals(label, expected.dbl("cost"), actual.cost, 1e-9)
         }
     }
 }
