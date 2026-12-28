@@ -41,7 +41,7 @@ iOS-only code (`UI`, `CarPlay`, `App`).
 | `TripAndTelemetryTests` | Snapshot state machine, charging estimates, sessions |
 | `TripPersistenceTests` | SwiftData trip/charge persistence, curve samples, save failures |
 | `FreezeFrameTests` | Mode 02 PID scaling, frame-number and negative-response rejection |
-| `ChargingTimeEstimatorTests` | AC constant rate, DC taper, observed-slope projection, input guards |
+| `CoreParityTests` | Shared `core/fixtures` corpus through the app-facing Rust-backed APIs, including charging-time projection |
 | `BatteryHealthTests` | Daily SOH dedupe/update, recorded distance, trend and annualization |
 | `ServiceReminderTests` | Per-vehicle snapshots, threshold, weekly cooldown, bad readings |
 | `CommunityContributionTests` | Profile decoding, aggregation, JSON round trip, filename safety |
@@ -54,7 +54,7 @@ iOS-only code (`UI`, `CarPlay`, `App`).
 | `SharedTelemetryStoreTests` | App-group snapshot round trip, display units, freshness expiry, legacy decoding |
 | `SharedWidgetRefresherTests` | Widget reload throttle, render-relevant change detection |
 | `KnowledgeBundleTests` | OKF conformance and drift against generated concepts |
-| `ABRPProfileLoaderTests` | ABRP profile loading and the arithmetic parser behind byte equations |
+| `ABRPProfileLoaderTests` | ABRP profile loading and byte-equation evaluation |
 | `OBDCaptureTests` | Diagnostic capture file, header/records, write failure, restart and reopen |
 | `DashboardLayoutTests`, `BluetoothManagerTests` | Layout, connection handling |
 | `UITests/VoltLinkSmokeUITests` | First-run demo mode, dashboard header, Diagnostics tab |

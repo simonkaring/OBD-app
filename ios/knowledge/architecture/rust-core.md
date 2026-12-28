@@ -45,3 +45,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | --- | --- |
 | ELM response cleaning, ISO-TP reassembly (`ISO15765Parser`), `hexBytes`, `hexBytes(after:)` | Cutover |
 | ABRP equation evaluator (`ABRPGenericVehicleProfile.evaluate`) | Cutover |
+| Charging time projection (`ChargingTimeEstimator`) | Cutover |

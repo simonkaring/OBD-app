@@ -85,7 +85,10 @@ speed:
 `ChargingTimeEstimator` answers "how long until 80% / 100%?" by integrating
 1% SOC bands instead of dividing the remaining energy once by the current rate.
 A single division is badly wrong on DC chargers, where the pack tapers as it
-fills.
+fills. The arithmetic and taper constants live in the shared Rust core
+(`voltlink-core`, see `rust-core.md`); the Swift enum keeps the app-facing API
+and curve-sample type. `CoreParityTests` runs the shared
+`charging_time_estimator` fixtures through it.
 
 - `ChargingTarget` owns the shared preference (`charging.targetSOC`, default
   80%) and the offered values 50…100%. Settings and the Charging tab both read

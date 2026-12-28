@@ -39,3 +39,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | --- | --- |
 | ELM response cleaning, ISO-TP reassembly (`IsoTp`), `hexBytes`, `hexBytesAfter` | Cutover |
 | ABRP equation evaluator (`AbrpExpression`) | Cutover |
+| Charging time projection (`ChargingTimeEstimator`) | Cutover |
