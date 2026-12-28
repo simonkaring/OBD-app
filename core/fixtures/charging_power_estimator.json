@@ -1,0 +1,342 @@
+[
+  {
+    "initial": {
+      "is_charging": false,
+      "power_kw": 0,
+      "source": null,
+      "updated_at_ms": null
+    },
+    "name": "sustained slope estimates charging power after thirty seconds",
+    "steps": [
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 62,
+        "timestamp_ms": 0
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 62.046,
+        "timestamp_ms": 10000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 62.091,
+        "timestamp_ms": 20000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 10.9326,
+          "source": "socEstimate",
+          "updated_at_ms": 30000
+        },
+        "soc_pct": 62.137,
+        "timestamp_ms": 30000
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": true,
+      "power_kw": 50,
+      "source": "measured",
+      "updated_at_ms": 0
+    },
+    "name": "fresh measured power holds, stale measured power yields to slope",
+    "steps": [
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 50,
+          "source": "measured",
+          "updated_at_ms": 0
+        },
+        "soc_pct": 60,
+        "timestamp_ms": 5000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 50,
+          "source": "measured",
+          "updated_at_ms": 0
+        },
+        "soc_pct": 60.04,
+        "timestamp_ms": 12000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 3.192,
+          "source": "socEstimate",
+          "updated_at_ms": 42000
+        },
+        "soc_pct": 60.08,
+        "timestamp_ms": 42000
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": false,
+      "power_kw": 0,
+      "source": null,
+      "updated_at_ms": null
+    },
+    "name": "samples older than ninety seconds leave the window",
+    "steps": [
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 0
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 3.192,
+          "source": "socEstimate",
+          "updated_at_ms": 30000
+        },
+        "soc_pct": 50.04,
+        "timestamp_ms": 30000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 3.192,
+          "source": "socEstimate",
+          "updated_at_ms": 30000
+        },
+        "soc_pct": 50.08,
+        "timestamp_ms": 130000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 3.192,
+          "source": "socEstimate",
+          "updated_at_ms": 160000
+        },
+        "soc_pct": 50.12,
+        "timestamp_ms": 160000
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": true,
+      "power_kw": 10,
+      "source": "socEstimate",
+      "updated_at_ms": 0
+    },
+    "name": "falling state of charge clears the published estimate",
+    "steps": [
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 10,
+          "source": "socEstimate",
+          "updated_at_ms": 0
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 0
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 49.96,
+        "timestamp_ms": 30000
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": false,
+      "power_kw": 0,
+      "source": null,
+      "updated_at_ms": null
+    },
+    "name": "flat state of charge does not estimate charging",
+    "steps": [
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 0
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 30000
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": true,
+      "power_kw": 10,
+      "source": "socEstimate",
+      "updated_at_ms": 0
+    },
+    "name": "invalid capacity resets history and clears the estimate",
+    "steps": [
+      {
+        "capacity_kwh": 0,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 0
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50.04,
+        "timestamp_ms": 30000
+      },
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 3.192,
+          "source": "socEstimate",
+          "updated_at_ms": 60000
+        },
+        "soc_pct": 50.08,
+        "timestamp_ms": 60000
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": true,
+      "power_kw": 10,
+      "source": "socEstimate",
+      "updated_at_ms": 0
+    },
+    "name": "refused charging resets history and clears the estimate",
+    "steps": [
+      {
+        "capacity_kwh": 66.5,
+        "charging_permitted": false,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 0
+      }
+    ]
+  },
+  {
+    "initial": {
+      "is_charging": true,
+      "power_kw": 10,
+      "source": "socEstimate",
+      "updated_at_ms": 0
+    },
+    "name": "implausibly low power clears the published estimate",
+    "steps": [
+      {
+        "capacity_kwh": 1,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": true,
+          "power_kw": 10,
+          "source": "socEstimate",
+          "updated_at_ms": 0
+        },
+        "soc_pct": 50,
+        "timestamp_ms": 0
+      },
+      {
+        "capacity_kwh": 1,
+        "charging_permitted": true,
+        "expected": {
+          "is_charging": false,
+          "power_kw": 0,
+          "source": null,
+          "updated_at_ms": null
+        },
+        "soc_pct": 50.01,
+        "timestamp_ms": 30000
+      }
+    ]
+  }
+]

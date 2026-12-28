@@ -3,10 +3,10 @@
 
 use serde::Deserialize;
 use voltlink_core::{
-    ChargingCurvePoint, CommunityMetric, EcuPayload, TelemetryCheck, abrp_evaluate,
-    assemble_isotp_payloads, charging_observed_taper_slope, charging_projected_power_kw,
-    charging_seconds_to_target, clean_elm_response, hex_bytes, hex_bytes_after,
-    telemetry_is_plausible,
+    ChargingCurvePoint, ChargingPowerOutcome, CommunityMetric, EcuPayload, TelemetryCheck,
+    abrp_evaluate, assemble_isotp_payloads, charging_observed_taper_slope, charging_power_update,
+    charging_projected_power_kw, charging_seconds_to_target, clean_elm_response, hex_bytes,
+    hex_bytes_after, telemetry_is_plausible,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -319,5 +319,92 @@ fn telemetry_plausibility() {
             "{}",
             case.name
         );
+    }
+}
+
+#[derive(Deserialize, Clone, PartialEq)]
+struct ChargingPowerSnapshot {
+    source: Option<String>,
+    updated_at_ms: Option<i64>,
+    is_charging: bool,
+    power_kw: f64,
+}
+
+#[derive(Deserialize)]
+struct ChargingPowerStep {
+    timestamp_ms: i64,
+    soc_pct: f64,
+    capacity_kwh: f64,
+    charging_permitted: bool,
+    expected: ChargingPowerSnapshot,
+}
+
+#[derive(Deserialize)]
+struct ChargingPowerCase {
+    name: String,
+    initial: ChargingPowerSnapshot,
+    steps: Vec<ChargingPowerStep>,
+}
+
+#[test]
+fn charging_power_estimator() {
+    for case in load::<ChargingPowerCase>("charging_power_estimator.json") {
+        let mut history = Vec::new();
+        let mut snapshot = case.initial;
+        for step in case.steps {
+            let measured_at = if snapshot.source.as_deref() == Some("measured") {
+                snapshot.updated_at_ms
+            } else {
+                None
+            };
+            let result = charging_power_update(
+                history,
+                step.soc_pct,
+                step.capacity_kwh,
+                step.timestamp_ms,
+                step.charging_permitted,
+                measured_at,
+            );
+            history = result.samples;
+            match result.outcome {
+                ChargingPowerOutcome::Hold => {}
+                ChargingPowerOutcome::Clear | ChargingPowerOutcome::Reset => {
+                    if snapshot.source.as_deref() == Some("socEstimate") {
+                        snapshot = ChargingPowerSnapshot {
+                            source: None,
+                            updated_at_ms: None,
+                            is_charging: false,
+                            power_kw: 0.0,
+                        };
+                    }
+                }
+                ChargingPowerOutcome::Estimate { kw } => {
+                    snapshot = ChargingPowerSnapshot {
+                        source: Some("socEstimate".to_string()),
+                        updated_at_ms: Some(step.timestamp_ms),
+                        is_charging: true,
+                        power_kw: kw,
+                    };
+                }
+            }
+            assert_eq!(snapshot.source, step.expected.source, "{}", case.name);
+            assert_eq!(
+                snapshot.updated_at_ms, step.expected.updated_at_ms,
+                "{}",
+                case.name
+            );
+            assert_eq!(
+                snapshot.is_charging, step.expected.is_charging,
+                "{}",
+                case.name
+            );
+            assert!(
+                (snapshot.power_kw - step.expected.power_kw).abs() <= 1e-6,
+                "{}: {} != {}",
+                case.name,
+                snapshot.power_kw,
+                step.expected.power_kw
+            );
+        }
     }
 }

@@ -2,10 +2,14 @@
 //! through UniFFI. Native code owns BLE, timing, persistence and UI.
 
 mod abrp_expr;
+mod charging_power_estimator;
 mod charging_time_estimator;
 mod isotp;
 mod telemetry_plausibility;
 
+pub use charging_power_estimator::{
+    ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
+};
 pub use charging_time_estimator::ChargingCurvePoint;
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 
@@ -128,4 +132,24 @@ pub fn charging_observed_taper_slope(curve: Vec<ChargingCurvePoint>) -> Option<f
 #[uniffi::export]
 pub fn telemetry_is_plausible(update: TelemetryCheck) -> bool {
     telemetry_plausibility::is_plausible(&update)
+}
+
+/// Applies one SOC reading to the charging-power history window.
+#[uniffi::export]
+pub fn charging_power_update(
+    history: Vec<ChargingPowerSample>,
+    soc_pct: f64,
+    capacity_kwh: f64,
+    timestamp_ms: i64,
+    charging_permitted: bool,
+    measured_at_ms: Option<i64>,
+) -> ChargingPowerResult {
+    charging_power_estimator::update_charging_power(
+        history,
+        soc_pct,
+        capacity_kwh,
+        timestamp_ms,
+        charging_permitted,
+        measured_at_ms,
+    )
 }
