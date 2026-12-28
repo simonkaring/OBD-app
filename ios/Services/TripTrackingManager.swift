@@ -378,7 +378,7 @@ public final class TripTrackingManager {
         } else if isAutoTripEnabled {
             resetStationaryTimer()
 
-            if telemetry.speedKmH >= 5.0 && (hasPowerData || !requiresPowerForAutoStart) {
+            if telemetry.hasFreshSpeed && telemetry.speedKmH >= 5.0 && (hasPowerData || !requiresPowerForAutoStart) {
                 startTrip(startSoc: telemetry.stateOfChargePct, vehicleName: vehicleName)
                 recordSnapshot(telemetry, hasPowerData: hasPowerData)
             }

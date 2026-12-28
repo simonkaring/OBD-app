@@ -46,7 +46,6 @@ class VoltLinkApplication : Application() {
     private var chargingStatusShown = false
     private var chargingActive = false
     private var targetNotified = false
-    private var lastSessionId: String? = null
     private var lastScanDate: java.time.Instant? = null
 
     /** Last stored battery-health reading, so a 1 Hz SOH does not rewrite the database. */
@@ -65,6 +64,15 @@ class VoltLinkApplication : Application() {
         tripTracker = TripTracker(appScope, historyStore)
         chargingTracker = ChargingTracker(appScope, historyStore) {
             com.simonkaring.voltlink.services.lastKnownLocation(this@VoltLinkApplication)
+        }
+        chargingTracker.onSessionFinished = { session ->
+            if (vehicleData.settings.alertChargingFinished.value) {
+                notifications.notifyChargingFinished(
+                    session.startSocPct,
+                    session.endSocPct,
+                    session.totalKWhDelivered,
+                )
+            }
         }
         observeTelemetry()
         observeChargingState()
@@ -113,14 +121,13 @@ class VoltLinkApplication : Application() {
         val alertPreferences = combine(
             vehicleData.settings.chargingStatusEnabled,
             vehicleData.settings.alertChargeTargetReached,
-            vehicleData.settings.alertChargingFinished,
-        ) { status, target, finished -> Triple(status, target, finished) }
+        ) { status, target -> status to target }
 
         appScope.launch {
             combine(chargingFeed, alertPreferences) { feed, alerts -> feed to alerts }
                 .collect { (feed, alerts) ->
                     val (tracker, snapshot, target) = feed
-                    val (statusEnabled, targetEnabled, finishedEnabled) = alerts
+                    val (statusEnabled, targetEnabled) = alerts
 
                     if (statusEnabled && tracker.isCharging) {
                         notifications.showChargingStatus(
@@ -144,18 +151,6 @@ class VoltLinkApplication : Application() {
                     } else if (chargingActive) {
                         chargingActive = false
                         targetNotified = false
-                        if (finishedEnabled) {
-                            historyStore.chargingSessions.value.firstOrNull()?.let { session ->
-                                if (session.id != lastSessionId && session.endTime != null) {
-                                    lastSessionId = session.id
-                                    notifications.notifyChargingFinished(
-                                        session.startSocPct,
-                                        session.endSocPct,
-                                        session.totalKWhDelivered,
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
         }

@@ -71,7 +71,7 @@ public struct ServiceReminderMonitor {
         }
 
         #if os(iOS)
-        let enabled = defaults.object(forKey: NotificationService.PreferenceKey.serviceDue) as? Bool ?? true
+        let enabled = defaults.object(forKey: NotificationService.PreferenceKey.serviceDue) as? Bool ?? false
         let lastNotified = defaults.object(forKey: Self.lastNotifiedKey(vehicleName)) as? Date
         if Self.shouldRemind(
             remainingKm: distanceKm, thresholdKm: thresholdKm, lastNotifiedAt: lastNotified, enabled: enabled, at: date)

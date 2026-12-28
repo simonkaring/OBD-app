@@ -345,10 +345,8 @@ class VehicleDataManager(
         if (misses < 3) return
         // Three consecutive misses means the PID is unsupported or the module stopped
         // answering: drop its metrics so stale numbers disappear from the dashboard.
-        val removed = metrics.toSet()
-        reducer.resetValidity()
-        _liveMetrics.value = reducer.liveMetrics - removed
-        _telemetry.value = reducer.snapshot
+        reducer.invalidate(metrics.toSet())
+        publish()
     }
 
     fun isSupportedResponse(command: String, rawResponse: String): Boolean {

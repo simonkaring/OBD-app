@@ -38,9 +38,55 @@ class TelemetryReducer(private var capacityKWh: Double) {
 
     fun resetValidity() {
         liveMetrics = emptySet()
+        explicitChargingStatus = null
         obdSpeedUpdatedAt = null
         externalSpeedUpdatedAt = null
         chargingEstimator.reset()
+        snapshot = snapshot.copy(
+            speedUpdatedAt = null,
+            powerUpdatedAt = null,
+            voltageUpdatedAt = null,
+            currentUpdatedAt = null,
+            vehicleRangeUpdatedAt = null,
+            isCharging = false,
+            chargePowerKW = 0.0,
+            chargePowerUpdatedAt = null,
+            chargePowerSource = null,
+        )
+    }
+
+    /**
+     * Drops the metrics of one unanswered poll command and clears their snapshot state,
+     * mirroring the iOS `recordMiss`. Metrics from other commands stay live.
+     */
+    fun invalidate(metrics: Set<TelemetryMetric>) {
+        var snap = snapshot
+        var live = liveMetrics
+        if (TelemetryMetric.SPEED in metrics) {
+            obdSpeedUpdatedAt = null
+            if (externalSpeedUpdatedAt != null) live = live - TelemetryMetric.SPEED
+            snap = snap.copy(speedUpdatedAt = null)
+        }
+        live = live - metrics
+        if (TelemetryMetric.SOC in metrics) {
+            chargingEstimator.reset()
+            val invalidated = chargingEstimator.invalidate(snap)
+            snap = invalidated.first
+        }
+        if (TelemetryMetric.PACK_VOLTAGE in metrics || TelemetryMetric.PACK_CURRENT in metrics) {
+            live = live - TelemetryMetric.POWER
+            snap = snap.copy(powerKW = 0.0, powerUpdatedAt = null)
+            if (snap.chargePowerSource != ChargePowerSource.SOC_ESTIMATE) {
+                snap = snap.copy(
+                    chargePowerKW = 0.0,
+                    isCharging = false,
+                    chargePowerUpdatedAt = null,
+                    chargePowerSource = null,
+                )
+            }
+        }
+        liveMetrics = TelemetryMetric.includingDerivedMetrics(live)
+        snapshot = snap
     }
 
     fun apply(update: TelemetryUpdate, timestamp: Instant = Instant.now(), sourceCommand: String? = null): Boolean {

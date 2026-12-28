@@ -163,6 +163,12 @@ private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "vo
     }
 }
 
+interface ChargingSessionStore {
+    val chargingSessions: StateFlow<List<ChargingSessionRecord>>
+    suspend fun saveChargingSession(session: ChargingSessionRecord)
+    suspend fun deleteChargingSession(id: String)
+}
+
 interface TripHistoryStore {
     val trips: StateFlow<List<TripRecord>>
     suspend fun saveTrip(trip: TripRecord, samples: List<TripSample> = trip.samples)
@@ -176,14 +182,14 @@ interface TripHistoryStore {
  * Persistence for trips, charging sessions and battery-health readings. Writes happen on
  * [Dispatchers.IO]; published lists refresh after every write so the UI stays in sync.
  */
-class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHistoryStore {
+class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHistoryStore, ChargingSessionStore {
     private val db = VoltLinkDatabase(context.applicationContext)
 
     private val _trips = MutableStateFlow<List<TripRecord>>(emptyList())
     override val trips: StateFlow<List<TripRecord>> = _trips.asStateFlow()
 
     private val _chargingSessions = MutableStateFlow<List<ChargingSessionRecord>>(emptyList())
-    val chargingSessions: StateFlow<List<ChargingSessionRecord>> = _chargingSessions.asStateFlow()
+    override val chargingSessions: StateFlow<List<ChargingSessionRecord>> = _chargingSessions.asStateFlow()
 
     private val _batteryHealth = MutableStateFlow<List<BatteryHealthRecord>>(emptyList())
     val batteryHealth: StateFlow<List<BatteryHealthRecord>> = _batteryHealth.asStateFlow()
@@ -365,7 +371,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
         refreshAll()
     }
 
-    suspend fun saveChargingSession(session: ChargingSessionRecord) = withContext(Dispatchers.IO) {
+    override suspend fun saveChargingSession(session: ChargingSessionRecord) = withContext(Dispatchers.IO) {
         val writable = db.writableDatabase
         writable.beginTransaction()
         try {
@@ -412,7 +418,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
         refreshChargingSessions()
     }
 
-    suspend fun deleteChargingSession(id: String) = withContext(Dispatchers.IO) {
+    override suspend fun deleteChargingSession(id: String) = withContext(Dispatchers.IO) {
         val writable = db.writableDatabase
         writable.beginTransaction()
         try {

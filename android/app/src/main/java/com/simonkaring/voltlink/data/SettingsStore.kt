@@ -37,17 +37,17 @@ class SettingsStore(context: Context) {
     val selectedModelName: StateFlow<String?> = _selectedModelName.asStateFlow()
 
     private val _distanceUnit = MutableStateFlow(
-        prefs.getString(KEY_DISTANCE, null)?.let { DistanceUnit.valueOf(it) } ?: DistanceUnit.KILOMETERS,
+        enumOrDefault(prefs.getString(KEY_DISTANCE, null), DistanceUnit.KILOMETERS),
     )
     val distanceUnit: StateFlow<DistanceUnit> = _distanceUnit.asStateFlow()
 
     private val _temperatureUnit = MutableStateFlow(
-        prefs.getString(KEY_TEMPERATURE, null)?.let { TemperatureUnit.valueOf(it) } ?: TemperatureUnit.CELSIUS,
+        enumOrDefault(prefs.getString(KEY_TEMPERATURE, null), TemperatureUnit.CELSIUS),
     )
     val temperatureUnit: StateFlow<TemperatureUnit> = _temperatureUnit.asStateFlow()
 
     private val _powerUnit = MutableStateFlow(
-        prefs.getString(KEY_POWER, null)?.let { PowerUnit.valueOf(it) } ?: PowerUnit.KILOWATT,
+        enumOrDefault(prefs.getString(KEY_POWER, null), PowerUnit.KILOWATT),
     )
     val powerUnit: StateFlow<PowerUnit> = _powerUnit.asStateFlow()
 
@@ -166,6 +166,9 @@ class SettingsStore(context: Context) {
         _carTileLayout.value = layout
         prefs.edit().putString(KEY_CAR_LAYOUT, layout.encode()).apply()
     }
+
+    private inline fun <reified T : Enum<T>> enumOrDefault(stored: String?, default: T): T =
+        stored?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
 
     companion object {
         private const val KEY_PROFILE = "selected_profile"

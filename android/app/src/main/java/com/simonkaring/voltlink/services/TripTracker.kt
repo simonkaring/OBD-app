@@ -108,15 +108,15 @@ class TripTracker(
             endSocPct = endSoc,
             averageSpeedKmH = avgSpeed,
         )
+        // Capture the samples before the next trip can reset the list. Clear the live trip
+        // immediately so a new start or auto-start is never blocked by the pending save.
+        val sampleCopy = samples.toList()
+        _state.value = _state.value.copy(current = null, isRecording = false, averageConsumption = null)
         // A demo trip is closed like any other but never written to the history database.
-        if (isDemoMode) {
-            _state.value = _state.value.copy(current = null, isRecording = false, averageConsumption = null)
-        } else {
-            val sampleCopy = samples.toList()
+        if (!isDemoMode) {
             scope.launch {
                 try {
                     store.saveTrip(finished, sampleCopy)
-                    _state.value = _state.value.copy(current = null, isRecording = false, averageConsumption = null)
                 } catch (e: Exception) {
                     _state.value = _state.value.copy(error = "Trip history could not be saved: ${e.message}")
                 }
@@ -124,7 +124,6 @@ class TripTracker(
         }
         resetStationary()
         lastSampleTime = null
-        _state.value = _state.value.copy(isRecording = false)
     }
 
     fun deleteTrip(id: String) {

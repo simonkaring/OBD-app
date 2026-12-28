@@ -214,8 +214,9 @@ final class TripAndTelemetryTests: XCTestCase {
         tracker.processTelemetrySnapshot(snap)
         XCTAssertFalse(tracker.isRecordingTrip)
 
-        // Speed >= 5 km/h triggers auto-start
+        // Speed >= 5 km/h with a fresh speed reading triggers auto-start
         snap.speedKmH = 25.0
+        snap.speedUpdatedAt = Date()
         tracker.processTelemetrySnapshot(snap)
         XCTAssertTrue(tracker.isRecordingTrip)
         XCTAssertNotNil(tracker.currentTrip)

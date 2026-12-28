@@ -175,6 +175,7 @@ final class ConsumptionTelemetryTests: XCTestCase {
         tracker.setDemoMode(true, endSoc: 80)
         var snapshot = TelemetrySnapshot()
         snapshot.speedKmH = 30
+        snapshot.speedUpdatedAt = Date()
         tracker.processTelemetrySnapshot(snapshot, hasPowerData: false, requiresPowerForAutoStart: true)
         XCTAssertFalse(tracker.isRecordingTrip)
         tracker.processTelemetrySnapshot(snapshot, hasPowerData: true, requiresPowerForAutoStart: true)

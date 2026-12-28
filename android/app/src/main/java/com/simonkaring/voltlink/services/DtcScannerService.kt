@@ -176,13 +176,7 @@ class DtcScannerService(
     private fun codes(result: Result<String>, serviceByte: Int): List<DtcCode>? {
         val hex = result.getOrNull() ?: return null
         if (isNegativeOrEmpty(hex)) return null
-        val payloads = IsoTp.assemblePayloads(hex).map { IsoTp.hexBytes(it.payload) }
-        val responses = payloads.filter { it.isNotEmpty() && (it[0].toInt() and 0xFF) == serviceByte }
-        val valid = responses.isNotEmpty() && responses.all { bytes ->
-            val count = (bytes[1].toInt() and 0xFF)
-            bytes.size >= 2 + count * 2
-        }
-        if (!valid) return null
+        if (!hasValidDtcBuckets(hex, serviceByte)) return null
         return parseDtcResponse(hex, serviceByte, manufacturer)
     }
 
@@ -251,6 +245,15 @@ class DtcScannerService(
     }
 
     companion object {
+        /** True when every matching response has a count byte and all counted DTC pairs. */
+        internal fun hasValidDtcBuckets(hex: String, serviceByte: Int): Boolean {
+            val payloads = IsoTp.assemblePayloads(hex).map { IsoTp.hexBytes(it.payload) }
+            val responses = payloads.filter { it.isNotEmpty() && (it[0].toInt() and 0xFF) == serviceByte }
+            return responses.isNotEmpty() && responses.all { bytes ->
+                bytes.size >= 2 && bytes.size >= 2 + (bytes[1].toInt() and 0xFF) * 2
+            }
+        }
+
         /** Reset to functional addressing, keeping the profile's chosen bus protocol. */
         fun diagnosticSetupCommands(profileCommands: List<String>): List<String> {
             val commands = mutableListOf("AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT CAF 1", "AT SP 0")

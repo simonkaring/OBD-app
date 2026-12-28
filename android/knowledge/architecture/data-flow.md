@@ -84,7 +84,12 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
   range, decides the AC/DC class at close from the session's peak power against the
   estimator's DC threshold, and records a last-known position at start when location was
   already granted. That lookup never prompts or starts location updates; without a recent
-  fix the session has no coordinates and the CSV leaves them blank.
+  fix the session has no coordinates and the CSV leaves them blank. Like iOS, it starts a
+  session only after 60 s of continuous charging (backdated to the first observation),
+  drops a short session that delivered less than 0.5 kWh, and caps the stored curve at 720
+  points.
+- `TripTracker.stop` clears the live trip before the asynchronous save, so a new start or
+  auto-start is not blocked while history is still writing.
 - `TripTracker` integrates distance and energy through `core/telemetry/TripMath`, which
   ignores a reading whose freshness stamp is older than 15 s. A dropped speed PID therefore
   closes the recording through the stationary countdown instead of counting kilometres while

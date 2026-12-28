@@ -6,7 +6,7 @@ import com.simonkaring.voltlink.core.telemetry.ChargingTimeEstimator
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.data.ChargingSample
 import com.simonkaring.voltlink.data.ChargingSessionRecord
-import com.simonkaring.voltlink.data.HistoryStore
+import com.simonkaring.voltlink.data.ChargingSessionStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +22,7 @@ import java.time.Instant
  */
 class ChargingTracker(
     private val scope: CoroutineScope,
-    private val store: HistoryStore,
+    private val store: ChargingSessionStore,
     /** Optional last-known position; never prompts, and returning null just omits the fix. */
     private val locationProvider: (() -> LocationFix?)? = null,
 ) {
@@ -51,8 +51,12 @@ class ChargingTracker(
         _state.value.current?.let { session ->
             if (enabled) closeSession(session, Instant.now()) else discardSession()
         }
+        pendingChargeStart = null
         isDemoMode = enabled
     }
+
+    /** Called with the saved session when a real charge finishes; never for demo or artifacts. */
+    var onSessionFinished: ((ChargingSessionRecord) -> Unit)? = null
 
     private var capacityKWh = 66.5
     private var lastUpdate: Instant? = null
@@ -60,6 +64,8 @@ class ChargingTracker(
     private var lastChargingAt: Instant? = null
     private var chargedKWh = 0.0
     private var targetReachedNotified = false
+    /** First charging observation while waiting for the confirmation window. */
+    private var pendingChargeStart: Pair<Instant, Double>? = null
 
     fun updateCapacity(kWh: Double) {
         if (kWh > 0) capacityKWh = kWh
@@ -74,7 +80,15 @@ class ChargingTracker(
         if (charging) {
             lastChargingAt = now
             if (session == null) {
-                startSession(snapshot, now)
+                if (pendingChargeStart == null) {
+                    pendingChargeStart = now to snapshot.stateOfChargePct
+                }
+                val pending = pendingChargeStart
+                val confirmation = if (isDemoMode) 0L else START_CONFIRMATION_SECONDS
+                if (pending != null && Duration.between(pending.first, now).seconds >= confirmation) {
+                    startSession(snapshot, startedAt = pending.first, startSocPct = pending.second, now = now)
+                    pendingChargeStart = null
+                }
             } else {
                 updateSession(session, snapshot, now)
             }
@@ -98,6 +112,7 @@ class ChargingTracker(
                 },
             )
         } else {
+            pendingChargeStart = null
             val last = lastChargingAt
             val ended = last != null && Duration.between(last, now).seconds >= 90
             if (session != null && ended) {
@@ -114,16 +129,17 @@ class ChargingTracker(
         scope.launch { store.deleteChargingSession(id) }
     }
 
-    private fun startSession(snapshot: TelemetrySnapshot, now: Instant) {
+    private fun startSession(snapshot: TelemetrySnapshot, startedAt: Instant, startSocPct: Double, now: Instant) {
         chargedKWh = 0.0
         targetReachedNotified = false
         lastSampleAt = null
-        // A new session must not bill the gap since the previous update to its first interval.
-        lastUpdate = now
+        // Integration starts at the backdated first observation so the confirmation window's
+        // energy is included in the first update.
+        lastUpdate = startedAt
         val fix = runCatching { locationProvider?.invoke() }.getOrNull()?.takeIf { it.hasValidCoordinate }
         val session = ChargingSessionRecord(
-            startTime = now,
-            startSocPct = snapshot.stateOfChargePct,
+            startTime = startedAt,
+            startSocPct = startSocPct,
             endSocPct = snapshot.stateOfChargePct,
             locationName = if (snapshot.chargePowerKW > ChargingTimeEstimator.DC_POWER_THRESHOLD_KW) {
                 "DC Fast Charger"
@@ -151,7 +167,7 @@ class ChargingTracker(
         val shouldSample = lastSampleAt == null ||
             Duration.between(lastSampleAt, now).seconds >= 30 ||
             (newSamples.lastOrNull()?.let { kotlin.math.abs(it.socPct - snapshot.stateOfChargePct) >= 1.0 } ?: true)
-        if (shouldSample) {
+        if (shouldSample && newSamples.size < MAX_CURVE_SAMPLES) {
             lastSampleAt = now
             newSamples += ChargingSample(now, snapshot.stateOfChargePct, power)
         }
@@ -181,8 +197,20 @@ class ChargingTracker(
             isDC = isDC,
             locationName = if (isDC) "DC Fast Charger" else "AC Charger",
         )
-        if (!isDemoMode) scope.launch { store.saveChargingSession(finished) }
+        if (!isDemoMode && !isTrivial(finished)) {
+            scope.launch {
+                store.saveChargingSession(finished)
+                onSessionFinished?.invoke(finished)
+            }
+        }
         discardSession()
+    }
+
+    /** A session this short that delivered almost nothing cannot be a real charge. */
+    private fun isTrivial(session: ChargingSessionRecord): Boolean {
+        val end = session.endTime ?: return false
+        return Duration.between(session.startTime, end).seconds < MINIMUM_RETAINED_SESSION_DURATION_SECONDS &&
+            session.totalKWhDelivered < MINIMUM_RETAINED_SESSION_ENERGY_KWH
     }
 
     private fun plausibleBatteryTemp(value: Double): Boolean =
@@ -195,5 +223,16 @@ class ChargingTracker(
         _state.value = _state.value.copy(current = null, isCharging = false, secondsToTarget = null)
         lastUpdate = null
         lastChargingAt = null
+        pendingChargeStart = null
+    }
+
+    companion object {
+        /** Charging must be observed this long before a session starts (same as iOS). */
+        const val START_CONFIRMATION_SECONDS = 60L
+        /** A shorter session that delivered almost no energy is a detection artifact. */
+        const val MINIMUM_RETAINED_SESSION_DURATION_SECONDS = 60L
+        const val MINIMUM_RETAINED_SESSION_ENERGY_KWH = 0.5
+        /** Curve points stop growing at 12 hours of one-per-minute samples. */
+        const val MAX_CURVE_SAMPLES = 720
     }
 }
