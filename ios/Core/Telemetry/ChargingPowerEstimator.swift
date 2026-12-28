@@ -1,10 +1,10 @@
 import Foundation
 
 /// Estimates charging power from the SoC slope when the vehicle/profile cannot report
-/// pack current or an explicit charge rate. Kept as a value type so the history window
-/// and invalidation rules are testable without a live adapter.
+/// pack current or an explicit charge rate. The caller keeps the snapshot and the history
+/// window; the window, freshness and plausibility rules live in the shared Rust core.
 struct ChargingPowerEstimator {
-    private var history: [(timestamp: Date, value: Double)] = []
+    private var history: [ChargingPowerSample] = []
 
     mutating func reset() {
         history.removeAll()
@@ -37,42 +37,34 @@ struct ChargingPowerEstimator {
         chargingPermitted: Bool,
         snapshot: inout TelemetrySnapshot
     ) {
-        // A profile that reports pack current has better information than an SoC slope.
-        // Keep its reading until it is stale.
-        if snapshot.chargePowerSource == .measured,
-            let directPowerAt = snapshot.chargePowerUpdatedAt,
-            timestamp.timeIntervalSince(directPowerAt) < 10
-        {
-            return
-        }
-
-        guard capacityKWh.isFinite, capacityKWh > 0, chargingPermitted else {
-            reset()
+        let measuredAt: Int64? =
+            if snapshot.chargePowerSource == .measured {
+                snapshot.chargePowerUpdatedAt.map(Self.milliseconds)
+            } else {
+                nil
+            }
+        let result = RustCore.chargingPower(
+            history: history,
+            socPct: soc,
+            capacityKWH: capacityKWh,
+            timestampMs: Self.milliseconds(timestamp),
+            chargingPermitted: chargingPermitted,
+            measuredAtMS: measuredAt)
+        history = result.samples
+        switch result.outcome {
+        case .hold:
+            break
+        case .reset, .clear:
             clear(snapshot: &snapshot)
-            return
+        case .estimate(let kw):
+            snapshot.isCharging = true
+            snapshot.chargePowerKW = kw
+            snapshot.chargePowerUpdatedAt = timestamp
+            snapshot.chargePowerSource = .socEstimate
         }
+    }
 
-        history.append((timestamp, soc))
-        let cutoff = timestamp.addingTimeInterval(-90)
-        history.removeAll { $0.timestamp < cutoff }
-
-        guard let oldest = history.first else { return }
-        let duration = timestamp.timeIntervalSince(oldest.timestamp)
-        let delta = soc - oldest.value
-        guard duration >= 30 else { return }
-        guard delta > 0 else {
-            clear(snapshot: &snapshot)
-            return
-        }
-
-        let kw = (delta / 100 * capacityKWh) / (duration / 3_600)
-        guard (0.5...200).contains(kw) else {
-            clear(snapshot: &snapshot)
-            return
-        }
-        snapshot.isCharging = true
-        snapshot.chargePowerKW = kw
-        snapshot.chargePowerUpdatedAt = timestamp
-        snapshot.chargePowerSource = .socEstimate
+    private static func milliseconds(_ date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded(.towardZero))
     }
 }

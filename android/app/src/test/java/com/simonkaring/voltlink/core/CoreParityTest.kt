@@ -3,12 +3,16 @@ package com.simonkaring.voltlink.core
 import com.simonkaring.voltlink.core.obd.IsoTp
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.obd.hexBytesAfter
+import com.simonkaring.voltlink.core.telemetry.ChargePowerSource
 import com.simonkaring.voltlink.core.telemetry.ChargingCurveSample
+import com.simonkaring.voltlink.core.telemetry.ChargingPowerEstimator
 import com.simonkaring.voltlink.core.telemetry.ChargingTimeEstimator
 import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
 import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
+import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
 import java.io.File
+import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -238,6 +242,69 @@ class CoreParityTest {
                 expected,
                 TelemetryPlausibility.isPlausible(plausibilityUpdate(case)),
             )
+        }
+    }
+
+    private fun JsonObject.optionalStr(key: String): String? {
+        val element = get(key)
+        return if (element == null || element is JsonNull) null else element.jsonPrimitive.content
+    }
+
+    private fun JsonObject.optionalLong(key: String): Long? =
+        optionalStr(key)?.toLong()
+
+    private fun chargeSource(name: String?): ChargePowerSource? = when (name) {
+        null -> null
+        "measured" -> ChargePowerSource.MEASURED
+        "socEstimate" -> ChargePowerSource.SOC_ESTIMATE
+        else -> error("unknown source $name")
+    }
+
+    private fun chargeSourceName(source: ChargePowerSource?): String? = when (source) {
+        null -> null
+        ChargePowerSource.MEASURED -> "measured"
+        ChargePowerSource.SOC_ESTIMATE -> "socEstimate"
+    }
+
+    @Test
+    fun chargingPowerEstimator() {
+        for (case in cases("charging_power_estimator.json")) {
+            val estimator = ChargingPowerEstimator()
+            val initial = case.getValue("initial").jsonObject
+            var snapshot = TelemetrySnapshot(
+                isCharging = initial.getValue("is_charging").jsonPrimitive.boolean,
+                chargePowerKW = initial.dbl("power_kw"),
+                chargePowerUpdatedAt = initial.optionalLong("updated_at_ms")?.let(Instant::ofEpochMilli),
+                chargePowerSource = chargeSource(initial.optionalStr("source")),
+            )
+            for ((index, element) in case.getValue("steps").jsonArray.withIndex()) {
+                val step = element.jsonObject
+                snapshot = estimator.update(
+                    soc = step.dbl("soc_pct"),
+                    capacityKWh = step.dbl("capacity_kwh"),
+                    timestamp = Instant.ofEpochMilli(step.getValue("timestamp_ms").jsonPrimitive.content.toLong()),
+                    chargingPermitted = step.getValue("charging_permitted").jsonPrimitive.boolean,
+                    snapshot = snapshot,
+                )
+                val expected = step.getValue("expected").jsonObject
+                val label = "app: ${case.name()} step $index"
+                assertEquals(
+                    "$label source",
+                    expected.optionalStr("source"),
+                    chargeSourceName(snapshot.chargePowerSource),
+                )
+                assertEquals(
+                    "$label updated",
+                    expected.optionalLong("updated_at_ms"),
+                    snapshot.chargePowerUpdatedAt?.toEpochMilli(),
+                )
+                assertEquals(
+                    "$label charging",
+                    expected.getValue("is_charging").jsonPrimitive.boolean,
+                    snapshot.isCharging,
+                )
+                assertEquals("$label power", expected.dbl("power_kw"), snapshot.chargePowerKW, 1e-6)
+            }
         }
     }
 }

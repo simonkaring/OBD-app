@@ -324,4 +324,68 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(TelemetryPlausibility.isPlausible(update), test.expected, test.name)
         }
     }
+
+    private struct ChargingPowerSnapshotFixture: Decodable {
+        let source: String?
+        let updatedAtMs: Int64?
+        let isCharging: Bool
+        let powerKw: Double
+
+        enum CodingKeys: String, CodingKey {
+            case source
+            case updatedAtMs = "updated_at_ms"
+            case isCharging = "is_charging"
+            case powerKw = "power_kw"
+        }
+    }
+
+    private struct ChargingPowerStepFixture: Decodable {
+        let timestampMs: Int64
+        let socPct: Double
+        let capacityKwh: Double
+        let chargingPermitted: Bool
+        let expected: ChargingPowerSnapshotFixture
+
+        enum CodingKeys: String, CodingKey {
+            case timestampMs = "timestamp_ms"
+            case socPct = "soc_pct"
+            case capacityKwh = "capacity_kwh"
+            case chargingPermitted = "charging_permitted"
+            case expected
+        }
+    }
+
+    private struct ChargingPowerCaseFixture: Decodable {
+        let name: String
+        let initial: ChargingPowerSnapshotFixture
+        let steps: [ChargingPowerStepFixture]
+    }
+
+    func testChargingPowerEstimator() throws {
+        for test in try cases("charging_power_estimator.json") as [ChargingPowerCaseFixture] {
+            var estimator = ChargingPowerEstimator()
+            var snapshot = TelemetrySnapshot()
+            snapshot.isCharging = test.initial.isCharging
+            snapshot.chargePowerKW = test.initial.powerKw
+            snapshot.chargePowerSource = test.initial.source.flatMap(ChargePowerSource.init(rawValue:))
+            snapshot.chargePowerUpdatedAt = test.initial.updatedAtMs.map {
+                Date(timeIntervalSince1970: Double($0) / 1000)
+            }
+            for (index, step) in test.steps.enumerated() {
+                estimator.update(
+                    soc: step.socPct,
+                    capacityKWh: step.capacityKwh,
+                    timestamp: Date(timeIntervalSince1970: Double(step.timestampMs) / 1000),
+                    chargingPermitted: step.chargingPermitted,
+                    snapshot: &snapshot)
+                let label = "\(test.name) step \(index)"
+                XCTAssertEqual(snapshot.chargePowerSource?.rawValue, step.expected.source, label)
+                XCTAssertEqual(
+                    snapshot.chargePowerUpdatedAt.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) },
+                    step.expected.updatedAtMs, label)
+                XCTAssertEqual(snapshot.isCharging, step.expected.isCharging, label)
+                XCTAssertEqual(snapshot.chargePowerKW, step.expected.powerKw, accuracy: 1e-6, label)
+            }
+        }
+    }
 }

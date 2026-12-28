@@ -67,4 +67,21 @@ enum RustCore {
     static func plausible(_ update: TelemetryCheck) -> Bool {
         telemetryIsPlausible(update: update)
     }
+
+    static func chargingPower(
+        history: [ChargingPowerSample],
+        socPct: Double,
+        capacityKWH: Double,
+        timestampMs: Int64,
+        chargingPermitted: Bool,
+        measuredAtMS: Int64?
+    ) -> ChargingPowerResult {
+        chargingPowerUpdate(
+            history: history,
+            socPct: socPct,
+            capacityKwh: capacityKWH,
+            timestampMs: timestampMs,
+            chargingPermitted: chargingPermitted,
+            measuredAtMs: measuredAtMS)
+    }
 }
