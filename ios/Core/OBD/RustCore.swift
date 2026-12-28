@@ -186,4 +186,8 @@ enum RustCore {
             enabled: enabled,
             atMs: atMs)
     }
+
+    static func chargingAveragePower(energyKWh: Double, elapsedSeconds: Double) -> Double? {
+        chargingAveragePowerKw(energyKwh: energyKWh, elapsedSeconds: elapsedSeconds)
+    }
 }

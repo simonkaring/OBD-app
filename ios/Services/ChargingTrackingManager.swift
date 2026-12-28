@@ -115,12 +115,14 @@ public final class ChargingTrackingManager: ObservableObject {
             if let endSoc { session.endSocPct = endSoc }
         }
 
-        // Average power is only meaningful when energy was actually integrated. The old
-        // `else` branch fell back to peak power, reporting a flat-out session for a
-        // plug-in that delivered nothing.
-        let durationHours = session.endTime!.timeIntervalSince(session.startTime) / 3600.0
-        if durationHours > 0 && session.totalKWhDelivered > 0 {
-            session.averagePowerKW = session.totalKWhDelivered / durationHours
+        // Average power is only meaningful when energy was actually integrated and enough
+        // time has passed. The old `else` branch fell back to peak power, reporting a
+        // flat-out session for a plug-in that delivered nothing.
+        let duration = session.endTime!.timeIntervalSince(session.startTime)
+        if let average = ChargingSessionSummary.averagePowerKW(
+            energyKWh: session.totalKWhDelivered, over: duration)
+        {
+            session.averagePowerKW = average
         }
 
         // A detection artifact never becomes history, and never raises a notification.

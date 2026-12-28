@@ -11,10 +11,9 @@ public enum ChargingSessionSummary {
     }
 
     /// Mean charge power over a session — the same ratio `ChargingTrackingManager.stopSession`
-    /// persists in `ChargingSessionModel.averagePowerKW`. `nil` until energy and time are known.
+    /// persists in `ChargingSessionModel.averagePowerKW`. `nil` until energy is positive and
+    /// enough time has passed to average. The ratio is computed by the shared Rust core.
     public static func averagePowerKW(energyKWh: Double, over interval: TimeInterval) -> Double? {
-        guard energyKWh.isFinite, energyKWh > 0, interval.isFinite, interval > 0 else { return nil }
-        let average = energyKWh / (interval / 3600)
-        return average.isFinite ? average : nil
+        RustCore.chargingAveragePower(energyKWh: energyKWh, elapsedSeconds: interval)
     }
 }

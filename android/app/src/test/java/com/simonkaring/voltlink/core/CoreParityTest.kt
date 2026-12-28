@@ -9,6 +9,7 @@ import com.simonkaring.voltlink.core.obd.hexBytesAfter
 import com.simonkaring.voltlink.core.telemetry.ChargePowerSource
 import com.simonkaring.voltlink.core.telemetry.ChargingCurveSample
 import com.simonkaring.voltlink.core.telemetry.ChargingPowerEstimator
+import com.simonkaring.voltlink.core.telemetry.ChargingSessionMath
 import com.simonkaring.voltlink.core.telemetry.ChargingTimeEstimator
 import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
 import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToLong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -507,6 +509,24 @@ class CoreParityTest {
                 atMillis = case.getValue("at_ms").jsonPrimitive.content.toLong(),
             )
             assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+    }
+
+    @Test
+    fun chargingSessionAveragePower() {
+        for (case in cases("charging_session_math.json")) {
+            val start = Instant.EPOCH
+            val energy = case.getValue("energy_kwh").plausibilityDouble()!!
+            val elapsed = case.getValue("elapsed_seconds").plausibilityDouble()!!
+            val end = if (elapsed.isFinite()) start.plusMillis((elapsed * 1000.0).roundToLong()) else start
+            val actual = ChargingSessionMath.averagePowerKW(energy, start, end)
+            val expected = case.optionalDbl("expected")
+            val label = "app: ${case.name()}"
+            if (actual == null || expected == null) {
+                assertEquals(label, expected, actual)
+            } else {
+                assertEquals(label, expected, actual, 1e-9)
+            }
         }
     }
 }

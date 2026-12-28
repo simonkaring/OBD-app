@@ -839,4 +839,30 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(actual, test.expected, test.name)
         }
     }
+
+    private struct ChargingAverageCaseFixture: Decodable {
+        let name: String
+        let energyKwh: FixtureDouble
+        let elapsedSeconds: FixtureDouble
+        let expected: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case name, expected
+            case energyKwh = "energy_kwh"
+            case elapsedSeconds = "elapsed_seconds"
+        }
+    }
+
+    func testChargingSessionAveragePower() throws {
+        for test in try cases("charging_session_math.json") as [ChargingAverageCaseFixture] {
+            let actual = ChargingSessionSummary.averagePowerKW(
+                energyKWh: test.energyKwh.value, over: test.elapsedSeconds.value)
+            if let actual, let expected = test.expected {
+                XCTAssertEqual(actual, expected, accuracy: 1e-9, test.name)
+            } else {
+                XCTAssertNil(actual, test.name)
+                XCTAssertNil(test.expected, test.name)
+            }
+        }
+    }
 }
