@@ -6,13 +6,13 @@ use voltlink_core::{
     ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, EcuPayload,
     FreezeFrameOrderedValue, FreezeFrameSignalKind, TelemetryCheck, TripExportData,
     TripExportSample, TripHistoryEntry, abrp_evaluate, assemble_isotp_payloads,
-    charging_export_csv, charging_export_filename, charging_observed_taper_slope,
-    charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
-    clean_elm_response, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
-    freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
-    freeze_frame_unit, hex_bytes, hex_bytes_after, service_reminder_should_remind,
-    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
-    trip_history_summarize, trip_math_advance,
+    charging_average_power_kw, charging_export_csv, charging_export_filename,
+    charging_observed_taper_slope, charging_power_update, charging_projected_power_kw,
+    charging_seconds_to_target, clean_elm_response, freeze_frame_command, freeze_frame_decode,
+    freeze_frame_display, freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse,
+    freeze_frame_pid, freeze_frame_unit, hex_bytes, hex_bytes_after,
+    service_reminder_should_remind, telemetry_is_plausible, trip_export_csv, trip_export_filename,
+    trip_export_gpx, trip_history_summarize, trip_math_advance,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -869,5 +869,24 @@ fn service_reminder() {
             case.at_ms,
         );
         assert_eq!(actual, case.expected, "{}", case.name);
+    }
+}
+
+#[derive(Deserialize)]
+struct ChargingAverageCase {
+    name: String,
+    energy_kwh: serde_json::Value,
+    elapsed_seconds: serde_json::Value,
+    expected: Option<f64>,
+}
+
+#[test]
+fn charging_session_math() {
+    for case in load::<ChargingAverageCase>("charging_session_math.json") {
+        let actual = charging_average_power_kw(
+            fixture_double(&case.energy_kwh),
+            fixture_double(&case.elapsed_seconds),
+        );
+        assert_close(actual, case.expected, 1e-9, &case.name);
     }
 }

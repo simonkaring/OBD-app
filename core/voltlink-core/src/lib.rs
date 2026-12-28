@@ -3,6 +3,7 @@
 
 mod abrp_expr;
 mod charging_power_estimator;
+mod charging_session_math;
 mod charging_time_estimator;
 mod freeze_frame;
 mod isotp;
@@ -120,6 +121,12 @@ pub fn freeze_frame_ordered_values(
     frames: std::collections::HashMap<String, String>,
 ) -> Vec<FreezeFrameOrderedValue> {
     freeze_frame::ordered_values(&frames)
+}
+
+/// Delivered energy over elapsed time, in kilowatts; `None` when too short or invalid.
+#[uniffi::export]
+pub fn charging_average_power_kw(energy_kwh: f64, elapsed_seconds: f64) -> Option<f64> {
+    charging_session_math::average_power_kw(energy_kwh, elapsed_seconds)
 }
 
 /// Whether a service-distance reading should raise a reminder now.

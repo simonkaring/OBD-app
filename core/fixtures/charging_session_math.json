@@ -1,0 +1,80 @@
+[
+  {
+    "name": "energy over elapsed time",
+    "energy_kwh": 28,
+    "elapsed_seconds": 2400,
+    "expected": 42
+  },
+  {
+    "name": "taper samples do not drag the average down",
+    "energy_kwh": 55,
+    "elapsed_seconds": 3600,
+    "expected": 55
+  },
+  {
+    "name": "zero elapsed time",
+    "energy_kwh": 10,
+    "elapsed_seconds": 0,
+    "expected": null
+  },
+  {
+    "name": "five seconds is too short for an average",
+    "energy_kwh": 10,
+    "elapsed_seconds": 5,
+    "expected": null
+  },
+  {
+    "name": "exactly thirty-six seconds is still too short",
+    "energy_kwh": 10,
+    "elapsed_seconds": 36,
+    "expected": null
+  },
+  {
+    "name": "just over thirty-six seconds yields an average",
+    "energy_kwh": 10,
+    "elapsed_seconds": 37,
+    "expected": 972.9729729729729
+  },
+  {
+    "name": "zero energy has no average",
+    "energy_kwh": 0,
+    "elapsed_seconds": 600,
+    "expected": null
+  },
+  {
+    "name": "negative energy has no average",
+    "energy_kwh": -5,
+    "elapsed_seconds": 600,
+    "expected": null
+  },
+  {
+    "name": "negative elapsed time",
+    "energy_kwh": 10,
+    "elapsed_seconds": -5,
+    "expected": null
+  },
+  {
+    "name": "NaN energy",
+    "energy_kwh": "NaN",
+    "elapsed_seconds": 600,
+    "expected": null
+  },
+  {
+    "name": "infinite energy",
+    "energy_kwh": "Infinity",
+    "elapsed_seconds": 600,
+    "expected": null
+  },
+  {
+    "name": "NaN elapsed time",
+    "energy_kwh": 10,
+    "elapsed_seconds": "NaN",
+    "expected": null
+  },
+  {
+    "name": "infinite elapsed time",
+    "energy_kwh": 10,
+    "elapsed_seconds": "Infinity",
+    "expected": null
+  }
+]
