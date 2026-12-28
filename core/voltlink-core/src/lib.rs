@@ -2,7 +2,10 @@
 //! through UniFFI. Native code owns BLE, timing, persistence and UI.
 
 mod abrp_expr;
+mod charging_time_estimator;
 mod isotp;
+
+pub use charging_time_estimator::ChargingCurvePoint;
 
 uniffi::setup_scaffolding!();
 
@@ -52,4 +55,69 @@ pub fn abrp_byte_index(token: String) -> Option<u32> {
 #[uniffi::export]
 pub fn abrp_evaluate(equation: String, bytes: Vec<u8>) -> Option<f64> {
     abrp_expr::evaluate(&equation, &bytes)
+}
+
+/// Threshold above which charging is treated as a tapering DC session.
+#[uniffi::export]
+pub fn charging_dc_power_threshold_kw() -> f64 {
+    charging_time_estimator::DC_POWER_THRESHOLD_KW
+}
+
+/// State of charge where the fallback DC taper starts.
+#[uniffi::export]
+pub fn charging_taper_start_soc() -> f64 {
+    charging_time_estimator::TAPER_START_SOC
+}
+
+/// Fraction of the current rate still delivered near 100% in the fallback taper.
+#[uniffi::export]
+pub fn charging_taper_floor_ratio() -> f64 {
+    charging_time_estimator::TAPER_FLOOR_RATIO
+}
+
+/// Percentage points over which the fallback taper decays.
+#[uniffi::export]
+pub fn charging_taper_decay_soc() -> f64 {
+    charging_time_estimator::TAPER_DECAY_SOC
+}
+
+/// Largest estimate shown, in seconds; beyond this the inputs are implausible.
+#[uniffi::export]
+pub fn charging_maximum_estimate() -> f64 {
+    charging_time_estimator::MAXIMUM_ESTIMATE
+}
+
+/// Seconds needed to charge from `current_soc` to `target_soc`.
+#[uniffi::export]
+pub fn charging_seconds_to_target(
+    current_soc: f64,
+    target_soc: f64,
+    current_power_kw: f64,
+    capacity_kwh: f64,
+    observed_curve: Vec<ChargingCurvePoint>,
+) -> Option<f64> {
+    charging_time_estimator::seconds_to_target(
+        current_soc,
+        target_soc,
+        current_power_kw,
+        capacity_kwh,
+        &observed_curve,
+    )
+}
+
+/// Charge rate expected at a future state of charge.
+#[uniffi::export]
+pub fn charging_projected_power_kw(
+    soc: f64,
+    current_soc: f64,
+    current_power_kw: f64,
+    observed_curve: Vec<ChargingCurvePoint>,
+) -> f64 {
+    charging_time_estimator::projected_power_kw(soc, current_soc, current_power_kw, &observed_curve)
+}
+
+/// Negative kW-per-percent slope from the newest part of the curve, if measurable.
+#[uniffi::export]
+pub fn charging_observed_taper_slope(curve: Vec<ChargingCurvePoint>) -> Option<f64> {
+    charging_time_estimator::observed_taper_slope(&curve)
 }

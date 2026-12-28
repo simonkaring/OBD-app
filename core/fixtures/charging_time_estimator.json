@@ -1,0 +1,394 @@
+{
+  "seconds_to_target": [
+  {
+    "name": "AC holds rate",
+    "current_soc": 50.0,
+    "target_soc": 100.0,
+    "current_power_kw": 11.0,
+    "capacity_kwh": 60.0,
+    "observed_curve": [],
+    "expected": 9818.18181818
+  },
+  {
+    "name": "AC 10 percent of 66.5 kWh at 11 kW",
+    "current_soc": 40.0,
+    "target_soc": 50.0,
+    "current_power_kw": 11.0,
+    "capacity_kwh": 66.5,
+    "observed_curve": [],
+    "expected": 2176.36363636
+  },
+  {
+    "name": "DC taper from 70 to 100",
+    "current_soc": 70.0,
+    "target_soc": 100.0,
+    "current_power_kw": 100.0,
+    "capacity_kwh": 75.0,
+    "observed_curve": [],
+    "expected": 1774.44905347
+  },
+  {
+    "name": "DC last ten percent is not instant",
+    "current_soc": 90.0,
+    "target_soc": 100.0,
+    "current_power_kw": 100.0,
+    "capacity_kwh": 75.0,
+    "observed_curve": [],
+    "expected": 1002.34206089
+  },
+  {
+    "name": "DC top twenty percent",
+    "current_soc": 80.0,
+    "target_soc": 100.0,
+    "current_power_kw": 100.0,
+    "capacity_kwh": 75.0,
+    "observed_curve": [],
+    "expected": 1504.44905347
+  },
+  {
+    "name": "DC taper at 80 kW",
+    "current_soc": 80.0,
+    "target_soc": 100.0,
+    "current_power_kw": 80.0,
+    "capacity_kwh": 66.5,
+    "observed_curve": [],
+    "expected": 1667.43103426
+  },
+  {
+    "name": "observed falling curve",
+    "current_soc": 78.0,
+    "target_soc": 90.0,
+    "current_power_kw": 68.0,
+    "capacity_kwh": 66.5,
+    "observed_curve": [{
+        "soc_pct": 50.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 60.0,
+        "power_kw": 92.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 82.0
+      },
+      {
+        "soc_pct": 78.0,
+        "power_kw": 68.0
+      }],
+    "expected": 505.243364418
+  },
+  {
+    "name": "flat curve falls back to default taper",
+    "current_soc": 80.0,
+    "target_soc": 100.0,
+    "current_power_kw": 80.0,
+    "capacity_kwh": 66.5,
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 90.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 90.0
+      }],
+    "expected": 1667.43103426
+  },
+  {
+    "name": "AC ignores a falling curve",
+    "current_soc": 80.0,
+    "target_soc": 100.0,
+    "current_power_kw": 11.0,
+    "capacity_kwh": 60.0,
+    "observed_curve": [{
+        "soc_pct": 50.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 60.0,
+        "power_kw": 92.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 82.0
+      },
+      {
+        "soc_pct": 78.0,
+        "power_kw": 68.0
+      }],
+    "expected": 3927.27272727
+  },
+  {
+    "name": "fractional SOC",
+    "current_soc": 50.5,
+    "target_soc": 53.2,
+    "current_power_kw": 11.0,
+    "capacity_kwh": 62.3,
+    "observed_curve": [],
+    "expected": 550.505454545
+  },
+  {
+    "name": "target reached returns zero",
+    "current_soc": 80.0,
+    "target_soc": 80.0,
+    "current_power_kw": 50.0,
+    "capacity_kwh": 60.0,
+    "observed_curve": [],
+    "expected": 0
+  },
+  {
+    "name": "target below current returns zero",
+    "current_soc": 85.0,
+    "target_soc": 80.0,
+    "current_power_kw": 50.0,
+    "capacity_kwh": 66.5,
+    "observed_curve": [],
+    "expected": 0
+  },
+  {
+    "name": "rejects zero power",
+    "current_soc": 50.0,
+    "target_soc": 80.0,
+    "current_power_kw": 0.0,
+    "capacity_kwh": 60.0,
+    "observed_curve": [],
+    "expected": null
+  },
+  {
+    "name": "rejects zero capacity",
+    "current_soc": 50.0,
+    "target_soc": 80.0,
+    "current_power_kw": 50.0,
+    "capacity_kwh": 0.0,
+    "observed_curve": [],
+    "expected": null
+  },
+  {
+    "name": "rejects current SOC below zero",
+    "current_soc": -5.0,
+    "target_soc": 80.0,
+    "current_power_kw": 50.0,
+    "capacity_kwh": 60.0,
+    "observed_curve": [],
+    "expected": null
+  },
+  {
+    "name": "rejects target SOC above 100",
+    "current_soc": 50.0,
+    "target_soc": 120.0,
+    "current_power_kw": 50.0,
+    "capacity_kwh": 60.0,
+    "observed_curve": [],
+    "expected": null
+  },
+  {
+    "name": "rejects more than 24 hours",
+    "current_soc": 0.0,
+    "target_soc": 100.0,
+    "current_power_kw": 1.0,
+    "capacity_kwh": 1000.0,
+    "observed_curve": [],
+    "expected": null
+  }
+  ],
+  "projected_power": [
+  {
+    "name": "AC holds rate above 80",
+    "soc": 95.0,
+    "current_soc": 80.0,
+    "current_power_kw": 11.0,
+    "observed_curve": [],
+    "expected": 11
+  },
+  {
+    "name": "at current SOC holds rate",
+    "soc": 80.0,
+    "current_soc": 80.0,
+    "current_power_kw": 100.0,
+    "observed_curve": [],
+    "expected": 100
+  },
+  {
+    "name": "observed falling curve projects slope",
+    "soc": 75.0,
+    "current_soc": 70.0,
+    "current_power_kw": 70.0,
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 70.0
+      }],
+    "expected": 55
+  },
+  {
+    "name": "observed slope clamps at floor",
+    "soc": 100.0,
+    "current_soc": 70.0,
+    "current_power_kw": 70.0,
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 10.0
+      }],
+    "expected": 3.5
+  },
+  {
+    "name": "DC holds rate at 80 percent",
+    "soc": 80.0,
+    "current_soc": 70.0,
+    "current_power_kw": 100.0,
+    "observed_curve": [],
+    "expected": 100
+  },
+  {
+    "name": "default taper at 85 percent",
+    "soc": 85.0,
+    "current_soc": 80.0,
+    "current_power_kw": 100.0,
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 90.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 90.0
+      }],
+    "expected": 54.7678566806
+  },
+  {
+    "name": "default taper at 95 percent",
+    "soc": 95.0,
+    "current_soc": 80.0,
+    "current_power_kw": 100.0,
+    "observed_curve": [],
+    "expected": 26.5667998899
+  },
+  {
+    "name": "jitter closer than half a percent is ignored",
+    "soc": 85.0,
+    "current_soc": 80.0,
+    "current_power_kw": 100.0,
+    "observed_curve": [{
+        "soc_pct": 70.0,
+        "power_kw": 90.0
+      },
+      {
+        "soc_pct": 70.2,
+        "power_kw": 80.0
+      }],
+    "expected": 54.7678566806
+  }
+  ],
+  "observed_taper_slope": [
+  {
+    "name": "falling curve",
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 70.0
+      }],
+    "expected": -3
+  },
+  {
+    "name": "unsorted falling curve",
+    "observed_curve": [{
+        "soc_pct": 70.0,
+        "power_kw": 70.0
+      },
+      {
+        "soc_pct": 60.0,
+        "power_kw": 100.0
+      }],
+    "expected": -3
+  },
+  {
+    "name": "flat curve",
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 90.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 90.0
+      }],
+    "expected": null
+  },
+  {
+    "name": "rising curve",
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 50.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 60.0
+      }],
+    "expected": null
+  },
+  {
+    "name": "jitter closer than half a percent",
+    "observed_curve": [{
+        "soc_pct": 70.0,
+        "power_kw": 90.0
+      },
+      {
+        "soc_pct": 70.2,
+        "power_kw": 80.0
+      }],
+    "expected": null
+  },
+  {
+    "name": "invalid readings are filtered",
+    "observed_curve": [{
+        "soc_pct": 0.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 60.0,
+        "power_kw": 100.0
+      },
+      {
+        "soc_pct": 70.0,
+        "power_kw": 70.0
+      },
+      {
+        "soc_pct": -5.0,
+        "power_kw": 50.0
+      }],
+    "expected": -3
+  },
+  {
+    "name": "single reading",
+    "observed_curve": [{
+        "soc_pct": 60.0,
+        "power_kw": 100.0
+      }],
+    "expected": null
+  },
+  {
+    "name": "newest measurable pair",
+    "observed_curve": [{
+        "soc_pct": 50.0,
+        "power_kw": 110.0
+      },
+      {
+        "soc_pct": 60.0,
+        "power_kw": 90.0
+      },
+      {
+        "soc_pct": 60.4,
+        "power_kw": 89.0
+      }],
+    "expected": -2.01923076923
+  }
+  ]
+}
