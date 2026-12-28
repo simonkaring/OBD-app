@@ -53,3 +53,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Freeze-frame decoding (`FreezeFrameSignal`) | Cutover |
 | Trip interval math (`TripMath`) | Cutover |
 | Service reminder decision (`ServiceReminderMonitor`) | Cutover |
+| Charging average power (`ChargingSessionSummary` / `ChargingSessionMath`) | Cutover |
