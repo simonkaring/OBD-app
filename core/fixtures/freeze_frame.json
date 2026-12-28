@@ -1,0 +1,242 @@
+{
+  "signals": [
+    {
+      "signal": "engineLoad",
+      "pid": 4,
+      "label": "Engine load",
+      "unit": "%",
+      "command": "020400",
+      "byte_count": 1
+    },
+    {
+      "signal": "coolantTemp",
+      "pid": 5,
+      "label": "Coolant",
+      "unit": "°C",
+      "command": "020500",
+      "byte_count": 1
+    },
+    {
+      "signal": "rpm",
+      "pid": 12,
+      "label": "Engine speed",
+      "unit": "rpm",
+      "command": "020C00",
+      "byte_count": 2
+    },
+    {
+      "signal": "speed",
+      "pid": 13,
+      "label": "Vehicle speed",
+      "unit": "km/h",
+      "command": "020D00",
+      "byte_count": 1
+    },
+    {
+      "signal": "intakeAirTemp",
+      "pid": 15,
+      "label": "Intake air",
+      "unit": "°C",
+      "command": "020F00",
+      "byte_count": 1
+    },
+    {
+      "signal": "throttlePosition",
+      "pid": 17,
+      "label": "Throttle",
+      "unit": "%",
+      "command": "021100",
+      "byte_count": 1
+    },
+    {
+      "signal": "fuelLevel",
+      "pid": 47,
+      "label": "Fuel / charge level",
+      "unit": "%",
+      "command": "022F00",
+      "byte_count": 1
+    },
+    {
+      "signal": "controlModuleVoltage",
+      "pid": 66,
+      "label": "Module voltage",
+      "unit": "V",
+      "command": "024200",
+      "byte_count": 2
+    }
+  ],
+  "decode": [
+    {
+      "name": "engine load scaling",
+      "signal": "engineLoad",
+      "bytes": [128],
+      "expected": 50.19607843137255
+    },
+    {
+      "name": "coolant offset",
+      "signal": "coolantTemp",
+      "bytes": [100],
+      "expected": 60
+    },
+    {
+      "name": "rpm from two bytes",
+      "signal": "rpm",
+      "bytes": [26, 248],
+      "expected": 1726
+    },
+    {
+      "name": "speed is one byte",
+      "signal": "speed",
+      "bytes": [60],
+      "expected": 60
+    },
+    {
+      "name": "intake air offset",
+      "signal": "intakeAirTemp",
+      "bytes": [50],
+      "expected": 10
+    },
+    {
+      "name": "throttle scaling",
+      "signal": "throttlePosition",
+      "bytes": [128],
+      "expected": 50.19607843137255
+    },
+    {
+      "name": "fuel level full scale",
+      "signal": "fuelLevel",
+      "bytes": [255],
+      "expected": 100
+    },
+    {
+      "name": "voltage from two bytes",
+      "signal": "controlModuleVoltage",
+      "bytes": [48, 168],
+      "expected": 12.456
+    },
+    {
+      "name": "short payload is not decoded",
+      "signal": "rpm",
+      "bytes": [26],
+      "expected": null
+    }
+  ],
+  "parse": [
+    {
+      "name": "speed with CAN header",
+      "signal": "speed",
+      "raw": "7E8 04 42 0D 00 3C\r\n>",
+      "expected": 60
+    },
+    {
+      "name": "rpm from two bytes",
+      "signal": "rpm",
+      "raw": "42 0C 00 1A F8",
+      "expected": 1726
+    },
+    {
+      "name": "coolant temperature",
+      "signal": "coolantTemp",
+      "raw": "42 05 00 64",
+      "expected": 60
+    },
+    {
+      "name": "engine load",
+      "signal": "engineLoad",
+      "raw": "42 04 00 80",
+      "expected": 50.19607843137255
+    },
+    {
+      "name": "control module voltage",
+      "signal": "controlModuleVoltage",
+      "raw": "42 42 00 30 A8",
+      "expected": 12.456
+    },
+    {
+      "name": "wrong frame number",
+      "signal": "speed",
+      "raw": "42 0D 01 3C",
+      "expected": null
+    },
+    {
+      "name": "NO DATA",
+      "signal": "speed",
+      "raw": "NO DATA",
+      "expected": null
+    },
+    {
+      "name": "negative response",
+      "signal": "speed",
+      "raw": "7F 02 12",
+      "expected": null
+    },
+    {
+      "name": "short rpm payload",
+      "signal": "rpm",
+      "raw": "42 0C 00 1A",
+      "expected": null
+    },
+    {
+      "name": "other PID",
+      "signal": "rpm",
+      "raw": "42 0D 00 3C",
+      "expected": null
+    }
+  ],
+  "display": [
+    {
+      "signal": "speed",
+      "value": 60,
+      "expected": "60 km/h"
+    },
+    {
+      "signal": "rpm",
+      "value": 1726,
+      "expected": "1726 rpm"
+    },
+    {
+      "signal": "coolantTemp",
+      "value": 60,
+      "expected": "60 °C"
+    },
+    {
+      "signal": "engineLoad",
+      "value": 50.196,
+      "expected": "50 %"
+    },
+    {
+      "signal": "controlModuleVoltage",
+      "value": 12.456,
+      "expected": "12.5 V"
+    },
+    {
+      "signal": "speed",
+      "value": "NaN",
+      "expected": "—"
+    }
+  ],
+  "ordered": [
+    {
+      "name": "keeps signal order and skips missing signals",
+      "frames": {
+        "Vehicle speed": "42 km/h",
+        "Coolant": "78 °C"
+      },
+      "expected": [
+        {
+          "label": "Coolant",
+          "value": "78 °C"
+        },
+        {
+          "label": "Vehicle speed",
+          "value": "42 km/h"
+        }
+      ]
+    },
+    {
+      "name": "empty frames",
+      "frames": {},
+      "expected": []
+    }
+  ]
+}

@@ -4,12 +4,14 @@
 use serde::Deserialize;
 use voltlink_core::{
     ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, EcuPayload,
-    TelemetryCheck, TripExportData, TripExportSample, TripHistoryEntry, abrp_evaluate,
-    assemble_isotp_payloads, charging_export_csv, charging_export_filename,
-    charging_observed_taper_slope, charging_power_update, charging_projected_power_kw,
-    charging_seconds_to_target, clean_elm_response, hex_bytes, hex_bytes_after,
-    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
-    trip_history_summarize,
+    FreezeFrameOrderedValue, FreezeFrameSignalKind, TelemetryCheck, TripExportData,
+    TripExportSample, TripHistoryEntry, abrp_evaluate, assemble_isotp_payloads,
+    charging_export_csv, charging_export_filename, charging_observed_taper_slope,
+    charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
+    clean_elm_response, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
+    freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
+    freeze_frame_unit, hex_bytes, hex_bytes_after, telemetry_is_plausible, trip_export_csv,
+    trip_export_filename, trip_export_gpx, trip_history_summarize,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -625,5 +627,148 @@ fn charging_power_estimator() {
                 step.expected.power_kw
             );
         }
+    }
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameSignalCase {
+    signal: String,
+    pid: u32,
+    label: String,
+    unit: String,
+    command: String,
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameDecodeCase {
+    name: String,
+    signal: String,
+    bytes: Vec<u8>,
+    expected: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameParseCase {
+    name: String,
+    signal: String,
+    raw: String,
+    expected: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameDisplayCase {
+    signal: String,
+    value: serde_json::Value,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameOrderedItem {
+    label: String,
+    value: String,
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameOrderedCase {
+    name: String,
+    frames: std::collections::HashMap<String, String>,
+    expected: Vec<FreezeFrameOrderedItem>,
+}
+
+#[derive(Deserialize)]
+struct FreezeFrameFixture {
+    signals: Vec<FreezeFrameSignalCase>,
+    decode: Vec<FreezeFrameDecodeCase>,
+    parse: Vec<FreezeFrameParseCase>,
+    display: Vec<FreezeFrameDisplayCase>,
+    ordered: Vec<FreezeFrameOrderedCase>,
+}
+
+fn freeze_frame_kind(signal: &str) -> FreezeFrameSignalKind {
+    match signal {
+        "engineLoad" => FreezeFrameSignalKind::EngineLoad,
+        "coolantTemp" => FreezeFrameSignalKind::CoolantTemp,
+        "rpm" => FreezeFrameSignalKind::Rpm,
+        "speed" => FreezeFrameSignalKind::Speed,
+        "intakeAirTemp" => FreezeFrameSignalKind::IntakeAirTemp,
+        "throttlePosition" => FreezeFrameSignalKind::ThrottlePosition,
+        "fuelLevel" => FreezeFrameSignalKind::FuelLevel,
+        "controlModuleVoltage" => FreezeFrameSignalKind::ControlModuleVoltage,
+        other => panic!("unknown freeze-frame signal {other}"),
+    }
+}
+
+#[test]
+fn freeze_frame() {
+    let path = format!(
+        "{}/../fixtures/freeze_frame.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: FreezeFrameFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for case in &fixture.signals {
+        let signal = freeze_frame_kind(&case.signal);
+        assert_eq!(
+            u32::from(freeze_frame_pid(signal)),
+            case.pid,
+            "{}",
+            case.signal
+        );
+        assert_eq!(freeze_frame_label(signal), case.label, "{}", case.signal);
+        assert_eq!(
+            freeze_frame_unit(signal),
+            Some(case.unit.clone()),
+            "{}",
+            case.signal
+        );
+        assert_eq!(
+            freeze_frame_command(signal),
+            case.command,
+            "{}",
+            case.signal
+        );
+    }
+    for case in &fixture.decode {
+        let signal = freeze_frame_kind(&case.signal);
+        assert_close(
+            freeze_frame_decode(signal, case.bytes.clone()),
+            case.expected,
+            1e-9,
+            &case.name,
+        );
+    }
+    for case in &fixture.parse {
+        let signal = freeze_frame_kind(&case.signal);
+        assert_close(
+            freeze_frame_parse(signal, case.raw.clone()),
+            case.expected,
+            1e-9,
+            &case.name,
+        );
+    }
+    for case in &fixture.display {
+        let signal = freeze_frame_kind(&case.signal);
+        assert_eq!(
+            freeze_frame_display(signal, fixture_double(&case.value)),
+            case.expected,
+            "{}",
+            case.signal
+        );
+    }
+    for case in &fixture.ordered {
+        let expected: Vec<FreezeFrameOrderedValue> = case
+            .expected
+            .iter()
+            .map(|item| FreezeFrameOrderedValue {
+                label: item.label.clone(),
+                value: item.value.clone(),
+            })
+            .collect();
+        assert_eq!(
+            freeze_frame_ordered_values(case.frames.clone()),
+            expected,
+            "{}",
+            case.name
+        );
     }
 }

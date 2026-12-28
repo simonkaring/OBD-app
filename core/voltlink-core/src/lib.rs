@@ -4,6 +4,7 @@
 mod abrp_expr;
 mod charging_power_estimator;
 mod charging_time_estimator;
+mod freeze_frame;
 mod isotp;
 mod telemetry_plausibility;
 mod trip_export;
@@ -13,6 +14,7 @@ pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
 };
 pub use charging_time_estimator::ChargingCurvePoint;
+pub use freeze_frame::{FreezeFrameOrderedValue, FreezeFrameSignalKind};
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
 pub use trip_history_insights::{TripHistoryEntry, TripHistorySummary};
@@ -65,6 +67,56 @@ pub fn abrp_byte_index(token: String) -> Option<u32> {
 #[uniffi::export]
 pub fn abrp_evaluate(equation: String, bytes: Vec<u8>) -> Option<f64> {
     abrp_expr::evaluate(&equation, &bytes)
+}
+
+/// SAE J1979 PID for a freeze-frame signal.
+#[uniffi::export]
+pub fn freeze_frame_pid(signal: FreezeFrameSignalKind) -> u8 {
+    signal.pid()
+}
+
+/// UI label for a freeze-frame signal.
+#[uniffi::export]
+pub fn freeze_frame_label(signal: FreezeFrameSignalKind) -> String {
+    signal.label().to_string()
+}
+
+/// Display unit for a freeze-frame signal.
+#[uniffi::export]
+pub fn freeze_frame_unit(signal: FreezeFrameSignalKind) -> Option<String> {
+    signal.unit().map(str::to_string)
+}
+
+/// Mode 02 request for frame 0, e.g. `020D00` for vehicle speed.
+#[uniffi::export]
+pub fn freeze_frame_command(signal: FreezeFrameSignalKind) -> String {
+    signal.command()
+}
+
+/// Decodes one freeze-frame payload using the PID's SAE J1979 scaling.
+#[uniffi::export]
+pub fn freeze_frame_decode(signal: FreezeFrameSignalKind, bytes: Vec<u8>) -> Option<f64> {
+    signal.decode(&bytes)
+}
+
+/// Formats a decoded freeze-frame value for the diagnostic sheet.
+#[uniffi::export]
+pub fn freeze_frame_display(signal: FreezeFrameSignalKind, value: f64) -> String {
+    signal.display(value)
+}
+
+/// Extracts a signal from a raw ELM327 Mode 02 response; `None` for negative/no data.
+#[uniffi::export]
+pub fn freeze_frame_parse(signal: FreezeFrameSignalKind, raw_response: String) -> Option<f64> {
+    signal.parse(&raw_response)
+}
+
+/// Recorded frame values in the stable signal order the UI renders.
+#[uniffi::export]
+pub fn freeze_frame_ordered_values(
+    frames: std::collections::HashMap<String, String>,
+) -> Vec<FreezeFrameOrderedValue> {
+    freeze_frame::ordered_values(&frames)
 }
 
 /// Threshold above which charging is treated as a tapering DC session.
