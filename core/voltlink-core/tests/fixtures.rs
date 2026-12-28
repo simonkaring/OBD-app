@@ -3,10 +3,12 @@
 
 use serde::Deserialize;
 use voltlink_core::{
-    ChargingCurvePoint, ChargingPowerOutcome, CommunityMetric, EcuPayload, TelemetryCheck,
-    abrp_evaluate, assemble_isotp_payloads, charging_observed_taper_slope, charging_power_update,
-    charging_projected_power_kw, charging_seconds_to_target, clean_elm_response, hex_bytes,
-    hex_bytes_after, telemetry_is_plausible,
+    ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, EcuPayload,
+    TelemetryCheck, TripExportData, TripExportSample, abrp_evaluate, assemble_isotp_payloads,
+    charging_export_csv, charging_export_filename, charging_observed_taper_slope,
+    charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
+    clean_elm_response, hex_bytes, hex_bytes_after, telemetry_is_plausible, trip_export_csv,
+    trip_export_filename, trip_export_gpx,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -328,6 +330,150 @@ struct ChargingPowerSnapshot {
     updated_at_ms: Option<i64>,
     is_charging: bool,
     power_kw: f64,
+}
+
+#[derive(Deserialize)]
+struct TripExportSampleCase {
+    timestamp_ms: i64,
+    latitude: f64,
+    longitude: f64,
+    speed_kmh: f64,
+    power_kw: f64,
+    soc_pct: f64,
+    battery_temp_c: f64,
+}
+
+#[derive(Deserialize)]
+struct TripExportTripCase {
+    vehicle_name: String,
+    start_time_ms: i64,
+    samples: Vec<TripExportSampleCase>,
+}
+
+impl TripExportTripCase {
+    fn data(&self) -> TripExportData {
+        TripExportData {
+            vehicle_name: self.vehicle_name.clone(),
+            start_time_ms: self.start_time_ms,
+            samples: self
+                .samples
+                .iter()
+                .map(|s| TripExportSample {
+                    timestamp_ms: s.timestamp_ms,
+                    latitude: s.latitude,
+                    longitude: s.longitude,
+                    speed_kmh: s.speed_kmh,
+                    power_kw: s.power_kw,
+                    soc_pct: s.soc_pct,
+                    battery_temp_c: s.battery_temp_c,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct TripExportTextCase {
+    name: String,
+    trip: TripExportTripCase,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct ChargingExportCase {
+    start_time_ms: i64,
+    end_time_ms: Option<i64>,
+    start_soc_pct: f64,
+    end_soc_pct: f64,
+    total_kwh_delivered: f64,
+    peak_power_kw: f64,
+    average_power_kw: f64,
+    location_name: String,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
+}
+
+impl ChargingExportCase {
+    fn data(&self) -> ChargingExportData {
+        ChargingExportData {
+            start_time_ms: self.start_time_ms,
+            end_time_ms: self.end_time_ms,
+            start_soc_pct: self.start_soc_pct,
+            end_soc_pct: self.end_soc_pct,
+            total_kwh_delivered: self.total_kwh_delivered,
+            peak_power_kw: self.peak_power_kw,
+            average_power_kw: self.average_power_kw,
+            location_name: self.location_name.clone(),
+            latitude: self.latitude,
+            longitude: self.longitude,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ChargingExportTextCase {
+    name: String,
+    session: ChargingExportCase,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct FilenameCase {
+    name: String,
+    kind: String,
+    start_time_ms: i64,
+    extension: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct TripExportFixture {
+    trip_csv: Vec<TripExportTextCase>,
+    trip_gpx: Vec<TripExportTextCase>,
+    charging_csv: Vec<ChargingExportTextCase>,
+    filenames: Vec<FilenameCase>,
+}
+
+#[test]
+fn trip_export() {
+    let path = format!(
+        "{}/../fixtures/trip_export.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: TripExportFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for case in fixture.trip_csv {
+        assert_eq!(
+            trip_export_csv(case.trip.data()),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.trip_gpx {
+        assert_eq!(
+            trip_export_gpx(case.trip.data()),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.charging_csv {
+        assert_eq!(
+            charging_export_csv(case.session.data()),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.filenames {
+        let actual = match case.kind.as_str() {
+            "trip" => trip_export_filename(case.start_time_ms, case.extension),
+            "charging" => charging_export_filename(case.start_time_ms, case.extension),
+            other => panic!("unknown filename kind {other}"),
+        };
+        assert_eq!(actual, case.expected, "{}", case.name);
+    }
 }
 
 #[derive(Deserialize)]

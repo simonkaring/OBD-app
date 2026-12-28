@@ -6,12 +6,14 @@ mod charging_power_estimator;
 mod charging_time_estimator;
 mod isotp;
 mod telemetry_plausibility;
+mod trip_export;
 
 pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
 };
 pub use charging_time_estimator::ChargingCurvePoint;
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
+pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
 
 uniffi::setup_scaffolding!();
 
@@ -152,4 +154,34 @@ pub fn charging_power_update(
         charging_permitted,
         measured_at_ms,
     )
+}
+
+/// Trip CSV file contents.
+#[uniffi::export]
+pub fn trip_export_csv(trip: TripExportData) -> String {
+    trip_export::trip_csv(&trip)
+}
+
+/// Charge-session CSV file contents.
+#[uniffi::export]
+pub fn charging_export_csv(session: ChargingExportData) -> String {
+    trip_export::charging_csv(&session)
+}
+
+/// Trip GPX file contents.
+#[uniffi::export]
+pub fn trip_export_gpx(trip: TripExportData) -> String {
+    trip_export::trip_gpx(&trip)
+}
+
+/// Export filename for a trip, stamped with the UTC start date.
+#[uniffi::export]
+pub fn trip_export_filename(start_time_ms: i64, file_extension: String) -> String {
+    trip_export::trip_filename(start_time_ms, &file_extension)
+}
+
+/// Export filename for a charging session, stamped with the UTC start date.
+#[uniffi::export]
+pub fn charging_export_filename(start_time_ms: i64, file_extension: String) -> String {
+    trip_export::charging_filename(start_time_ms, &file_extension)
 }

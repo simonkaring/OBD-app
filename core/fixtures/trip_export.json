@@ -1,0 +1,199 @@
+{
+  "trip_csv": [
+    {
+      "name": "trip csv sorts samples and keeps valid coordinates",
+      "trip": {
+        "vehicle_name": "Mercedes-Benz EQA 250",
+        "start_time_ms": 1772615700000,
+        "samples": [
+          {
+            "timestamp_ms": 1772615760000,
+            "latitude": 48.1351,
+            "longitude": 11.582,
+            "speed_kmh": 62.5,
+            "power_kw": 18.25,
+            "soc_pct": 71.5,
+            "battery_temp_c": 24.0
+          },
+          {
+            "timestamp_ms": 1772615700000,
+            "latitude": 48.1351,
+            "longitude": 11.582,
+            "speed_kmh": 0.0,
+            "power_kw": 0.0,
+            "soc_pct": 74.0,
+            "battery_temp_c": 24.0
+          }
+        ]
+      },
+      "expected": "timestamp,latitude,longitude,speed_kmh,power_kw,soc_pct,battery_temp_c\n2026-03-04T09:15:00Z,48.135100,11.582000,0.000,0.000,74.000,24.000\n2026-03-04T09:16:00Z,48.135100,11.582000,62.500,18.250,71.500,24.000\n"
+    },
+    {
+      "name": "trip csv leaves missing and invalid fixes blank",
+      "trip": {
+        "vehicle_name": "EQA & Co \"Test\" <1>'",
+        "start_time_ms": 1788000000000,
+        "samples": [
+          {
+            "timestamp_ms": 1788000000000,
+            "latitude": 55.6763,
+            "longitude": 12.5693,
+            "speed_kmh": 42.5,
+            "power_kw": 18.2,
+            "soc_pct": 78.1,
+            "battery_temp_c": 25.0
+          },
+          {
+            "timestamp_ms": 1788000060000,
+            "latitude": 0.0,
+            "longitude": 0.0,
+            "speed_kmh": 50.0,
+            "power_kw": 21.0,
+            "soc_pct": 77.0,
+            "battery_temp_c": 25.0
+          },
+          {
+            "timestamp_ms": 1788000120000,
+            "latitude": 95.0,
+            "longitude": 10.0,
+            "speed_kmh": 30.0,
+            "power_kw": 10.0,
+            "soc_pct": 70.0,
+            "battery_temp_c": 24.0
+          }
+        ]
+      },
+      "expected": "timestamp,latitude,longitude,speed_kmh,power_kw,soc_pct,battery_temp_c\n2026-08-29T10:40:00Z,55.676300,12.569300,42.500,18.200,78.100,25.000\n2026-08-29T10:41:00Z,,,50.000,21.000,77.000,25.000\n2026-08-29T10:42:00Z,,,30.000,10.000,70.000,24.000\n"
+    },
+    {
+      "name": "trip csv with no samples is only the header",
+      "trip": {
+        "vehicle_name": "Empty Trip",
+        "start_time_ms": 1772615700000,
+        "samples": []
+      },
+      "expected": "timestamp,latitude,longitude,speed_kmh,power_kw,soc_pct,battery_temp_c\n"
+    }
+  ],
+  "trip_gpx": [
+    {
+      "name": "trip gpx sorts positioned samples and escapes the name",
+      "trip": {
+        "vehicle_name": "EQA & Co \"Test\" <1>'",
+        "start_time_ms": 1788000000000,
+        "samples": [
+          {
+            "timestamp_ms": 1788000000000,
+            "latitude": 55.6763,
+            "longitude": 12.5693,
+            "speed_kmh": 42.5,
+            "power_kw": 18.2,
+            "soc_pct": 78.1,
+            "battery_temp_c": 25.0
+          },
+          {
+            "timestamp_ms": 1788000060000,
+            "latitude": 0.0,
+            "longitude": 0.0,
+            "speed_kmh": 50.0,
+            "power_kw": 21.0,
+            "soc_pct": 77.0,
+            "battery_temp_c": 25.0
+          },
+          {
+            "timestamp_ms": 1788000120000,
+            "latitude": 95.0,
+            "longitude": 10.0,
+            "speed_kmh": 30.0,
+            "power_kw": 10.0,
+            "soc_pct": 70.0,
+            "battery_temp_c": 24.0
+          }
+        ]
+      },
+      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>EQA &amp; Co &quot;Test&quot; &lt;1&gt;&apos; 29 Aug 2026 10:40</name>\n    <time>2026-08-29T10:40:00Z</time>\n  </metadata>\n  <trk>\n    <name>EQA &amp; Co &quot;Test&quot; &lt;1&gt;&apos; 29 Aug 2026 10:40</name>\n    <trkseg>\n      <trkpt lat=\"55.676300\" lon=\"12.569300\">\n        <time>2026-08-29T10:40:00Z</time>\n        <extensions>\n          <speed>42.500</speed>\n          <power>18.200</power>\n          <soc>78.100</soc>\n        </extensions>\n      </trkpt>\n    </trkseg>\n  </trk>\n</gpx>\n"
+    },
+    {
+      "name": "trip gpx with no valid coordinates has an empty segment",
+      "trip": {
+        "vehicle_name": "Empty Trip",
+        "start_time_ms": 1772615700000,
+        "samples": []
+      },
+      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>Empty Trip 4 Mar 2026 09:15</name>\n    <time>2026-03-04T09:15:00Z</time>\n  </metadata>\n  <trk>\n    <name>Empty Trip 4 Mar 2026 09:15</name>\n    <trkseg>\n    </trkseg>\n  </trk>\n</gpx>\n"
+    }
+  ],
+  "charging_csv": [
+    {
+      "name": "charging csv includes totals and quotes the location",
+      "session": {
+        "start_time_ms": 1772615700000,
+        "end_time_ms": 1772617500000,
+        "start_soc_pct": 32.0,
+        "end_soc_pct": 80.0,
+        "total_kwh_delivered": 33.125,
+        "peak_power_kw": 98.0,
+        "average_power_kw": 66.25,
+        "location_name": "Ionity, Holzkirchen",
+        "latitude": 48.1351,
+        "longitude": 11.582
+      },
+      "expected": "start_time,end_time,duration_minutes,start_soc_pct,end_soc_pct,energy_kwh,peak_power_kw,average_power_kw,location,latitude,longitude\n2026-03-04T09:15:00Z,2026-03-04T09:45:00Z,30.0,32.000,80.000,33.125,98.000,66.250,\"Ionity, Holzkirchen\",48.135100,11.582000\n"
+    },
+    {
+      "name": "charging csv without end time or position leaves those columns blank",
+      "session": {
+        "start_time_ms": 1788000000000,
+        "end_time_ms": null,
+        "start_soc_pct": 43.0,
+        "end_soc_pct": 43.0,
+        "total_kwh_delivered": 0.0,
+        "peak_power_kw": 0.0,
+        "average_power_kw": 0.0,
+        "location_name": "Fast \"Stop\", North",
+        "latitude": null,
+        "longitude": null
+      },
+      "expected": "start_time,end_time,duration_minutes,start_soc_pct,end_soc_pct,energy_kwh,peak_power_kw,average_power_kw,location,latitude,longitude\n2026-08-29T10:40:00Z,,,43.000,43.000,0.000,0.000,0.000,\"Fast \"\"Stop\"\", North\",,\n"
+    },
+    {
+      "name": "charging csv clamps a negative duration to zero and rejects zero coordinates",
+      "session": {
+        "start_time_ms": 1772615700000,
+        "end_time_ms": 1772615400000,
+        "start_soc_pct": 20.0,
+        "end_soc_pct": 25.0,
+        "total_kwh_delivered": 1.5,
+        "peak_power_kw": 10.0,
+        "average_power_kw": 5.0,
+        "location_name": "Test",
+        "latitude": 0.0,
+        "longitude": 0.0
+      },
+      "expected": "start_time,end_time,duration_minutes,start_soc_pct,end_soc_pct,energy_kwh,peak_power_kw,average_power_kw,location,latitude,longitude\n2026-03-04T09:15:00Z,2026-03-04T09:10:00Z,0.0,20.000,25.000,1.500,10.000,5.000,Test,,\n"
+    }
+  ],
+  "filenames": [
+    {
+      "name": "trip filename uses the UTC start date",
+      "kind": "trip",
+      "start_time_ms": 1788046200000,
+      "extension": "gpx",
+      "expected": "VoltLink-Trip-2026-08-29.gpx"
+    },
+    {
+      "name": "trip filename for a March trip",
+      "kind": "trip",
+      "start_time_ms": 1772615700000,
+      "extension": "csv",
+      "expected": "VoltLink-Trip-2026-03-04.csv"
+    },
+    {
+      "name": "charging filename uses the UTC start date",
+      "kind": "charging",
+      "start_time_ms": 1788000000000,
+      "extension": "csv",
+      "expected": "VoltLink-Charging-2026-08-29.csv"
+    }
+  ]
+}
