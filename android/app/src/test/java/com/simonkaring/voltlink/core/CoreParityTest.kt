@@ -31,6 +31,7 @@ import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
 import java.io.File
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -277,6 +278,11 @@ class CoreParityTest {
     private fun JsonObject.optionalLong(key: String): Long? =
         optionalStr(key)?.toLong()
 
+    private fun JsonObject.optionalInt(key: String): Int? = optionalStr(key)?.toInt()
+
+    private fun zoneFor(offsetMinutes: Int): ZoneOffset =
+        ZoneOffset.ofTotalSeconds(offsetMinutes * 60)
+
     private fun chargeSource(name: String?): ChargePowerSource? = when (name) {
         null -> null
         "measured" -> ChargePowerSource.MEASURED
@@ -370,7 +376,8 @@ class CoreParityTest {
         }
         for (case in fixture.getValue("trip_gpx").jsonArray.map { it.jsonObject }) {
             val trip = tripRecord(case.getValue("trip").jsonObject)
-            assertEquals("app: ${case.name()}", case.str("expected"), TripExport.gpx(trip))
+            val gpx = TripExport.gpx(trip, zone = zoneFor(case.optionalInt("utc_offset_minutes") ?: 0))
+            assertEquals("app: ${case.name()}", case.str("expected"), gpx)
         }
         for (case in fixture.getValue("charging_csv").jsonArray.map { it.jsonObject }) {
             val session = chargingRecord(case.getValue("session").jsonObject)
@@ -378,9 +385,10 @@ class CoreParityTest {
         }
         for (case in fixture.getValue("filenames").jsonArray.map { it.jsonObject }) {
             val start = Instant.ofEpochMilli(case.getValue("start_time_ms").jsonPrimitive.content.toLong())
+            val zone = zoneFor(case.str("utc_offset_minutes").toInt())
             val actual = when (case.str("kind")) {
-                "trip" -> TripExport.tripFilename(TripRecord(startTime = start), case.str("extension"))
-                "charging" -> TripExport.chargingFilename(ChargingSessionRecord(startTime = start), case.str("extension"))
+                "trip" -> TripExport.tripFilename(TripRecord(startTime = start), case.str("extension"), zone)
+                "charging" -> TripExport.chargingFilename(ChargingSessionRecord(startTime = start), case.str("extension"), zone)
                 else -> error("unknown filename kind")
             }
             assertEquals("app: ${case.name()}", case.str("expected"), actual)

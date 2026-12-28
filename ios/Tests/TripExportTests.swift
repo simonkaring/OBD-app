@@ -61,12 +61,27 @@ final class TripExportTests: XCTestCase {
         XCTAssertTrue(csv.contains("40.0,43.000,82.000,28.000,78.000,42.000"))
     }
 
-    func testFilenamesAreStableAndUseTheTripStartDate() {
+    func testFilenamesAreStableAndUseTheTripStartDate() throws {
+        let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
         let trip = makeTrip()
-        XCTAssertEqual(TripExport.filename(for: trip, extension: "gpx"), "VoltLink-Trip-2026-08-29.gpx")
+        XCTAssertEqual(
+            TripExport.filename(for: trip, extension: "gpx", timeZone: utc),
+            "VoltLink-Trip-2026-08-29.gpx")
+
+        let berlin = try XCTUnwrap(TimeZone(secondsFromGMT: 2 * 3600))
+        XCTAssertEqual(
+            TripExport.filename(for: trip, extension: "gpx", timeZone: berlin),
+            "VoltLink-Trip-2026-08-29.gpx")
+
+        let lateTrip = TripModel(startTime: Date(timeIntervalSince1970: 1_788_046_200))
+        XCTAssertEqual(
+            TripExport.filename(for: lateTrip, extension: "gpx", timeZone: berlin),
+            "VoltLink-Trip-2026-08-30.gpx")
 
         let session = ChargingSessionModel(startTime: Date(timeIntervalSince1970: 1_788_000_000))
-        XCTAssertEqual(TripExport.filename(for: session, extension: "csv"), "VoltLink-Charging-2026-08-29.csv")
+        XCTAssertEqual(
+            TripExport.filename(for: session, extension: "csv", timeZone: utc),
+            "VoltLink-Charging-2026-08-29.csv")
     }
 
     func testExportUsesDotDecimalSeparator() {

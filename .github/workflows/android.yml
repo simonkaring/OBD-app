@@ -32,7 +32,7 @@ jobs:
       # The Gradle build compiles the shared Rust core (core/scripts/build-android.sh).
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
           components: clippy, rustfmt
 
       - name: Install cargo-ndk

@@ -21,18 +21,34 @@ public enum TripExport {
 
     // MARK: - GPX
 
-    public static func gpx(for trip: TripModel) -> String {
-        RustCore.tripGPX(exportData(for: trip))
+    public static func gpx(for trip: TripModel, timeZone: TimeZone = .current) -> String {
+        RustCore.tripGPX(
+            exportData(for: trip),
+            utcOffsetMinutes: utcOffsetMinutes(for: trip.startTime, in: timeZone))
     }
 
     // MARK: - Filenames
 
-    public static func filename(for trip: TripModel, extension ext: String) -> String {
-        RustCore.tripFilename(startTimeMs: milliseconds(trip.startTime), fileExtension: ext)
+    public static func filename(
+        for trip: TripModel,
+        extension ext: String,
+        timeZone: TimeZone = .current
+    ) -> String {
+        RustCore.tripFilename(
+            startTimeMs: milliseconds(trip.startTime),
+            fileExtension: ext,
+            utcOffsetMinutes: utcOffsetMinutes(for: trip.startTime, in: timeZone))
     }
 
-    public static func filename(for session: ChargingSessionModel, extension ext: String) -> String {
-        RustCore.chargingFilename(startTimeMs: milliseconds(session.startTime), fileExtension: ext)
+    public static func filename(
+        for session: ChargingSessionModel,
+        extension ext: String,
+        timeZone: TimeZone = .current
+    ) -> String {
+        RustCore.chargingFilename(
+            startTimeMs: milliseconds(session.startTime),
+            fileExtension: ext,
+            utcOffsetMinutes: utcOffsetMinutes(for: session.startTime, in: timeZone))
     }
 
     // MARK: - Model snapshots
@@ -69,6 +85,10 @@ public enum TripExport {
 
     private static func milliseconds(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded(.towardZero))
+    }
+
+    private static func utcOffsetMinutes(for date: Date, in timeZone: TimeZone) -> Int {
+        timeZone.secondsFromGMT(for: date) / 60
     }
 }
 

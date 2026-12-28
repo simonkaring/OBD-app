@@ -16,7 +16,7 @@ esac
 rm -rf "$jni_out" "$kotlin_out" "$host_out"
 mkdir -p "$jni_out" "$kotlin_out" "$host_out"
 
-cargo ndk -t arm64-v8a -t x86_64 -o "$jni_out" build --release -p voltlink-core
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -o "$jni_out" build --release -p voltlink-core
 cargo build --release -p voltlink-core
 cp "target/release/$host_lib" "$host_out/"
 cargo run --quiet -p uniffi-bindgen -- generate "target/release/$host_lib" \

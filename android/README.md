@@ -41,7 +41,7 @@ The Gradle build compiles the shared Rust core (`../core`) through
 `core/scripts/build-android.sh`, so it needs Rust and cargo-ndk once:
 
 ```bash
-rustup target add aarch64-linux-android x86_64-linux-android
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 cargo install cargo-ndk
 ```
 

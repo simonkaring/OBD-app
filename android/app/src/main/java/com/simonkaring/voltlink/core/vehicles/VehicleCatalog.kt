@@ -191,7 +191,6 @@ private fun canonicalProfileKey(raw: String?): String =
     when (raw) {
         "hkmc_Ioniq5" -> "hyundaiKiaEGMP"
         "volkswagen_MEB" -> "volkswagenMEB"
-        "nissanLeafZE1" -> "nissan_leaf"
         else -> raw.orEmpty()
     }
 

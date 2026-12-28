@@ -76,7 +76,7 @@ fn datetime(epoch_ms: i64) -> DateTimeParts {
     }
 }
 
-fn iso8601(epoch_ms: i64) -> String {
+pub(crate) fn iso8601(epoch_ms: i64) -> String {
     let t = datetime(epoch_ms);
     format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
@@ -89,8 +89,12 @@ fn date_stamp(epoch_ms: i64) -> String {
     format!("{:04}-{:02}-{:02}", t.year, t.month, t.day)
 }
 
-fn gpx_name(vehicle_name: &str, start_time_ms: i64) -> String {
-    let t = datetime(start_time_ms);
+fn local_epoch_ms(epoch_ms: i64, utc_offset_minutes: i32) -> i64 {
+    epoch_ms.saturating_add(i64::from(utc_offset_minutes) * 60_000)
+}
+
+fn gpx_name(vehicle_name: &str, start_time_ms: i64, utc_offset_minutes: i32) -> String {
+    let t = datetime(local_epoch_ms(start_time_ms, utc_offset_minutes));
     let month = MONTHS[(t.month - 1) as usize];
     format!(
         "{vehicle_name} {} {month} {:04} {:02}:{:02}",
@@ -197,9 +201,14 @@ pub fn charging_csv(session: &ChargingExportData) -> String {
     format!("{header}\n{row}\n")
 }
 
-/// GPX 1.1 track with one point per valid coordinate.
-pub fn trip_gpx(trip: &TripExportData) -> String {
-    let name = xml_escape(&gpx_name(&trip.vehicle_name, trip.start_time_ms));
+/// GPX 1.1 track with one point per valid coordinate. The track name uses the
+/// caller's local time via `utc_offset_minutes`; ISO timestamps stay UTC.
+pub fn trip_gpx(trip: &TripExportData, utc_offset_minutes: i32) -> String {
+    let name = xml_escape(&gpx_name(
+        &trip.vehicle_name,
+        trip.start_time_ms,
+        utc_offset_minutes,
+    ));
     let mut route: Vec<&TripExportSample> = trip
         .samples
         .iter()
@@ -241,19 +250,24 @@ pub fn trip_gpx(trip: &TripExportData) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Export filename for a trip, stamped with the UTC start date.
-pub fn trip_filename(start_time_ms: i64, file_extension: &str) -> String {
+/// Export filename for a trip, stamped with the start date in the caller's local time.
+pub fn trip_filename(start_time_ms: i64, file_extension: &str, utc_offset_minutes: i32) -> String {
     format!(
         "VoltLink-Trip-{}.{file_extension}",
-        date_stamp(start_time_ms)
+        date_stamp(local_epoch_ms(start_time_ms, utc_offset_minutes))
     )
 }
 
-/// Export filename for a charging session, stamped with the UTC start date.
-pub fn charging_filename(start_time_ms: i64, file_extension: &str) -> String {
+/// Export filename for a charging session, stamped with the start date in the
+/// caller's local time.
+pub fn charging_filename(
+    start_time_ms: i64,
+    file_extension: &str,
+    utc_offset_minutes: i32,
+) -> String {
     format!(
         "VoltLink-Charging-{}.{file_extension}",
-        date_stamp(start_time_ms)
+        date_stamp(local_epoch_ms(start_time_ms, utc_offset_minutes))
     )
 }
 
@@ -282,5 +296,25 @@ mod tests {
         assert_eq!(csv_field("a,b"), "\"a,b\"");
         assert_eq!(csv_field("a\"b"), "\"a\"\"b\"");
         assert_eq!(xml_escape("A&B <x>"), "A&amp;B &lt;x&gt;");
+    }
+
+    #[test]
+    fn local_offset_moves_display_date_and_filename() {
+        let trip = TripExportData {
+            vehicle_name: "Night Trip".to_string(),
+            start_time_ms: 1_788_046_200_000,
+            samples: Vec::new(),
+        };
+        let gpx = trip_gpx(&trip, 120);
+        assert!(gpx.contains("<name>Night Trip 30 Aug 2026 01:30</name>"));
+        assert!(gpx.contains("<time>2026-08-29T23:30:00Z</time>"));
+        assert_eq!(
+            trip_filename(1_788_046_200_000, "gpx", 120),
+            "VoltLink-Trip-2026-08-30.gpx"
+        );
+        assert_eq!(
+            charging_filename(1_788_000_000_000, "csv", -720),
+            "VoltLink-Charging-2026-08-28.csv"
+        );
     }
 }

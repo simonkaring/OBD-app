@@ -449,19 +449,27 @@ final class CoreParityTests: XCTestCase {
         let name: String
         let trip: TripExportTripFixture?
         let session: ChargingSessionFixture?
+        let utcOffsetMinutes: Int?
         let expected: String
+
+        enum CodingKeys: String, CodingKey {
+            case name, trip, session, expected
+            case utcOffsetMinutes = "utc_offset_minutes"
+        }
     }
 
     private struct TripExportFilenameFixture: Decodable {
         let name: String
         let kind: String
         let startTimeMs: Int64
+        let utcOffsetMinutes: Int
         let fileExtension: String
         let expected: String
 
         enum CodingKeys: String, CodingKey {
             case name, kind, expected
             case startTimeMs = "start_time_ms"
+            case utcOffsetMinutes = "utc_offset_minutes"
             case fileExtension = "extension"
         }
     }
@@ -524,7 +532,8 @@ final class CoreParityTests: XCTestCase {
                 XCTFail("\(test.name): missing trip")
                 continue
             }
-            XCTAssertEqual(TripExport.gpx(for: tripModel(trip)), test.expected, test.name)
+            let timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: (test.utcOffsetMinutes ?? 0) * 60))
+            XCTAssertEqual(TripExport.gpx(for: tripModel(trip), timeZone: timeZone), test.expected, test.name)
         }
         for test in fixture.chargingCsv {
             guard let session = test.session else {
@@ -535,14 +544,19 @@ final class CoreParityTests: XCTestCase {
         }
         for test in fixture.filenames {
             let start = Date(timeIntervalSince1970: Double(test.startTimeMs) / 1000)
+            let timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: test.utcOffsetMinutes * 60))
             let actual: String
             switch test.kind {
             case "trip":
                 actual = TripExport.filename(
-                    for: TripModel(startTime: start), extension: test.fileExtension)
+                    for: TripModel(startTime: start),
+                    extension: test.fileExtension,
+                    timeZone: timeZone)
             case "charging":
                 actual = TripExport.filename(
-                    for: ChargingSessionModel(startTime: start), extension: test.fileExtension)
+                    for: ChargingSessionModel(startTime: start),
+                    extension: test.fileExtension,
+                    timeZone: timeZone)
             default:
                 XCTFail("\(test.name): unknown kind \(test.kind)")
                 continue

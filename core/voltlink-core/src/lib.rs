@@ -261,22 +261,32 @@ pub fn charging_export_csv(session: ChargingExportData) -> String {
     trip_export::charging_csv(&session)
 }
 
-/// Trip GPX file contents.
+/// Trip GPX file contents; the track name uses the caller's local time via
+/// `utc_offset_minutes`, while ISO timestamps stay UTC.
 #[uniffi::export]
-pub fn trip_export_gpx(trip: TripExportData) -> String {
-    trip_export::trip_gpx(&trip)
+pub fn trip_export_gpx(trip: TripExportData, utc_offset_minutes: i32) -> String {
+    trip_export::trip_gpx(&trip, utc_offset_minutes)
 }
 
-/// Export filename for a trip, stamped with the UTC start date.
+/// Export filename for a trip, stamped with the start date in the caller's local time.
 #[uniffi::export]
-pub fn trip_export_filename(start_time_ms: i64, file_extension: String) -> String {
-    trip_export::trip_filename(start_time_ms, &file_extension)
+pub fn trip_export_filename(
+    start_time_ms: i64,
+    file_extension: String,
+    utc_offset_minutes: i32,
+) -> String {
+    trip_export::trip_filename(start_time_ms, &file_extension, utc_offset_minutes)
 }
 
-/// Export filename for a charging session, stamped with the UTC start date.
+/// Export filename for a charging session, stamped with the start date in the
+/// caller's local time.
 #[uniffi::export]
-pub fn charging_export_filename(start_time_ms: i64, file_extension: String) -> String {
-    trip_export::charging_filename(start_time_ms, &file_extension)
+pub fn charging_export_filename(
+    start_time_ms: i64,
+    file_extension: String,
+    utc_offset_minutes: i32,
+) -> String {
+    trip_export::charging_filename(start_time_ms, &file_extension, utc_offset_minutes)
 }
 
 /// Period summary over completed trips starting at or after `since_ms`.

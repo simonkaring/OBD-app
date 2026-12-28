@@ -3,6 +3,8 @@ package com.simonkaring.voltlink.core.export
 import com.simonkaring.voltlink.data.ChargingSessionRecord
 import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
+import java.time.Instant
+import java.time.ZoneId
 import uniffi.voltlink_core.ChargingExportData
 import uniffi.voltlink_core.TripExportData
 import uniffi.voltlink_core.TripExportSample
@@ -30,21 +32,41 @@ object TripExport {
 
     // ---------------------------------------------------------------- GPX
 
-    fun gpx(trip: TripRecord, samples: List<TripSample> = trip.samples): String =
-        tripExportGpx(tripData(trip, samples))
+    fun gpx(
+        trip: TripRecord,
+        samples: List<TripSample> = trip.samples,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String = tripExportGpx(tripData(trip, samples), offsetMinutes(trip.startTime, zone))
 
     // ---------------------------------------------------------------- filenames
 
-    fun tripFilename(trip: TripRecord, extension: String): String =
-        tripExportFilename(trip.startTime.toEpochMilli(), extension)
+    fun tripFilename(
+        trip: TripRecord,
+        extension: String,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String = tripExportFilename(
+        trip.startTime.toEpochMilli(),
+        extension,
+        offsetMinutes(trip.startTime, zone),
+    )
 
-    fun chargingFilename(session: ChargingSessionRecord, extension: String): String =
-        chargingExportFilename(session.startTime.toEpochMilli(), extension)
+    fun chargingFilename(
+        session: ChargingSessionRecord,
+        extension: String,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String = chargingExportFilename(
+        session.startTime.toEpochMilli(),
+        extension,
+        offsetMinutes(session.startTime, zone),
+    )
 
     /** A trip with no GPS fix still produces a valid (empty) route. */
     fun hasRoute(samples: List<TripSample>): Boolean = samples.any { it.hasValidCoordinate }
 
     // ---------------------------------------------------------------- model snapshots
+
+    private fun offsetMinutes(instant: Instant, zone: ZoneId): Int =
+        zone.rules.getOffset(instant).totalSeconds / 60
 
     private fun tripData(trip: TripRecord, samples: List<TripSample>): TripExportData =
         TripExportData(

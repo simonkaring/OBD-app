@@ -78,6 +78,7 @@
   "trip_gpx": [
     {
       "name": "trip gpx sorts positioned samples and escapes the name",
+      "utc_offset_minutes": 120,
       "trip": {
         "vehicle_name": "EQA & Co \"Test\" <1>'",
         "start_time_ms": 1788000000000,
@@ -111,16 +112,27 @@
           }
         ]
       },
-      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>EQA &amp; Co &quot;Test&quot; &lt;1&gt;&apos; 29 Aug 2026 10:40</name>\n    <time>2026-08-29T10:40:00Z</time>\n  </metadata>\n  <trk>\n    <name>EQA &amp; Co &quot;Test&quot; &lt;1&gt;&apos; 29 Aug 2026 10:40</name>\n    <trkseg>\n      <trkpt lat=\"55.676300\" lon=\"12.569300\">\n        <time>2026-08-29T10:40:00Z</time>\n        <extensions>\n          <speed>42.500</speed>\n          <power>18.200</power>\n          <soc>78.100</soc>\n        </extensions>\n      </trkpt>\n    </trkseg>\n  </trk>\n</gpx>\n"
+      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>EQA &amp; Co &quot;Test&quot; &lt;1&gt;&apos; 29 Aug 2026 12:40</name>\n    <time>2026-08-29T10:40:00Z</time>\n  </metadata>\n  <trk>\n    <name>EQA &amp; Co &quot;Test&quot; &lt;1&gt;&apos; 29 Aug 2026 12:40</name>\n    <trkseg>\n      <trkpt lat=\"55.676300\" lon=\"12.569300\">\n        <time>2026-08-29T10:40:00Z</time>\n        <extensions>\n          <speed>42.500</speed>\n          <power>18.200</power>\n          <soc>78.100</soc>\n        </extensions>\n      </trkpt>\n    </trkseg>\n  </trk>\n</gpx>\n"
     },
     {
       "name": "trip gpx with no valid coordinates has an empty segment",
+      "utc_offset_minutes": 60,
       "trip": {
         "vehicle_name": "Empty Trip",
         "start_time_ms": 1772615700000,
         "samples": []
       },
-      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>Empty Trip 4 Mar 2026 09:15</name>\n    <time>2026-03-04T09:15:00Z</time>\n  </metadata>\n  <trk>\n    <name>Empty Trip 4 Mar 2026 09:15</name>\n    <trkseg>\n    </trkseg>\n  </trk>\n</gpx>\n"
+      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>Empty Trip 4 Mar 2026 10:15</name>\n    <time>2026-03-04T09:15:00Z</time>\n  </metadata>\n  <trk>\n    <name>Empty Trip 4 Mar 2026 10:15</name>\n    <trkseg>\n    </trkseg>\n  </trk>\n</gpx>\n"
+    },
+    {
+      "name": "trip gpx uses the local start date across midnight",
+      "utc_offset_minutes": 120,
+      "trip": {
+        "vehicle_name": "Night Trip",
+        "start_time_ms": 1788046200000,
+        "samples": []
+      },
+      "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"VoltLink\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n  <metadata>\n    <name>Night Trip 30 Aug 2026 01:30</name>\n    <time>2026-08-29T23:30:00Z</time>\n  </metadata>\n  <trk>\n    <name>Night Trip 30 Aug 2026 01:30</name>\n    <trkseg>\n    </trkseg>\n  </trk>\n</gpx>\n"
     }
   ],
   "charging_csv": [
@@ -175,25 +187,36 @@
   ],
   "filenames": [
     {
-      "name": "trip filename uses the UTC start date",
+      "name": "trip filename uses the local start date",
       "kind": "trip",
       "start_time_ms": 1788046200000,
+      "utc_offset_minutes": 120,
       "extension": "gpx",
-      "expected": "VoltLink-Trip-2026-08-29.gpx"
+      "expected": "VoltLink-Trip-2026-08-30.gpx"
     },
     {
       "name": "trip filename for a March trip",
       "kind": "trip",
       "start_time_ms": 1772615700000,
+      "utc_offset_minutes": 0,
       "extension": "csv",
       "expected": "VoltLink-Trip-2026-03-04.csv"
     },
     {
-      "name": "charging filename uses the UTC start date",
+      "name": "charging filename uses the local start date",
       "kind": "charging",
-      "start_time_ms": 1788000000000,
+      "start_time_ms": 1788046200000,
+      "utc_offset_minutes": 120,
       "extension": "csv",
-      "expected": "VoltLink-Charging-2026-08-29.csv"
+      "expected": "VoltLink-Charging-2026-08-30.csv"
+    },
+    {
+      "name": "trip filename uses the local start date behind UTC",
+      "kind": "trip",
+      "start_time_ms": 1788000000000,
+      "utc_offset_minutes": -720,
+      "extension": "csv",
+      "expected": "VoltLink-Trip-2026-08-28.csv"
     }
   ]
 }

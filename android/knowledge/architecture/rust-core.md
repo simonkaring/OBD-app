@@ -13,7 +13,7 @@ notifications and UI stay in Kotlin.
 ## Build
 
 `:app:buildRustCore` runs `core/scripts/build-android.sh` before compilation. It builds
-`libvoltlink_core.so` for `arm64-v8a` and `x86_64` with cargo-ndk, generates the Kotlin
+`libvoltlink_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86` with cargo-ndk, generates the Kotlin
 bindings (package `uniffi.voltlink_core`) and a host library for JVM unit tests, which
 load it through JNA (`jna.library.path`). Prerequisites: Rust, the Android targets and
 `cargo install cargo-ndk`. Release builds keep JNA and the bindings in R8.

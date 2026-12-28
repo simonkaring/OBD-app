@@ -4,6 +4,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+echo "==> Building voltlink-core for iOS..."
+../core/scripts/build-ios.sh
+
 echo "==> Regenerating Xcode project with make_xcodeproj.py..."
 python3 scratch/make_xcodeproj.py
 

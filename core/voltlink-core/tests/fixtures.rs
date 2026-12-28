@@ -463,6 +463,8 @@ impl TripExportTripCase {
 struct TripExportTextCase {
     name: String,
     trip: TripExportTripCase,
+    #[serde(default)]
+    utc_offset_minutes: i32,
     expected: String,
 }
 
@@ -509,6 +511,7 @@ struct FilenameCase {
     name: String,
     kind: String,
     start_time_ms: i64,
+    utc_offset_minutes: i32,
     extension: String,
     expected: String,
 }
@@ -539,7 +542,7 @@ fn trip_export() {
     }
     for case in fixture.trip_gpx {
         assert_eq!(
-            trip_export_gpx(case.trip.data()),
+            trip_export_gpx(case.trip.data(), case.utc_offset_minutes),
             case.expected,
             "{}",
             case.name
@@ -555,8 +558,14 @@ fn trip_export() {
     }
     for case in fixture.filenames {
         let actual = match case.kind.as_str() {
-            "trip" => trip_export_filename(case.start_time_ms, case.extension),
-            "charging" => charging_export_filename(case.start_time_ms, case.extension),
+            "trip" => {
+                trip_export_filename(case.start_time_ms, case.extension, case.utc_offset_minutes)
+            }
+            "charging" => charging_export_filename(
+                case.start_time_ms,
+                case.extension,
+                case.utc_offset_minutes,
+            ),
             other => panic!("unknown filename kind {other}"),
         };
         assert_eq!(actual, case.expected, "{}", case.name);
