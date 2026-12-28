@@ -555,7 +555,7 @@ private struct CommunityContributionSheet: View {
     @State private var exportError: String?
 
     private var json: String {
-        (try? contribution.json()) ?? "{}"
+        contribution.json()
     }
 
     var body: some View {

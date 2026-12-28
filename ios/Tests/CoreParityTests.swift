@@ -988,4 +988,109 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(UnitConversion.efficiencySymbol(distance), test.efficiency, test.name)
         }
     }
+
+    private struct CommunityFilenameFixture: Decodable {
+        let name: String
+        let vehicleName: String
+        let expected: String
+
+        enum CodingKeys: String, CodingKey {
+            case name, expected
+            case vehicleName = "vehicle_name"
+        }
+    }
+
+    private struct CommunityBoolFixture: Decodable {
+        let name: String
+        let raw: String
+        let expected: Bool
+    }
+
+    private struct CommunityCleanFixture: Decodable {
+        let name: String
+        let raw: String
+        let expected: String
+    }
+
+    private struct CommunityMetricFixture: Decodable {
+        let name: String
+        let unit: String
+        let value: Double
+    }
+
+    private struct CommunityEntryFixture: Decodable {
+        let command: String
+        let response: String
+        let observations: Int
+        let metrics: [CommunityMetricFixture]
+    }
+
+    private struct CommunityJsonFixture: Decodable {
+        let name: String
+        let vehicleName: String
+        let profileId: String
+        let appVersion: String
+        let generatedAtMs: Int64
+        let notes: String
+        let entries: [CommunityEntryFixture]
+        let expected: String
+
+        enum CodingKeys: String, CodingKey {
+            case name, notes, entries, expected
+            case vehicleName = "vehicle_name"
+            case profileId = "profile_id"
+            case appVersion = "app_version"
+            case generatedAtMs = "generated_at_ms"
+        }
+    }
+
+    private struct CommunityFixture: Decodable {
+        let filenames: [CommunityFilenameFixture]
+        let failures: [CommunityBoolFixture]
+        let cleaned: [CommunityCleanFixture]
+        let json: [CommunityJsonFixture]
+    }
+
+    func testCommunityContribution() throws {
+        let fixture: CommunityFixture = try fixture("community_contribution.json")
+        XCTAssertEqual(CommunityPIDContribution.currentSchemaVersion, 1)
+        XCTAssertEqual(CommunityContributionBuilder.maximumResponseLength, 4_000)
+        for test in fixture.filenames {
+            let contribution = CommunityPIDContribution(
+                vehicleName: test.vehicleName,
+                profileID: "p",
+                appVersion: "1",
+                generatedAt: Date(timeIntervalSince1970: 0),
+                entries: [])
+            XCTAssertEqual(contribution.suggestedFilename, test.expected, test.name)
+        }
+        for test in fixture.failures {
+            XCTAssertEqual(
+                RustCore.isContributionFailure(test.raw),
+                test.expected, test.name)
+        }
+        for test in fixture.cleaned {
+            XCTAssertEqual(
+                RustCore.cleanedContributionResponse(test.raw),
+                test.expected, test.name)
+        }
+        for test in fixture.json {
+            let contribution = CommunityPIDContribution(
+                vehicleName: test.vehicleName,
+                profileID: test.profileId,
+                appVersion: test.appVersion,
+                generatedAt: Date(timeIntervalSince1970: Double(test.generatedAtMs) / 1000),
+                notes: test.notes,
+                entries: test.entries.map { entry in
+                    CommunityPIDContribution.Entry(
+                        command: entry.command,
+                        response: entry.response,
+                        observations: entry.observations,
+                        metrics: entry.metrics.map {
+                            CommunityPIDContribution.Metric(name: $0.name, unit: $0.unit, value: $0.value)
+                        })
+                })
+            XCTAssertEqual(contribution.json(), test.expected, test.name)
+        }
+    }
 }

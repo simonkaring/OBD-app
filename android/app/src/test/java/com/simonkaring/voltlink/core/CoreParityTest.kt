@@ -17,6 +17,7 @@ import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.telemetry.TripMath
 import com.simonkaring.voltlink.core.units.UnitConversion
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
+import com.simonkaring.voltlink.core.vehicles.CommunityPidContribution
 import com.simonkaring.voltlink.core.vehicles.ServiceReminderMonitor
 import com.simonkaring.voltlink.data.ChargingSessionRecord
 import com.simonkaring.voltlink.data.DistanceUnit
@@ -39,6 +40,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.roundToLong
+import uniffi.voltlink_core.communityCleanedResponse
+import uniffi.voltlink_core.communityIsFailureResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -591,6 +594,64 @@ class CoreParityTest {
             } else {
                 assertEquals(label, expected, actual, 1e-9)
             }
+        }
+    }
+
+    @Test
+    fun communityContribution() {
+        val fixture = fixture("community_contribution.json")
+        val empty = CommunityPidContribution(
+            vehicleName = "x",
+            profileId = "p",
+            appVersion = "1",
+            generatedAt = Instant.EPOCH,
+            notes = "",
+            entries = emptyList(),
+        )
+        for (case in fixture.getValue("filenames").jsonArray.map { it.jsonObject }) {
+            val contribution = empty.copy(vehicleName = case.str("vehicle_name"))
+            assertEquals("app: ${case.name()}", case.str("expected"), contribution.suggestedFilename)
+        }
+        for (case in fixture.getValue("failures").jsonArray.map { it.jsonObject }) {
+            assertEquals(
+                "app: ${case.name()}",
+                case.getValue("expected").jsonPrimitive.boolean,
+                communityIsFailureResponse(case.str("raw")),
+            )
+        }
+        for (case in fixture.getValue("cleaned").jsonArray.map { it.jsonObject }) {
+            assertEquals(
+                "app: ${case.name()}",
+                case.str("expected"),
+                communityCleanedResponse(case.str("raw")),
+            )
+        }
+        for (case in fixture.getValue("json").jsonArray.map { it.jsonObject }) {
+            val entries = case.getValue("entries").jsonArray.map { element ->
+                val entry = element.jsonObject
+                CommunityPidContribution.Entry(
+                    command = entry.str("command"),
+                    response = entry.str("response"),
+                    observations = entry.getValue("observations").jsonPrimitive.int,
+                    metrics = entry.getValue("metrics").jsonArray.map { metricElement ->
+                        val metric = metricElement.jsonObject
+                        CommunityPidContribution.Metric(
+                            name = metric.str("name"),
+                            unit = metric.str("unit"),
+                            value = metric.dbl("value"),
+                        )
+                    },
+                )
+            }
+            val contribution = CommunityPidContribution(
+                vehicleName = case.str("vehicle_name"),
+                profileId = case.str("profile_id"),
+                appVersion = case.str("app_version"),
+                generatedAt = Instant.ofEpochMilli(case.getValue("generated_at_ms").jsonPrimitive.content.toLong()),
+                notes = case.str("notes"),
+                entries = entries,
+            )
+            assertEquals("app: ${case.name()}", case.str("expected"), contribution.json())
         }
     }
 }

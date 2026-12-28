@@ -80,8 +80,8 @@ final class CommunityContributionTests: XCTestCase {
             appVersion: "2.3.4",
             generatedAt: Date(timeIntervalSince1970: 1_700_000_000))
 
-        let json = try contribution.json()
-        XCTAssertTrue(json.contains("\"schemaVersion\" : 1"))
+        let json = contribution.json()
+        XCTAssertTrue(json.contains("\"schemaVersion\": 1"))
         XCTAssertTrue(json.contains("2023-11-14T"), "Dates are ISO 8601")
 
         let decoder = JSONDecoder()

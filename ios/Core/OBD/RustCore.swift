@@ -190,4 +190,36 @@ enum RustCore {
     static func chargingAveragePower(energyKWh: Double, elapsedSeconds: Double) -> Double? {
         chargingAveragePowerKw(energyKwh: energyKWh, elapsedSeconds: elapsedSeconds)
     }
+
+    static let communitySchemaVersion = Int(communityCurrentSchemaVersion())
+    static let communityMaxResponseLength = Int(communityMaximumResponseLength())
+
+    static func contributionFilename(_ vehicleName: String) -> String {
+        communitySuggestedFilename(vehicleName: vehicleName)
+    }
+
+    static func isContributionFailure(_ raw: String) -> Bool {
+        communityIsFailureResponse(raw: raw)
+    }
+
+    static func cleanedContributionResponse(_ raw: String) -> String {
+        communityCleanedResponse(raw: raw)
+    }
+
+    static func contributionJSON(
+        vehicleName: String,
+        profileID: String,
+        appVersion: String,
+        generatedAtMs: Int64,
+        notes: String,
+        entries: [CommunityContributionEntry]
+    ) -> String {
+        communityContributionJson(
+            vehicleName: vehicleName,
+            profileId: profileID,
+            appVersion: appVersion,
+            generatedAtMs: generatedAtMs,
+            notes: notes,
+            entries: entries)
+    }
 }

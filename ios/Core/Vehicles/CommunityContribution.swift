@@ -35,7 +35,7 @@ public struct CommunityPIDContribution: Codable, Sendable, Equatable {
         }
     }
 
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = RustCore.communitySchemaVersion
 
     public let schemaVersion: Int
     public let vehicleName: String
@@ -67,21 +67,26 @@ public struct CommunityPIDContribution: Codable, Sendable, Equatable {
     }
 
     public var suggestedFilename: String {
-        let slug =
-            vehicleName
-            .lowercased()
-            .map { $0.isLetter || $0.isNumber ? String($0) : "-" }
-            .joined()
-        let collapsed = slug.split(separator: "-").joined(separator: "-")
-        return "VoltLink-PID-Contribution-\(collapsed.isEmpty ? "vehicle" : collapsed).json"
+        RustCore.contributionFilename(vehicleName)
     }
 
-    /// Pretty-printed, key-sorted JSON with ISO 8601 timestamps.
-    public func json() throws -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        return String(decoding: try encoder.encode(self), as: UTF8.self)
+    /// Pretty-printed, key-sorted JSON with an ISO 8601 timestamp.
+    public func json() -> String {
+        RustCore.contributionJSON(
+            vehicleName: vehicleName,
+            profileID: profileID,
+            appVersion: appVersion,
+            generatedAtMs: Int64((generatedAt.timeIntervalSince1970 * 1000).rounded()),
+            notes: notes,
+            entries: entries.map { entry in
+                CommunityContributionEntry(
+                    command: entry.command,
+                    response: entry.response,
+                    observations: UInt32(entry.observations),
+                    metrics: entry.metrics.map {
+                        CommunityContributionMetric(name: $0.name, unit: $0.unit, value: $0.value)
+                    })
+            })
     }
 }
 
@@ -89,7 +94,7 @@ public struct CommunityPIDContribution: Codable, Sendable, Equatable {
 public enum CommunityContributionBuilder {
     /// Responses are trimmed to this many characters so a pathological multi-frame reply
     /// cannot produce an unusable document.
-    public static let maximumResponseLength = 4_000
+    public static let maximumResponseLength = RustCore.communityMaxResponseLength
 
     public static func build(
         logs: [OBDLogEntry],
@@ -103,7 +108,7 @@ public enum CommunityContributionBuilder {
 
         for log in logs {
             let command = log.sent.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            guard !command.isEmpty, !isFailureResponse(log.response) else { continue }
+            guard !command.isEmpty, !RustCore.isContributionFailure(log.response) else { continue }
             // Profiles match commands case-sensitively; fall back to the normalized spelling so
             // a hand-typed lowercase command still contributes.
             let decoded =
@@ -114,7 +119,7 @@ public enum CommunityContributionBuilder {
             let previous = entries[command]
             entries[command] = CommunityPIDContribution.Entry(
                 command: command,
-                response: cleanedResponse(log.response),
+                response: RustCore.cleanedContributionResponse(log.response),
                 observations: (previous?.observations ?? 0) + 1,
                 metrics: decoded)
         }
@@ -150,18 +155,6 @@ public enum CommunityContributionBuilder {
         return metrics.isEmpty ? nil : metrics.values.sorted { $0.name < $1.name }
     }
 
-    private static func isFailureResponse(_ raw: String) -> Bool {
-        let upper = raw.uppercased()
-        let trimmed = upper.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.hasPrefix("7F") else { return true }
-        return ["NO DATA", "ERROR", "UNABLE TO CONNECT", "CAN ERROR", "STOPPED", "BUS INIT", "?"]
-            .contains { upper.contains($0) }
-    }
-
-    private static func cleanedResponse(_ raw: String) -> String {
-        let cleaned = ISO15765Parser().cleanELMResponse(raw).replacingOccurrences(of: "\n", with: " ")
-        return String(cleaned.prefix(maximumResponseLength))
-    }
 }
 
 extension TelemetryUpdate {

@@ -1,14 +1,16 @@
 package com.simonkaring.voltlink.core.vehicles
 
-import com.simonkaring.voltlink.core.obd.IsoTp
 import com.simonkaring.voltlink.core.obd.ObdLogEntry
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import uniffi.voltlink_core.CommunityContributionEntry as BoundContributionEntry
+import uniffi.voltlink_core.CommunityContributionMetric as BoundContributionMetric
+import uniffi.voltlink_core.communityCleanedResponse
+import uniffi.voltlink_core.communityContributionJson
+import uniffi.voltlink_core.communityCurrentSchemaVersion
+import uniffi.voltlink_core.communityIsFailureResponse
+import uniffi.voltlink_core.communityMaximumResponseLength
+import uniffi.voltlink_core.communitySuggestedFilename
 import java.time.Instant
 import java.util.Locale
 
@@ -41,70 +43,41 @@ data class CommunityPidContribution(
     val metricCount: Int get() = entries.sumOf { it.metrics.size }
 
     val suggestedFilename: String
-        get() {
-            val slug = vehicleName.lowercase(Locale.US)
-                .map { if (it.isLetterOrDigit()) it else '-' }
-                .joinToString("")
-                .split('-')
-                .filter { it.isNotEmpty() }
-                .joinToString("-")
-            return "VoltLink-PID-Contribution-${slug.ifEmpty { "vehicle" }}.json"
-        }
+        get() = communitySuggestedFilename(vehicleName)
 
     /** Pretty-printed JSON with sorted keys and an ISO 8601 timestamp. */
-    fun json(): String {
-        val document = buildJsonObject {
-            put("appVersion", appVersion)
-            put(
-                "entries",
-                buildJsonArray {
-                    entries.forEach { entry ->
-                        add(
-                            buildJsonObject {
-                                put("command", entry.command)
-                                put(
-                                    "metrics",
-                                    buildJsonArray {
-                                        entry.metrics.forEach { metric ->
-                                            add(
-                                                buildJsonObject {
-                                                    put("name", metric.name)
-                                                    put("unit", metric.unit)
-                                                    put("value", metric.value)
-                                                },
-                                            )
-                                        }
-                                    },
-                                )
-                                put("observations", entry.observations)
-                                put("response", entry.response)
-                            },
+    fun json(): String =
+        communityContributionJson(
+            vehicleName,
+            profileId,
+            appVersion,
+            generatedAt.toEpochMilli(),
+            notes,
+            entries.map { entry ->
+                BoundContributionEntry(
+                    command = entry.command,
+                    response = entry.response,
+                    observations = entry.observations.toUInt(),
+                    metrics = entry.metrics.map { metric ->
+                        BoundContributionMetric(
+                            name = metric.name,
+                            unit = metric.unit,
+                            value = metric.value,
                         )
-                    }
-                },
-            )
-            put("generatedAt", generatedAt.toString())
-            put("notes", notes)
-            put("profileID", profileId)
-            put("schemaVersion", currentSchemaVersion)
-            put("vehicleName", vehicleName)
-        }
-        return Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), document)
-    }
+                    },
+                )
+            },
+        )
 
     companion object {
-        const val currentSchemaVersion = 1
+        val currentSchemaVersion: Int get() = communityCurrentSchemaVersion().toInt()
     }
 }
 
 /** Builds a contribution from the OBD terminal's recent log and the active profile. */
 object CommunityContributionBuilder {
     /** Responses are trimmed so a pathological multi-frame reply cannot bloat the document. */
-    const val maximumResponseLength = 4_000
-
-    private val failureMarkers = listOf(
-        "NO DATA", "ERROR", "UNABLE TO CONNECT", "CAN ERROR", "STOPPED", "BUS INIT", "?",
-    )
+    val maximumResponseLength: Int get() = communityMaximumResponseLength().toInt()
 
     fun build(
         logs: List<ObdLogEntry>,
@@ -118,7 +91,7 @@ object CommunityContributionBuilder {
 
         for (log in logs) {
             val command = log.sent.trim().uppercase(Locale.US)
-            if (command.isEmpty() || isFailureResponse(log.response)) continue
+            if (command.isEmpty() || communityIsFailureResponse(log.response)) continue
             // Profiles match commands case-sensitively; fall back to the normalized spelling so
             // a hand-typed lowercase command still contributes.
             val decoded = decodedMetrics(profile, log.sent, log.response)
@@ -128,7 +101,7 @@ object CommunityContributionBuilder {
             val previous = entries[command]
             entries[command] = CommunityPidContribution.Entry(
                 command = command,
-                response = cleanedResponse(log.response),
+                response = communityCleanedResponse(log.response),
                 observations = (previous?.observations ?: 0) + 1,
                 metrics = decoded,
             )
@@ -169,17 +142,6 @@ object CommunityContributionBuilder {
         return metrics.values.sortedBy { it.name }.ifEmpty { null }
     }
 
-    private fun isFailureResponse(raw: String): Boolean {
-        val upper = raw.uppercase(Locale.US)
-        val trimmed = upper.trim()
-        if (trimmed.isEmpty() || trimmed.startsWith("7F")) return true
-        return failureMarkers.any { upper.contains(it) }
-    }
-
-    private fun cleanedResponse(raw: String): String {
-        val cleaned = IsoTp.cleanElmResponse(raw).replace('\n', ' ')
-        return cleaned.take(maximumResponseLength)
-    }
 }
 
 /**
