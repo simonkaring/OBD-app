@@ -3,19 +3,22 @@
 
 use serde::Deserialize;
 use voltlink_core::{
-    ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, DistanceSystem,
-    EcuPayload, FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale, TelemetryCheck,
-    TemperatureScale, TripExportData, TripExportSample, TripHistoryEntry, abrp_evaluate,
-    assemble_isotp_payloads, charging_average_power_kw, charging_export_csv,
-    charging_export_filename, charging_observed_taper_slope, charging_power_update,
-    charging_projected_power_kw, charging_seconds_to_target, clean_elm_response,
-    freeze_frame_command, freeze_frame_decode, freeze_frame_display, freeze_frame_label,
-    freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid, freeze_frame_unit,
-    hex_bytes, hex_bytes_after, service_reminder_should_remind, telemetry_is_plausible,
-    trip_export_csv, trip_export_filename, trip_export_gpx, trip_history_summarize,
-    trip_math_advance, units_distance_symbol, units_distance_value, units_efficiency_symbol,
-    units_efficiency_value, units_power_symbol, units_power_value, units_speed_symbol,
-    units_speed_value, units_temperature_symbol, units_temperature_value,
+    ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityContributionEntry,
+    CommunityContributionMetric, CommunityMetric, DistanceSystem, EcuPayload,
+    FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale, TelemetryCheck, TemperatureScale,
+    TripExportData, TripExportSample, TripHistoryEntry, abrp_evaluate, assemble_isotp_payloads,
+    charging_average_power_kw, charging_export_csv, charging_export_filename,
+    charging_observed_taper_slope, charging_power_update, charging_projected_power_kw,
+    charging_seconds_to_target, clean_elm_response, community_cleaned_response,
+    community_contribution_json, community_current_schema_version, community_is_failure_response,
+    community_maximum_response_length, community_suggested_filename, freeze_frame_command,
+    freeze_frame_decode, freeze_frame_display, freeze_frame_label, freeze_frame_ordered_values,
+    freeze_frame_parse, freeze_frame_pid, freeze_frame_unit, hex_bytes, hex_bytes_after,
+    service_reminder_should_remind, telemetry_is_plausible, trip_export_csv, trip_export_filename,
+    trip_export_gpx, trip_history_summarize, trip_math_advance, units_distance_symbol,
+    units_distance_value, units_efficiency_symbol, units_efficiency_value, units_power_symbol,
+    units_power_value, units_speed_symbol, units_speed_value, units_temperature_symbol,
+    units_temperature_value,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -957,6 +960,128 @@ struct UnitsFixture {
     power: Vec<UnitValueCase>,
     efficiency: Vec<UnitValueCase>,
     symbols: Vec<UnitSymbolCase>,
+}
+
+#[derive(Deserialize)]
+struct CommunityFilenameCase {
+    name: String,
+    vehicle_name: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct CommunityBoolCase {
+    name: String,
+    raw: String,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct CommunityCleanCase {
+    name: String,
+    raw: String,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct CommunityMetricCase {
+    name: String,
+    unit: String,
+    value: f64,
+}
+
+#[derive(Deserialize)]
+struct CommunityEntryCase {
+    command: String,
+    response: String,
+    observations: u32,
+    metrics: Vec<CommunityMetricCase>,
+}
+
+#[derive(Deserialize)]
+struct CommunityJsonCase {
+    name: String,
+    vehicle_name: String,
+    profile_id: String,
+    app_version: String,
+    generated_at_ms: i64,
+    notes: String,
+    entries: Vec<CommunityEntryCase>,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct CommunityFixture {
+    filenames: Vec<CommunityFilenameCase>,
+    failures: Vec<CommunityBoolCase>,
+    cleaned: Vec<CommunityCleanCase>,
+    json: Vec<CommunityJsonCase>,
+}
+
+#[test]
+fn community_contribution() {
+    let path = format!(
+        "{}/../fixtures/community_contribution.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: CommunityFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(community_current_schema_version(), 1);
+    assert_eq!(community_maximum_response_length(), 4_000);
+
+    for case in fixture.filenames {
+        assert_eq!(
+            community_suggested_filename(case.vehicle_name),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.failures {
+        assert_eq!(
+            community_is_failure_response(case.raw),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.cleaned {
+        assert_eq!(
+            community_cleaned_response(case.raw),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.json {
+        let entries: Vec<CommunityContributionEntry> = case
+            .entries
+            .into_iter()
+            .map(|entry| CommunityContributionEntry {
+                command: entry.command,
+                response: entry.response,
+                observations: entry.observations,
+                metrics: entry
+                    .metrics
+                    .into_iter()
+                    .map(|metric| CommunityContributionMetric {
+                        name: metric.name,
+                        unit: metric.unit,
+                        value: metric.value,
+                    })
+                    .collect(),
+            })
+            .collect();
+        let actual = community_contribution_json(
+            case.vehicle_name,
+            case.profile_id,
+            case.app_version,
+            case.generated_at_ms,
+            case.notes,
+            entries,
+        );
+        assert_eq!(actual, case.expected, "{}", case.name);
+    }
 }
 
 #[test]

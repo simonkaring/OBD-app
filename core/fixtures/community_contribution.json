@@ -1,0 +1,79 @@
+{
+  "filenames": [
+    { "name": "lowercase hyphenated with year", "vehicle_name": "Mercedes-Benz EQA 250 (2021)", "expected": "VoltLink-PID-Contribution-mercedes-benz-eqa-250-2021.json" },
+    { "name": "simple identifier", "vehicle_name": "EQA", "expected": "VoltLink-PID-Contribution-eqa.json" },
+    { "name": "punctuation runs collapse", "vehicle_name": "  VW -- ID.4 / Pro  ", "expected": "VoltLink-PID-Contribution-vw-id-4-pro.json" },
+    { "name": "empty name falls back", "vehicle_name": "", "expected": "VoltLink-PID-Contribution-vehicle.json" },
+    { "name": "only punctuation falls back", "vehicle_name": "---", "expected": "VoltLink-PID-Contribution-vehicle.json" },
+    { "name": "unicode letters are kept", "vehicle_name": "Citroën ë-C4", "expected": "VoltLink-PID-Contribution-citroën-ë-c4.json" }
+  ],
+  "failures": [
+    { "name": "no data", "raw": "NO DATA", "expected": true },
+    { "name": "negative response", "raw": "7F 22 31", "expected": true },
+    { "name": "leading whitespace negative response", "raw": "  7f 22 31\r\n", "expected": true },
+    { "name": "empty response", "raw": "", "expected": true },
+    { "name": "whitespace only", "raw": "  \r\n", "expected": true },
+    { "name": "adapter error", "raw": "CAN ERROR", "expected": true },
+    { "name": "unable to connect", "raw": "UNABLE TO CONNECT", "expected": true },
+    { "name": "question mark", "raw": "?", "expected": true },
+    { "name": "lowercase adapter chatter", "raw": "bus init", "expected": true },
+    { "name": "valid response", "raw": "41 0D 32", "expected": false },
+    { "name": "valid multi-frame response", "raw": "0: 62 F1 90 00 00 00 00\r\n1: 00 00 00 00 00 00 00 00", "expected": false }
+  ],
+  "cleaned": [
+    { "name": "keeps payload and strips prompt", "raw": "41 0D 32\r\n>", "expected": "41 0D 32" },
+    { "name": "flattens line breaks", "raw": "41 0D 32\r\n41 0C 1A F8\r\n>", "expected": "41 0D 32 41 0C 1A F8" },
+    { "name": "empty stays empty", "raw": "", "expected": "" }
+  ],
+  "json": [
+    {
+      "name": "sorted document with one entry",
+      "vehicle_name": "Mercedes-Benz EQA 250 (2021)",
+      "profile_id": "mercedesEQA250",
+      "app_version": "2.3.4",
+      "generated_at_ms": 1700000000000,
+      "notes": "Exported from VoltLink's OBD terminal.",
+      "entries": [
+        {
+          "command": "22010A",
+          "response": "62 01 0A 0F 8C",
+          "observations": 2,
+          "metrics": [
+            { "name": "Pack Voltage", "unit": "V", "value": 398.0 }
+          ]
+        }
+      ],
+      "expected": "{\n  \"appVersion\": \"2.3.4\",\n  \"entries\": [\n    {\n      \"command\": \"22010A\",\n      \"metrics\": [\n        {\n          \"name\": \"Pack Voltage\",\n          \"unit\": \"V\",\n          \"value\": 398.0\n        }\n      ],\n      \"observations\": 2,\n      \"response\": \"62 01 0A 0F 8C\"\n    }\n  ],\n  \"generatedAt\": \"2023-11-14T22:13:20Z\",\n  \"notes\": \"Exported from VoltLink's OBD terminal.\",\n  \"profileID\": \"mercedesEQA250\",\n  \"schemaVersion\": 1,\n  \"vehicleName\": \"Mercedes-Benz EQA 250 (2021)\"\n}"
+    },
+    {
+      "name": "empty entries and fractional timestamp",
+      "vehicle_name": "EQA",
+      "profile_id": "genericOBD2",
+      "app_version": "1.0",
+      "generated_at_ms": 1700000000999,
+      "notes": "",
+      "entries": [],
+      "expected": "{\n  \"appVersion\": \"1.0\",\n  \"entries\": [],\n  \"generatedAt\": \"2023-11-14T22:13:20Z\",\n  \"notes\": \"\",\n  \"profileID\": \"genericOBD2\",\n  \"schemaVersion\": 1,\n  \"vehicleName\": \"EQA\"\n}"
+    },
+    {
+      "name": "escapes quotes and line breaks in response",
+      "vehicle_name": "Test \"EV\"",
+      "profile_id": "test",
+      "app_version": "1.0",
+      "generated_at_ms": 0,
+      "notes": "line1\nline2",
+      "entries": [
+        {
+          "command": "010D",
+          "response": "41 0D 32\n",
+          "observations": 1,
+          "metrics": [
+            { "name": "Speed", "unit": "km/h", "value": 50.0 },
+            { "name": "Power", "unit": "kW", "value": -11.5 }
+          ]
+        }
+      ],
+      "expected": "{\n  \"appVersion\": \"1.0\",\n  \"entries\": [\n    {\n      \"command\": \"010D\",\n      \"metrics\": [\n        {\n          \"name\": \"Speed\",\n          \"unit\": \"km/h\",\n          \"value\": 50.0\n        },\n        {\n          \"name\": \"Power\",\n          \"unit\": \"kW\",\n          \"value\": -11.5\n        }\n      ],\n      \"observations\": 1,\n      \"response\": \"41 0D 32\\n\"\n    }\n  ],\n  \"generatedAt\": \"1970-01-01T00:00:00Z\",\n  \"notes\": \"line1\\nline2\",\n  \"profileID\": \"test\",\n  \"schemaVersion\": 1,\n  \"vehicleName\": \"Test \\\"EV\\\"\"\n}"
+    }
+  ]
+}

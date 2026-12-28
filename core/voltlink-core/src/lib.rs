@@ -5,6 +5,7 @@ mod abrp_expr;
 mod charging_power_estimator;
 mod charging_session_math;
 mod charging_time_estimator;
+mod community_contribution;
 mod freeze_frame;
 mod isotp;
 mod service_reminder;
@@ -18,6 +19,7 @@ pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
 };
 pub use charging_time_estimator::ChargingCurvePoint;
+pub use community_contribution::{CommunityContributionEntry, CommunityContributionMetric};
 pub use freeze_frame::{FreezeFrameOrderedValue, FreezeFrameSignalKind};
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
@@ -278,6 +280,56 @@ pub fn trip_history_summarize(
     price_per_kwh: f64,
 ) -> TripHistorySummary {
     trip_history_insights::summarize(&trips, since_ms, price_per_kwh)
+}
+
+/// Current community-contribution document schema version.
+#[uniffi::export]
+pub fn community_current_schema_version() -> u32 {
+    community_contribution::current_schema_version()
+}
+
+/// Maximum response length kept in a community contribution.
+#[uniffi::export]
+pub fn community_maximum_response_length() -> u32 {
+    community_contribution::maximum_response_length()
+}
+
+/// Suggested filename for a community contribution.
+#[uniffi::export]
+pub fn community_suggested_filename(vehicle_name: String) -> String {
+    community_contribution::suggested_filename(&vehicle_name)
+}
+
+/// True when an adapter response is an error or carries no data.
+#[uniffi::export]
+pub fn community_is_failure_response(raw: String) -> bool {
+    community_contribution::is_failure_response(&raw)
+}
+
+/// ELM-cleaned response with line breaks flattened to spaces and capped in length.
+#[uniffi::export]
+pub fn community_cleaned_response(raw: String) -> String {
+    community_contribution::cleaned_response(&raw)
+}
+
+/// Pretty-printed, key-sorted JSON for a community contribution.
+#[uniffi::export]
+pub fn community_contribution_json(
+    vehicle_name: String,
+    profile_id: String,
+    app_version: String,
+    generated_at_ms: i64,
+    notes: String,
+    entries: Vec<CommunityContributionEntry>,
+) -> String {
+    community_contribution::contribution_json(
+        &vehicle_name,
+        &profile_id,
+        &app_version,
+        generated_at_ms,
+        &notes,
+        &entries,
+    )
 }
 
 /// Kilometres in the selected distance unit.
