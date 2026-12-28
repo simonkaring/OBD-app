@@ -15,6 +15,7 @@ mod trip_export;
 mod trip_history_insights;
 mod trip_math;
 mod units;
+mod vehicle_catalog;
 
 pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
@@ -28,6 +29,10 @@ pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
 pub use trip_history_insights::{TripHistoryEntry, TripHistorySummary};
 pub use trip_math::TripMathProgress;
 pub use units::{DistanceSystem, PowerScale, TemperatureScale};
+pub use vehicle_catalog::{
+    CatalogPowertrain, CatalogTelemetrySupport, VehicleCatalogBrand, VehicleCatalogFamily,
+    VehicleCatalogModel,
+};
 
 uniffi::setup_scaffolding!();
 
@@ -412,6 +417,76 @@ pub fn demo_simulate_step(
         throttle_override,
         regen_override,
     )
+}
+
+/// Hand-maintained EQA 250 (verified profile) catalog row.
+#[uniffi::export]
+pub fn vehicle_catalog_default_model() -> VehicleCatalogModel {
+    vehicle_catalog::default_model()
+}
+
+/// Hand-maintained EQA 250 OBDb community catalog row.
+#[uniffi::export]
+pub fn vehicle_catalog_eqa_obdb_model() -> VehicleCatalogModel {
+    vehicle_catalog::eqa_obdb_model()
+}
+
+/// Generic EV fallback catalog row.
+#[uniffi::export]
+pub fn vehicle_catalog_generic_ev_model() -> VehicleCatalogModel {
+    vehicle_catalog::generic_ev_model()
+}
+
+/// Parses and normalizes the bundled vehicle catalog JSON; blank/malformed input falls back.
+#[uniffi::export]
+pub fn vehicle_catalog_parse(json: String) -> Vec<VehicleCatalogBrand> {
+    vehicle_catalog::parse_catalog(&json)
+}
+
+/// Expands a catalog year label, newest year first.
+#[uniffi::export]
+pub fn vehicle_catalog_model_years(years: String, latest_year: i32) -> Vec<i32> {
+    vehicle_catalog::model_years(&years, latest_year)
+}
+
+/// Union of model years across a family's variant labels, newest first.
+#[uniffi::export]
+pub fn vehicle_catalog_family_years(years: Vec<String>, latest_year: i32) -> Vec<i32> {
+    vehicle_catalog::family_years(&years, latest_year)
+}
+
+/// True when a catalog row matches a free-text query (including expanded model years).
+#[uniffi::export]
+pub fn vehicle_catalog_matches_query(
+    model: VehicleCatalogModel,
+    query: String,
+    latest_year: i32,
+) -> bool {
+    vehicle_catalog::matches_query(&model, &query, latest_year)
+}
+
+/// Groups catalog rows into families (explicit family ID, or legacy display metadata).
+#[uniffi::export]
+pub fn vehicle_catalog_model_families(
+    models: Vec<VehicleCatalogModel>,
+) -> Vec<VehicleCatalogFamily> {
+    vehicle_catalog::model_families(&models)
+}
+
+/// Catalog rows offering a decoder for the same car, one per distinct profile.
+#[uniffi::export]
+pub fn vehicle_catalog_profile_options(
+    models: Vec<VehicleCatalogModel>,
+    selected_model_id: Option<String>,
+    current_profile_id: String,
+) -> Vec<VehicleCatalogModel> {
+    vehicle_catalog::profile_options(&models, selected_model_id.as_deref(), &current_profile_id)
+}
+
+/// ABRP tables offered next to a compiled-in decoder for the same car.
+#[uniffi::export]
+pub fn vehicle_catalog_profile_alternatives(profile_id: String) -> Vec<String> {
+    vehicle_catalog::profile_alternatives(&profile_id)
 }
 
 /// Adds one interval of travel and energy to a trip in progress.

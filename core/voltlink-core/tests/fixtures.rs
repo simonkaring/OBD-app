@@ -7,18 +7,23 @@ use voltlink_core::{
     CommunityContributionMetric, CommunityMetric, DemoScenarioKind, DemoSimulationState,
     DistanceSystem, EcuPayload, FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale,
     TelemetryCheck, TemperatureScale, TripExportData, TripExportSample, TripHistoryEntry,
-    abrp_evaluate, assemble_isotp_payloads, charging_average_power_kw, charging_export_csv,
-    charging_export_filename, charging_observed_taper_slope, charging_power_update,
-    charging_projected_power_kw, charging_seconds_to_target, clean_elm_response,
-    community_cleaned_response, community_contribution_json, community_current_schema_version,
-    community_is_failure_response, community_maximum_response_length, community_suggested_filename,
-    demo_simulate_step, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
-    freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
-    freeze_frame_unit, hex_bytes, hex_bytes_after, service_reminder_should_remind,
-    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
-    trip_history_summarize, trip_math_advance, units_distance_symbol, units_distance_value,
-    units_efficiency_symbol, units_efficiency_value, units_power_symbol, units_power_value,
-    units_speed_symbol, units_speed_value, units_temperature_symbol, units_temperature_value,
+    VehicleCatalogModel, abrp_evaluate, assemble_isotp_payloads, charging_average_power_kw,
+    charging_export_csv, charging_export_filename, charging_observed_taper_slope,
+    charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
+    clean_elm_response, community_cleaned_response, community_contribution_json,
+    community_current_schema_version, community_is_failure_response,
+    community_maximum_response_length, community_suggested_filename, demo_simulate_step,
+    freeze_frame_command, freeze_frame_decode, freeze_frame_display, freeze_frame_label,
+    freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid, freeze_frame_unit,
+    hex_bytes, hex_bytes_after, service_reminder_should_remind, telemetry_is_plausible,
+    trip_export_csv, trip_export_filename, trip_export_gpx, trip_history_summarize,
+    trip_math_advance, units_distance_symbol, units_distance_value, units_efficiency_symbol,
+    units_efficiency_value, units_power_symbol, units_power_value, units_speed_symbol,
+    units_speed_value, units_temperature_symbol, units_temperature_value,
+    vehicle_catalog_default_model, vehicle_catalog_eqa_obdb_model, vehicle_catalog_family_years,
+    vehicle_catalog_generic_ev_model, vehicle_catalog_matches_query,
+    vehicle_catalog_model_families, vehicle_catalog_model_years, vehicle_catalog_parse,
+    vehicle_catalog_profile_alternatives, vehicle_catalog_profile_options,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -1208,6 +1213,198 @@ fn demo_simulation() {
             case.regen_override,
         );
         assert_demo_state(&actual, &case.expected, &case.name);
+    }
+}
+
+#[derive(Deserialize)]
+struct CatalogYearCase {
+    name: String,
+    label: String,
+    latest_year: i32,
+    expected: Vec<i32>,
+}
+
+#[derive(Deserialize)]
+struct CatalogQueryCase {
+    name: String,
+    model: String,
+    query: String,
+    latest_year: i32,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct CatalogExpectedFamily {
+    id: String,
+    name: String,
+    variant_ids: Vec<String>,
+    model_years: Vec<i32>,
+}
+
+#[derive(Deserialize)]
+struct CatalogFamilyCase {
+    name: String,
+    models: Vec<VehicleCatalogModel>,
+    latest_year: i32,
+    expected: Vec<CatalogExpectedFamily>,
+}
+
+#[derive(Deserialize)]
+struct CatalogProfileOptionCase {
+    name: String,
+    models: Vec<VehicleCatalogModel>,
+    selected_model_id: Option<String>,
+    current_profile_id: String,
+    expected_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct CatalogAlternativesCase {
+    name: String,
+    profile_id: String,
+    expected: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct CatalogParseCase {
+    name: String,
+    json: String,
+    expected_brand_ids: Vec<String>,
+    expected_model_ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct CatalogDefaultsFixture {
+    default_model: VehicleCatalogModel,
+    eqa_obdb_model: VehicleCatalogModel,
+    generic_ev_model: VehicleCatalogModel,
+}
+
+#[derive(Deserialize)]
+struct VehicleCatalogFixture {
+    years: Vec<CatalogYearCase>,
+    models: std::collections::HashMap<String, VehicleCatalogModel>,
+    queries: Vec<CatalogQueryCase>,
+    defaults: CatalogDefaultsFixture,
+    parse: Vec<CatalogParseCase>,
+    families: Vec<CatalogFamilyCase>,
+    profile_options: Vec<CatalogProfileOptionCase>,
+    profile_alternatives: Vec<CatalogAlternativesCase>,
+}
+
+#[test]
+fn vehicle_catalog() {
+    let path = format!(
+        "{}/../fixtures/vehicle_catalog.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: VehicleCatalogFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    assert_eq!(
+        vehicle_catalog_default_model(),
+        fixture.defaults.default_model
+    );
+    assert_eq!(
+        vehicle_catalog_eqa_obdb_model(),
+        fixture.defaults.eqa_obdb_model
+    );
+    assert_eq!(
+        vehicle_catalog_generic_ev_model(),
+        fixture.defaults.generic_ev_model
+    );
+
+    for case in fixture.years {
+        assert_eq!(
+            vehicle_catalog_model_years(case.label.clone(), case.latest_year),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.queries {
+        let model = fixture
+            .models
+            .get(&case.model)
+            .unwrap_or_else(|| panic!("{}: unknown model {}", case.name, case.model));
+        assert_eq!(
+            vehicle_catalog_matches_query(model.clone(), case.query, case.latest_year),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.parse {
+        let brands = vehicle_catalog_parse(case.json);
+        let brand_ids: Vec<&str> = brands.iter().map(|brand| brand.id.as_str()).collect();
+        let expected_brands: Vec<&str> =
+            case.expected_brand_ids.iter().map(String::as_str).collect();
+        assert_eq!(brand_ids, expected_brands, "{}", case.name);
+        let model_ids: Vec<&str> = brands
+            .iter()
+            .flat_map(|brand| &brand.models)
+            .map(|model| model.id.as_str())
+            .collect();
+        let expected_models: Vec<&str> =
+            case.expected_model_ids.iter().map(String::as_str).collect();
+        assert_eq!(model_ids, expected_models, "{}", case.name);
+        let generic = brands
+            .iter()
+            .flat_map(|brand| &brand.models)
+            .find(|model| model.id == vehicle_catalog_generic_ev_model().id)
+            .unwrap_or_else(|| panic!("{}: missing generic EV row", case.name));
+        assert_eq!(
+            *generic,
+            vehicle_catalog_generic_ev_model(),
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.families {
+        let families = vehicle_catalog_model_families(case.models.clone());
+        let actual: Vec<(&str, &str, Vec<&str>, Vec<i32>)> = families
+            .iter()
+            .map(|family| {
+                let years: Vec<String> = family
+                    .variants
+                    .iter()
+                    .map(|variant| variant.years.clone())
+                    .collect();
+                (
+                    family.id.as_str(),
+                    family.name.as_str(),
+                    family.variants.iter().map(|v| v.id.as_str()).collect(),
+                    vehicle_catalog_family_years(years, case.latest_year),
+                )
+            })
+            .collect();
+        assert_eq!(actual.len(), case.expected.len(), "{}", case.name);
+        for (family, expected) in actual.iter().zip(&case.expected) {
+            assert_eq!(family.0, expected.id, "{}", case.name);
+            assert_eq!(family.1, expected.name, "{}", case.name);
+            let expected_variants: Vec<&str> =
+                expected.variant_ids.iter().map(String::as_str).collect();
+            assert_eq!(family.2, expected_variants, "{}", case.name);
+            assert_eq!(family.3, expected.model_years, "{}", case.name);
+        }
+    }
+    for case in fixture.profile_options {
+        let options = vehicle_catalog_profile_options(
+            case.models,
+            case.selected_model_id,
+            case.current_profile_id,
+        );
+        let ids: Vec<&str> = options.iter().map(|model| model.id.as_str()).collect();
+        let expected: Vec<&str> = case.expected_ids.iter().map(String::as_str).collect();
+        assert_eq!(ids, expected, "{}", case.name);
+    }
+    for case in fixture.profile_alternatives {
+        assert_eq!(
+            vehicle_catalog_profile_alternatives(case.profile_id.clone()),
+            case.expected,
+            "{}",
+            case.name
+        );
     }
 }
 

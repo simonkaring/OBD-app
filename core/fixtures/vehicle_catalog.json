@@ -1,0 +1,587 @@
+{
+  "years": [
+    {
+      "name": "single year",
+      "label": "2021",
+      "latest_year": 2027,
+      "expected": [
+        2021
+      ]
+    },
+    {
+      "name": "experimental qualifier",
+      "label": "2021 · experimental",
+      "latest_year": 2027,
+      "expected": [
+        2021
+      ]
+    },
+    {
+      "name": "closed range",
+      "label": "2017-2019",
+      "latest_year": 2027,
+      "expected": [
+        2019,
+        2018,
+        2017
+      ]
+    },
+    {
+      "name": "gap preserved",
+      "label": "2023, 2025",
+      "latest_year": 2027,
+      "expected": [
+        2025,
+        2023
+      ]
+    },
+    {
+      "name": "en dash range and gap",
+      "label": "2020–2021, 2023-2024",
+      "latest_year": 2027,
+      "expected": [
+        2024,
+        2023,
+        2021,
+        2020
+      ]
+    },
+    {
+      "name": "open ended uses latest year",
+      "label": "2020+",
+      "latest_year": 2027,
+      "expected": [
+        2027,
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021,
+        2020
+      ]
+    },
+    {
+      "name": "reversed range rejected",
+      "label": "2025-2021",
+      "latest_year": 2027,
+      "expected": []
+    },
+    {
+      "name": "garbage rejected",
+      "label": "TBD",
+      "latest_year": 2027,
+      "expected": []
+    },
+    {
+      "name": "one bad segment rejects all",
+      "label": "2023, invalid",
+      "latest_year": 2027,
+      "expected": []
+    }
+  ],
+  "queries": [
+    {
+      "name": "matches brand",
+      "model": "eqa",
+      "query": "mercedes",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "matches model",
+      "model": "eqa",
+      "query": "EQA",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "matches family name",
+      "model": "eqa",
+      "query": "eqa",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "matches variant display name",
+      "model": "eqa",
+      "query": "EQA 250 · 2021",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "matches literal years label",
+      "model": "eqa",
+      "query": "2021",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "matches a year inside a range",
+      "model": "meb",
+      "query": "2022",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "range start matches",
+      "model": "meb",
+      "query": "2020",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "year outside range rejected",
+      "model": "meb",
+      "query": "2019",
+      "latest_year": 2027,
+      "expected": false
+    },
+    {
+      "name": "open ended range includes a recent year",
+      "model": "leaf",
+      "query": "2025",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "qualified label only matches literal year",
+      "model": "golf",
+      "query": "2017",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "qualified label does not expand",
+      "model": "golf",
+      "query": "2018",
+      "latest_year": 2027,
+      "expected": false
+    },
+    {
+      "name": "blank query matches everything",
+      "model": "eqa",
+      "query": "  ",
+      "latest_year": 2027,
+      "expected": true
+    },
+    {
+      "name": "unrelated query rejected",
+      "model": "eqa",
+      "query": "taycan",
+      "latest_year": 2027,
+      "expected": false
+    }
+  ],
+  "defaults": {
+    "default_model": {
+      "id": "mb-eqa-250",
+      "brand_name": "Mercedes-Benz",
+      "model_name": "EQA 250",
+      "years": "2021",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 66.5,
+      "profile_id": "mercedesEQA250",
+      "telemetry_support": "verified",
+      "estimated_range_km": 426,
+      "notes": "Pack-voltage decoding only. SOC and SOC-derived charging are unavailable; DID 0x0210 is retained for raw capture pending validation.",
+      "model_family_id": "mercedes_benz-eqa",
+      "model_family_name": "EQA",
+      "variant_display_name": "EQA 250 · 2021"
+    },
+    "eqa_obdb_model": {
+      "id": "mb-eqa-250-obdb",
+      "brand_name": "Mercedes-Benz",
+      "model_name": "EQA 250 (OBDb community)",
+      "years": "2021 · experimental",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 66.5,
+      "profile_id": "mercedesEQAOBDb",
+      "telemetry_support": "community",
+      "estimated_range_km": 426,
+      "notes": "Experimental 11-bit OBDb requests. SOC, voltage, current, wheel speed, 12 V and HV coolant temperature. Validate readings and current direction on your car; coolant is not cell temperature.",
+      "model_family_id": "mercedes_benz-eqa",
+      "model_family_name": "EQA",
+      "variant_display_name": "EQA 250 · OBDb community (experimental)"
+    },
+    "generic_ev_model": {
+      "id": "generic-ev-can",
+      "brand_name": "Generic",
+      "model_name": "EV / Vehicle Not Listed",
+      "years": "2015+",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 0,
+      "profile_id": "genericEV",
+      "telemetry_support": "generic",
+      "estimated_range_km": null,
+      "notes": "Standard OBD readings only, where available. Battery SOC, power and charging telemetry are not guaranteed. Battery capacity and range are unknown.",
+      "model_family_id": "generic-ev",
+      "model_family_name": "Generic EV",
+      "variant_display_name": null
+    }
+  },
+  "parse": [
+    {
+      "name": "malformed json falls back to minimal catalog",
+      "json": "not json",
+      "expected_brand_ids": [
+        "generic",
+        "mercedes"
+      ],
+      "expected_model_ids": [
+        "generic-ev-can",
+        "generic-sae-j1979",
+        "mb-eqa-250",
+        "mb-eqa-250-obdb"
+      ]
+    },
+    {
+      "name": "valid rows are normalized and sorted with defaults merged",
+      "json": "{\"brands\":[{\"id\":\"mercedes\",\"name\":\"Mercedes-Benz\",\"iconSymbol\":\"star.circle.fill\",\"models\":[{\"id\":\"mb-eqa-300\",\"modelName\":\"EQA 300\",\"years\":\"2023\",\"powertrain\":\"Electric (BEV)\",\"batteryCapacityKWh\":66.5,\"profileID\":\"mercedesEQA250\",\"telemetrySupport\":\"verified\"},{\"id\":\"mb-z\",\"modelName\":\"A-Class\",\"years\":\"2020+\",\"powertrain\":\"Electric (BEV)\",\"batteryCapacityKWh\":0,\"profileID\":\"genericEV\"},{\"id\":\"mb-ice\",\"modelName\":\"C-Class\",\"years\":\"2020+\",\"powertrain\":\"Gasoline / Diesel (ICE)\",\"batteryCapacityKWh\":0,\"profileID\":\"genericOBD2\"},{\"id\":\"vw-meb\",\"modelName\":\"ID.3\",\"years\":\"2020+\",\"powertrain\":\"Electric (BEV)\",\"batteryCapacityKWh\":58,\"profileID\":\"volkswagen_MEB\",\"telemetrySupport\":\"community\"}]},{\"id\":\"audi\",\"name\":\"Audi\",\"models\":[{\"id\":\"audi-q4\",\"modelName\":\"Q4 e-tron\",\"years\":\"2021+\",\"powertrain\":\"Electric (BEV)\",\"batteryCapacityKWh\":77,\"profileID\":\"unknown_profile\"}]},{\"id\":\"empty\",\"name\":\"Empty\",\"models\":[]}]}",
+      "expected_brand_ids": [
+        "audi",
+        "generic-ev-fallback",
+        "mercedes"
+      ],
+      "expected_model_ids": [
+        "audi-q4",
+        "generic-ev-can",
+        "mb-ice",
+        "mb-eqa-250",
+        "mb-eqa-250-obdb",
+        "vw-meb"
+      ]
+    },
+    {
+      "name": "generic ev row from dataset is replaced by canonical row",
+      "json": "{\"brands\":[{\"id\":\"generic\",\"name\":\"Generic\",\"iconSymbol\":\"wrench.and.screwdriver.fill\",\"models\":[{\"id\":\"generic-ev-can\",\"brandName\":\"Generic\",\"modelName\":\"Standard EV CAN Bus Profile\",\"years\":\"2015+\",\"powertrain\":\"Electric (BEV)\",\"batteryCapacityKWh\":60,\"profileID\":\"genericEV\",\"telemetrySupport\":\"generic\"}]}]}",
+      "expected_brand_ids": [
+        "generic"
+      ],
+      "expected_model_ids": [
+        "generic-ev-can"
+      ]
+    }
+  ],
+  "families": [
+    {
+      "name": "explicit family and legacy grouping",
+      "models": [
+        {
+          "id": "unrelated-alpha",
+          "brand_name": "Test",
+          "model_name": "Legacy Model",
+          "years": "2020",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 70,
+          "profile_id": "genericEV",
+          "telemetry_support": "generic",
+          "model_family_id": null,
+          "model_family_name": null,
+          "variant_display_name": null
+        },
+        {
+          "id": "different-beta",
+          "brand_name": "Test",
+          "model_name": "legacy model",
+          "years": "2021",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 70,
+          "profile_id": "genericEV",
+          "telemetry_support": "generic",
+          "model_family_id": null,
+          "model_family_name": null,
+          "variant_display_name": null
+        },
+        {
+          "id": "std",
+          "brand_name": "Test",
+          "model_name": "Example Standard",
+          "years": "2024",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 70,
+          "profile_id": "genericEV",
+          "telemetry_support": "generic",
+          "model_family_id": "example",
+          "model_family_name": "Example",
+          "variant_display_name": "Standard"
+        },
+        {
+          "id": "long",
+          "brand_name": "Test",
+          "model_name": "Example Long Range",
+          "years": "2025",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 70,
+          "profile_id": "genericEV",
+          "telemetry_support": "generic",
+          "model_family_id": "example",
+          "model_family_name": "Example",
+          "variant_display_name": "Long Range"
+        }
+      ],
+      "latest_year": 2026,
+      "expected": [
+        {
+          "id": "example",
+          "name": "Example",
+          "variant_ids": [
+            "long",
+            "std"
+          ],
+          "model_years": [
+            2025,
+            2024
+          ]
+        },
+        {
+          "id": "legacy:different-beta",
+          "name": "legacy model",
+          "variant_ids": [
+            "different-beta",
+            "unrelated-alpha"
+          ],
+          "model_years": [
+            2021,
+            2020
+          ]
+        }
+      ]
+    }
+  ],
+  "profile_options": [
+    {
+      "name": "both eqa decoders offered for the picked row",
+      "models": [
+        {
+          "id": "mb-eqb",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQB 250",
+          "years": "2022",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "mercedesEQA250",
+          "telemetry_support": "verified",
+          "model_family_id": "mercedes_benz-eqb",
+          "model_family_name": "EQB",
+          "variant_display_name": "EQB 250"
+        },
+        {
+          "id": "mb-eqa-250-obdb",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQA 250 (OBDb community)",
+          "years": "2021 · experimental",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "mercedesEQAOBDb",
+          "telemetry_support": "community",
+          "model_family_id": "mercedes_benz-eqa",
+          "model_family_name": "EQA",
+          "variant_display_name": "EQA 250 · OBDb community (experimental)"
+        },
+        {
+          "id": "mb-eqa-250",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQA 250",
+          "years": "2021",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "mercedesEQA250",
+          "telemetry_support": "verified",
+          "model_family_id": "mercedes_benz-eqa",
+          "model_family_name": "EQA",
+          "variant_display_name": "EQA 250 · 2021"
+        }
+      ],
+      "selected_model_id": "mb-eqa-250",
+      "current_profile_id": "mercedesEQA250",
+      "expected_ids": [
+        "mb-eqa-250",
+        "mb-eqa-250-obdb"
+      ]
+    },
+    {
+      "name": "generic-bound rows are dropped when dedicated decoders exist",
+      "models": [
+        {
+          "id": "mb-eqa-300",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQA 300",
+          "years": "2023",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "genericEV",
+          "telemetry_support": "generic",
+          "model_family_id": "mercedes_benz-eqa",
+          "model_family_name": "EQA",
+          "variant_display_name": "EQA 300"
+        },
+        {
+          "id": "mb-eqa-250",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQA 250",
+          "years": "2021",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "mercedesEQA250",
+          "telemetry_support": "verified",
+          "model_family_id": "mercedes_benz-eqa",
+          "model_family_name": "EQA",
+          "variant_display_name": "EQA 250 · 2021"
+        }
+      ],
+      "selected_model_id": "mb-eqa-300",
+      "current_profile_id": "genericEV",
+      "expected_ids": [
+        "mb-eqa-250"
+      ]
+    },
+    {
+      "name": "stored profile anchors the comparison",
+      "models": [
+        {
+          "id": "mb-eqa-250",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQA 250",
+          "years": "2021",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "mercedesEQA250",
+          "telemetry_support": "verified",
+          "model_family_id": "mercedes_benz-eqa",
+          "model_family_name": "EQA",
+          "variant_display_name": "EQA 250 · 2021"
+        },
+        {
+          "id": "mb-eqa-250-obdb",
+          "brand_name": "Mercedes-Benz",
+          "model_name": "EQA 250 (OBDb community)",
+          "years": "2021 · experimental",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 66.5,
+          "profile_id": "mercedesEQAOBDb",
+          "telemetry_support": "community",
+          "model_family_id": "mercedes_benz-eqa",
+          "model_family_name": "EQA",
+          "variant_display_name": "EQA 250 · OBDb community (experimental)"
+        }
+      ],
+      "selected_model_id": null,
+      "current_profile_id": "mercedesEQAOBDb",
+      "expected_ids": [
+        "mb-eqa-250",
+        "mb-eqa-250-obdb"
+      ]
+    },
+    {
+      "name": "family-less row offers nothing",
+      "models": [
+        {
+          "id": "lonely",
+          "brand_name": "Generic",
+          "model_name": "Generic EV",
+          "years": "2015+",
+          "powertrain": "ev",
+          "battery_capacity_kwh": 0,
+          "profile_id": "genericEV",
+          "telemetry_support": "generic",
+          "model_family_id": null,
+          "model_family_name": null,
+          "variant_display_name": null
+        }
+      ],
+      "selected_model_id": "lonely",
+      "current_profile_id": "genericEV",
+      "expected_ids": []
+    }
+  ],
+  "profile_alternatives": [
+    {
+      "name": "meb pairs with abrp",
+      "profile_id": "volkswagenMEB",
+      "expected": [
+        "volkswagen_MEB_abrp"
+      ]
+    },
+    {
+      "name": "abrp pairs back",
+      "profile_id": "volkswagen_MEB_abrp",
+      "expected": [
+        "volkswagenMEB"
+      ]
+    },
+    {
+      "name": "egmp pairs with abrp",
+      "profile_id": "hyundaiKiaEGMP",
+      "expected": [
+        "hkmc_Ioniq5_abrp"
+      ]
+    },
+    {
+      "name": "egmp abrp pairs back",
+      "profile_id": "hkmc_Ioniq5_abrp",
+      "expected": [
+        "hyundaiKiaEGMP"
+      ]
+    },
+    {
+      "name": "singleton has no alternative",
+      "profile_id": "bmw_i3",
+      "expected": []
+    }
+  ],
+  "models": {
+    "eqa": {
+      "brand_name": "Mercedes-Benz",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 66.5,
+      "telemetry_support": "verified",
+      "model_family_id": "mercedes_benz-eqa",
+      "model_family_name": "EQA",
+      "id": "mb-eqa-250",
+      "model_name": "EQA 250",
+      "years": "2021",
+      "profile_id": "mercedesEQA250",
+      "variant_display_name": "EQA 250 · 2021"
+    },
+    "meb": {
+      "id": "vw-id3-2020",
+      "brand_name": "Volkswagen",
+      "model_name": "ID.3",
+      "years": "2020-2023",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 58.0,
+      "profile_id": "volkswagenMEB",
+      "telemetry_support": "generic",
+      "model_family_id": "volkswagen-id3",
+      "model_family_name": "ID.3",
+      "variant_display_name": null
+    },
+    "leaf": {
+      "id": "nissan-leaf-ze1",
+      "brand_name": "Nissan",
+      "model_name": "Leaf",
+      "years": "2019+",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 62.0,
+      "profile_id": "nissan_leaf",
+      "telemetry_support": "generic",
+      "model_family_id": "nissan-leaf",
+      "model_family_name": "Leaf",
+      "variant_display_name": null
+    },
+    "golf": {
+      "id": "vw-e-golf",
+      "brand_name": "Volkswagen",
+      "model_name": "e-Golf",
+      "years": "2017 · experimental",
+      "powertrain": "ev",
+      "battery_capacity_kwh": 35.8,
+      "profile_id": "volkswagen_eGolf",
+      "telemetry_support": "generic",
+      "model_family_id": null,
+      "model_family_name": null,
+      "variant_display_name": null
+    }
+  }
+}
