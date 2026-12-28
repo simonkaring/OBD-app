@@ -17,8 +17,8 @@ an Xcode build, and again after any change under `core/`. It builds a static
 `Frameworks/VoltLinkCoreFFI.xcframework` (device, simulator and the macOS slice that
 `swift test` links) and writes the bindings to `Core/RustCore/voltlink_core.swift`, which
 compiles into the app module. Both outputs are gitignored. `Package.swift` links the
-XCFramework as a binary target; the generated Xcode project links it into the app
-target only (the widget extension never sees it).
+XCFramework as a binary target; the generated Xcode project links it into the app and
+widget targets so `SharedDisplayUnits` converts units with the same core.
 
 Call Rust through `RustCore` (`Core/OBD/RustCore.swift`): the generated free functions
 share names with members such as `ISO15765Parser.hexBytes`, which would shadow them, and
@@ -54,3 +54,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Trip interval math (`TripMath`) | Cutover |
 | Service reminder decision (`ServiceReminderMonitor`) | Cutover |
 | Charging average power (`ChargingSessionSummary` / `ChargingSessionMath`) | Cutover |
+| Display-unit conversion (`UnitPreferences` / `SharedDisplayUnits`) | Cutover |

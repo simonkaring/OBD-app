@@ -48,3 +48,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Trip interval math (`TripMath`) | Cutover |
 | Service reminder decision (`ServiceReminderMonitor`) | Cutover |
 | Charging average power (`ChargingSessionSummary` / `ChargingSessionMath`) | Cutover |
+| Display-unit conversion (`UnitPrefs` / `UnitFormatter`) | Cutover |
