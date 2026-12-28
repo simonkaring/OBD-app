@@ -50,3 +50,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Charging average power (`ChargingSessionSummary` / `ChargingSessionMath`) | Cutover |
 | Display-unit conversion (`UnitPrefs` / `UnitFormatter`) | Cutover |
 | Community contribution filename, failure filter, response cleaning and JSON (`CommunityPidContribution`) | Cutover |
+| Demo driving simulation tick (`MockDrivingSimulation`) | Cutover |
