@@ -8,9 +8,6 @@ package com.simonkaring.voltlink.core.obd
  * out-of-order Consecutive Frame invalidates only that ECU's bucket.
  */
 object IsoTp {
-    /** CAN identifier bucket for lines carrying no header at all (e.g. `AT H0`). */
-    const val HEADERLESS_ECU = ""
-
     data class EcuPayload(val ecu: String, val payload: String)
 
     /** Cleans a raw ELM327 response: prompt, line endings and adapter chatter removed. */
