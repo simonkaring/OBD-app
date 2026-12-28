@@ -112,4 +112,36 @@ enum RustCore {
     ) -> TripHistorySummary {
         tripHistorySummarize(trips: trips, sinceMs: sinceMs, pricePerKwh: pricePerKwh)
     }
+
+    static func freezeFrameSignalPid(_ signal: FreezeFrameSignalKind) -> UInt8 {
+        freezeFramePid(signal: signal)
+    }
+
+    static func freezeFrameSignalLabel(_ signal: FreezeFrameSignalKind) -> String {
+        freezeFrameLabel(signal: signal)
+    }
+
+    static func freezeFrameSignalUnit(_ signal: FreezeFrameSignalKind) -> String? {
+        freezeFrameUnit(signal: signal)
+    }
+
+    static func freezeFrameSignalCommand(_ signal: FreezeFrameSignalKind) -> String {
+        freezeFrameCommand(signal: signal)
+    }
+
+    static func freezeFrameSignalDecode(_ signal: FreezeFrameSignalKind, bytes: [UInt8]) -> Double? {
+        freezeFrameDecode(signal: signal, bytes: Data(bytes))
+    }
+
+    static func freezeFrameSignalDisplay(_ signal: FreezeFrameSignalKind, value: Double) -> String {
+        freezeFrameDisplay(signal: signal, value: value)
+    }
+
+    static func freezeFrameSignalParse(_ signal: FreezeFrameSignalKind, rawResponse: String) -> Double? {
+        freezeFrameParse(signal: signal, rawResponse: rawResponse)
+    }
+
+    static func freezeFrameSignalOrderedValues(_ frames: [String: String]) -> [FreezeFrameOrderedValue] {
+        freezeFrameOrderedValues(frames: frames)
+    }
 }

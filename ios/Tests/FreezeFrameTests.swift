@@ -22,8 +22,7 @@ final class FreezeFrameTests: XCTestCase {
     func testDecodesControlModuleVoltage() throws {
         let value = try XCTUnwrap(FreezeFrameSignal.controlModuleVoltage.parse(rawResponse: "42 42 00 30 A8"))
         XCTAssertEqual(value, 12.456, accuracy: 0.001)
-        let expected = 12.456.formatted(.number.precision(.fractionLength(1))) + " V"
-        XCTAssertEqual(FreezeFrameSignal.controlModuleVoltage.display(value), expected)
+        XCTAssertEqual(FreezeFrameSignal.controlModuleVoltage.display(value), "12.5 V")
     }
 
     func testIgnoresWrongFrameNumberAndNegativeResponses() {

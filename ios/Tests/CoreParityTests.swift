@@ -622,4 +622,117 @@ final class CoreParityTests: XCTestCase {
             XCTAssertEqual(actual.cost, expected.cost, accuracy: 1e-9, test.name)
         }
     }
+
+    private struct FixtureDouble: Decodable {
+        let value: Double
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let number = try? container.decode(Double.self) {
+                value = number
+                return
+            }
+            switch try container.decode(String.self) {
+            case "NaN": value = .nan
+            case "Infinity": value = .infinity
+            case "-Infinity": value = -.infinity
+            case let other:
+                throw DecodingError.dataCorruptedError(
+                    in: container, debugDescription: "unknown number text \(other)")
+            }
+        }
+    }
+
+    private struct FreezeFrameSignalFixture: Decodable {
+        let signal: String
+        let pid: Int
+        let label: String
+        let unit: String
+        let command: String
+        let byteCount: Int
+
+        enum CodingKeys: String, CodingKey {
+            case signal, pid, label, unit, command
+            case byteCount = "byte_count"
+        }
+    }
+
+    private struct FreezeFrameDecodeFixture: Decodable {
+        let name: String
+        let signal: String
+        let bytes: [UInt8]
+        let expected: Double?
+    }
+
+    private struct FreezeFrameParseFixture: Decodable {
+        let name: String
+        let signal: String
+        let raw: String
+        let expected: Double?
+    }
+
+    private struct FreezeFrameDisplayFixture: Decodable {
+        let signal: String
+        let value: FixtureDouble
+        let expected: String
+    }
+
+    private struct FreezeFrameOrderedItemFixture: Decodable {
+        let label: String
+        let value: String
+    }
+
+    private struct FreezeFrameOrderedFixture: Decodable {
+        let name: String
+        let frames: [String: String]
+        let expected: [FreezeFrameOrderedItemFixture]
+    }
+
+    private struct FreezeFrameFixture: Decodable {
+        let signals: [FreezeFrameSignalFixture]
+        let decode: [FreezeFrameDecodeFixture]
+        let parse: [FreezeFrameParseFixture]
+        let display: [FreezeFrameDisplayFixture]
+        let ordered: [FreezeFrameOrderedFixture]
+    }
+
+    func testFreezeFrame() throws {
+        let fixture: FreezeFrameFixture = try fixture("freeze_frame.json")
+        for test in fixture.signals {
+            let signal = try XCTUnwrap(FreezeFrameSignal(rawValue: test.signal), test.signal)
+            XCTAssertEqual(Int(signal.pid), test.pid, test.signal)
+            XCTAssertEqual(signal.label, test.label, test.signal)
+            XCTAssertEqual(signal.unit, test.unit, test.signal)
+            XCTAssertEqual(signal.command, test.command, test.signal)
+        }
+        for test in fixture.decode {
+            let signal = try XCTUnwrap(FreezeFrameSignal(rawValue: test.signal), test.signal)
+            let actual = signal.decode(test.bytes)
+            if let actual, let expected = test.expected {
+                XCTAssertEqual(actual, expected, accuracy: 1e-9, test.name)
+            } else {
+                XCTAssertNil(actual, test.name)
+                XCTAssertNil(test.expected, test.name)
+            }
+        }
+        for test in fixture.parse {
+            let signal = try XCTUnwrap(FreezeFrameSignal(rawValue: test.signal), test.signal)
+            let actual = signal.parse(rawResponse: test.raw)
+            if let actual, let expected = test.expected {
+                XCTAssertEqual(actual, expected, accuracy: 1e-9, test.name)
+            } else {
+                XCTAssertNil(actual, test.name)
+                XCTAssertNil(test.expected, test.name)
+            }
+        }
+        for test in fixture.display {
+            let signal = try XCTUnwrap(FreezeFrameSignal(rawValue: test.signal), test.signal)
+            XCTAssertEqual(signal.display(test.value.value), test.expected, test.signal)
+        }
+        for test in fixture.ordered {
+            let actual = FreezeFrameSignal.orderedValues(from: test.frames)
+            XCTAssertEqual(actual.map(\.label), test.expected.map(\.label), test.name)
+            XCTAssertEqual(actual.map(\.value), test.expected.map(\.value), test.name)
+        }
+    }
 }

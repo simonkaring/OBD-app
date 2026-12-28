@@ -2,6 +2,7 @@ package com.simonkaring.voltlink.core
 
 import com.simonkaring.voltlink.core.export.TripExport
 import com.simonkaring.voltlink.core.history.TripHistoryInsights
+import com.simonkaring.voltlink.core.obd.FreezeFrameSignal
 import com.simonkaring.voltlink.core.obd.IsoTp
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.obd.hexBytesAfter
@@ -401,6 +402,64 @@ class CoreParityTest {
             assertEquals(label, expected.dbl("energy_kwh"), actual.energyKWh, 1e-9)
             assertEquals(label, expected.dbl("efficiency_kwh_per_100_km"), actual.efficiencyKWhPer100Km, 1e-9)
             assertEquals(label, expected.dbl("cost"), actual.cost, 1e-9)
+        }
+    }
+
+    private fun freezeFrameSignal(name: String): FreezeFrameSignal = when (name) {
+        "engineLoad" -> FreezeFrameSignal.ENGINE_LOAD
+        "coolantTemp" -> FreezeFrameSignal.COOLANT_TEMP
+        "rpm" -> FreezeFrameSignal.RPM
+        "speed" -> FreezeFrameSignal.SPEED
+        "intakeAirTemp" -> FreezeFrameSignal.INTAKE_AIR_TEMP
+        "throttlePosition" -> FreezeFrameSignal.THROTTLE_POSITION
+        "fuelLevel" -> FreezeFrameSignal.FUEL_LEVEL
+        "controlModuleVoltage" -> FreezeFrameSignal.CONTROL_MODULE_VOLTAGE
+        else -> error("unknown freeze-frame signal $name")
+    }
+
+    @Test
+    fun freezeFrame() {
+        val fixture = fixture("freeze_frame.json")
+        for (case in fixture.getValue("signals").jsonArray.map { it.jsonObject }) {
+            val signal = freezeFrameSignal(case.str("signal"))
+            val label = "app: ${case.str("signal")}"
+            assertEquals(label, case.getValue("pid").jsonPrimitive.int, signal.pid)
+            assertEquals(label, case.str("label"), signal.label)
+            assertEquals(label, case.str("unit"), signal.unit)
+            assertEquals(label, case.str("command"), signal.command)
+        }
+        for (case in fixture.getValue("decode").jsonArray.map { it.jsonObject }) {
+            val signal = freezeFrameSignal(case.str("signal"))
+            val bytes = case.getValue("bytes").jsonArray.map { it.jsonPrimitive.int.toByte() }.toByteArray()
+            val actual = signal.decode(bytes)
+            val expected = case.optionalDbl("expected")
+            if (actual == null || expected == null) {
+                assertEquals("app: ${case.name()}", expected, actual)
+            } else {
+                assertEquals("app: ${case.name()}", expected, actual, 1e-9)
+            }
+        }
+        for (case in fixture.getValue("parse").jsonArray.map { it.jsonObject }) {
+            val signal = freezeFrameSignal(case.str("signal"))
+            val actual = signal.parse(case.str("raw"))
+            val expected = case.optionalDbl("expected")
+            if (actual == null || expected == null) {
+                assertEquals("app: ${case.name()}", expected, actual)
+            } else {
+                assertEquals("app: ${case.name()}", expected, actual, 1e-9)
+            }
+        }
+        for (case in fixture.getValue("display").jsonArray.map { it.jsonObject }) {
+            val signal = freezeFrameSignal(case.str("signal"))
+            val value = case.getValue("value").plausibilityDouble()!!
+            assertEquals("app: ${case.str("signal")}", case.str("expected"), signal.display(value))
+        }
+        for (case in fixture.getValue("ordered").jsonArray.map { it.jsonObject }) {
+            val frames = case.getValue("frames").jsonObject.mapValues { it.value.jsonPrimitive.content }
+            val expected = case.getValue("expected").jsonArray.map {
+                it.jsonObject.str("label") to it.jsonObject.str("value")
+            }
+            assertEquals("app: ${case.name()}", expected, FreezeFrameSignal.orderedValues(frames))
         }
     }
 }
