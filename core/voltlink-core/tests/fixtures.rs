@@ -4,11 +4,12 @@
 use serde::Deserialize;
 use voltlink_core::{
     ChargingCurvePoint, ChargingExportData, ChargingPowerOutcome, CommunityMetric, EcuPayload,
-    TelemetryCheck, TripExportData, TripExportSample, abrp_evaluate, assemble_isotp_payloads,
-    charging_export_csv, charging_export_filename, charging_observed_taper_slope,
-    charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
-    clean_elm_response, hex_bytes, hex_bytes_after, telemetry_is_plausible, trip_export_csv,
-    trip_export_filename, trip_export_gpx,
+    TelemetryCheck, TripExportData, TripExportSample, TripHistoryEntry, abrp_evaluate,
+    assemble_isotp_payloads, charging_export_csv, charging_export_filename,
+    charging_observed_taper_slope, charging_power_update, charging_projected_power_kw,
+    charging_seconds_to_target, clean_elm_response, hex_bytes, hex_bytes_after,
+    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
+    trip_history_summarize,
 };
 
 fn load<T: for<'de> Deserialize<'de>>(name: &str) -> Vec<T> {
@@ -330,6 +331,78 @@ struct ChargingPowerSnapshot {
     updated_at_ms: Option<i64>,
     is_charging: bool,
     power_kw: f64,
+}
+
+#[derive(Deserialize)]
+struct TripHistoryEntryCase {
+    start_time_ms: i64,
+    completed: bool,
+    distance_km: f64,
+    total_kwh_used: f64,
+    total_kwh_recovered: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct TripHistoryExpected {
+    trip_count: u32,
+    distance_km: f64,
+    energy_kwh: f64,
+    efficiency_kwh_per_100_km: f64,
+    cost: f64,
+    has_cost: bool,
+}
+
+#[derive(Deserialize)]
+struct TripHistoryCase {
+    name: String,
+    since_ms: i64,
+    price_per_kwh: f64,
+    trips: Vec<TripHistoryEntryCase>,
+    expected: TripHistoryExpected,
+}
+
+#[test]
+fn trip_history_insights() {
+    for case in load::<TripHistoryCase>("trip_history_insights.json") {
+        let trips: Vec<TripHistoryEntry> = case
+            .trips
+            .iter()
+            .map(|trip| TripHistoryEntry {
+                start_time_ms: trip.start_time_ms,
+                completed: trip.completed,
+                distance_km: trip.distance_km,
+                total_kwh_used: trip.total_kwh_used,
+                total_kwh_recovered: trip.total_kwh_recovered,
+            })
+            .collect();
+        let actual = trip_history_summarize(trips, case.since_ms, case.price_per_kwh);
+        assert_eq!(actual.trip_count, case.expected.trip_count, "{}", case.name);
+        assert_eq!(actual.has_cost, case.expected.has_cost, "{}", case.name);
+        assert_close(
+            Some(actual.distance_km),
+            Some(case.expected.distance_km),
+            1e-9,
+            &case.name,
+        );
+        assert_close(
+            Some(actual.energy_kwh),
+            Some(case.expected.energy_kwh),
+            1e-9,
+            &case.name,
+        );
+        assert_close(
+            Some(actual.efficiency_kwh_per_100_km),
+            Some(case.expected.efficiency_kwh_per_100_km),
+            1e-9,
+            &case.name,
+        );
+        assert_close(
+            Some(actual.cost),
+            Some(case.expected.cost),
+            1e-9,
+            &case.name,
+        );
+    }
 }
 
 #[derive(Deserialize)]

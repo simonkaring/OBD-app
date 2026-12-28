@@ -7,6 +7,7 @@ mod charging_time_estimator;
 mod isotp;
 mod telemetry_plausibility;
 mod trip_export;
+mod trip_history_insights;
 
 pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
@@ -14,6 +15,7 @@ pub use charging_power_estimator::{
 pub use charging_time_estimator::ChargingCurvePoint;
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
+pub use trip_history_insights::{TripHistoryEntry, TripHistorySummary};
 
 uniffi::setup_scaffolding!();
 
@@ -184,4 +186,14 @@ pub fn trip_export_filename(start_time_ms: i64, file_extension: String) -> Strin
 #[uniffi::export]
 pub fn charging_export_filename(start_time_ms: i64, file_extension: String) -> String {
     trip_export::charging_filename(start_time_ms, &file_extension)
+}
+
+/// Period summary over completed trips starting at or after `since_ms`.
+#[uniffi::export]
+pub fn trip_history_summarize(
+    trips: Vec<TripHistoryEntry>,
+    since_ms: i64,
+    price_per_kwh: f64,
+) -> TripHistorySummary {
+    trip_history_insights::summarize(&trips, since_ms, price_per_kwh)
 }

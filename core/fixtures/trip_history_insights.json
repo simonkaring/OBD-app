@@ -1,0 +1,176 @@
+[
+  {
+    "expected": {
+      "cost": 2.92,
+      "distance_km": 40,
+      "efficiency_kwh_per_100_km": 18.25,
+      "energy_kwh": 7.3,
+      "has_cost": true,
+      "trip_count": 2
+    },
+    "name": "net energy and weighted efficiency over the period",
+    "price_per_kwh": 0.4,
+    "since_ms": 1700000000000,
+    "trips": [
+      {
+        "completed": true,
+        "distance_km": 10,
+        "start_time_ms": 1700000000000,
+        "total_kwh_recovered": 0.2,
+        "total_kwh_used": 2
+      },
+      {
+        "completed": true,
+        "distance_km": 30,
+        "start_time_ms": 1700003600000,
+        "total_kwh_recovered": 0.5,
+        "total_kwh_used": 6
+      }
+    ]
+  },
+  {
+    "expected": {
+      "cost": 0,
+      "distance_km": 5,
+      "efficiency_kwh_per_100_km": 16,
+      "energy_kwh": 0.8,
+      "has_cost": false,
+      "trip_count": 1
+    },
+    "name": "ignores trips before the period and active trips",
+    "price_per_kwh": 0,
+    "since_ms": 1700000000000,
+    "trips": [
+      {
+        "completed": true,
+        "distance_km": 100,
+        "start_time_ms": 1699999999000,
+        "total_kwh_recovered": 0.2,
+        "total_kwh_used": 20
+      },
+      {
+        "completed": false,
+        "distance_km": 10,
+        "start_time_ms": 1700000060000,
+        "total_kwh_recovered": 0.2,
+        "total_kwh_used": 2
+      },
+      {
+        "completed": true,
+        "distance_km": 5,
+        "start_time_ms": 1700000120000,
+        "total_kwh_recovered": 0.2,
+        "total_kwh_used": 1
+      }
+    ]
+  },
+  {
+    "expected": {
+      "cost": 0.6,
+      "distance_km": 10,
+      "efficiency_kwh_per_100_km": 20,
+      "energy_kwh": 2,
+      "has_cost": true,
+      "trip_count": 1
+    },
+    "name": "includes a trip starting exactly at the period boundary",
+    "price_per_kwh": 0.3,
+    "since_ms": 1700000000000,
+    "trips": [
+      {
+        "completed": true,
+        "distance_km": 10,
+        "start_time_ms": 1700000000000,
+        "total_kwh_recovered": null,
+        "total_kwh_used": 2
+      }
+    ]
+  },
+  {
+    "expected": {
+      "cost": 0,
+      "distance_km": 10,
+      "efficiency_kwh_per_100_km": 0,
+      "energy_kwh": 0,
+      "has_cost": true,
+      "trip_count": 1
+    },
+    "name": "recovered energy never makes net energy negative",
+    "price_per_kwh": 0.5,
+    "since_ms": 1700000000000,
+    "trips": [
+      {
+        "completed": true,
+        "distance_km": 10,
+        "start_time_ms": 1700000000000,
+        "total_kwh_recovered": 5,
+        "total_kwh_used": 1
+      }
+    ]
+  },
+  {
+    "expected": {
+      "cost": 1.5,
+      "distance_km": 10,
+      "efficiency_kwh_per_100_km": 30,
+      "energy_kwh": 3,
+      "has_cost": true,
+      "trip_count": 2
+    },
+    "name": "negative values are clamped to zero",
+    "price_per_kwh": 0.5,
+    "since_ms": 1700000000000,
+    "trips": [
+      {
+        "completed": true,
+        "distance_km": 10,
+        "start_time_ms": 1700000000000,
+        "total_kwh_recovered": -3,
+        "total_kwh_used": 2
+      },
+      {
+        "completed": true,
+        "distance_km": 0,
+        "start_time_ms": 1700000060000,
+        "total_kwh_recovered": 0,
+        "total_kwh_used": 1
+      }
+    ]
+  },
+  {
+    "expected": {
+      "cost": 0,
+      "distance_km": 0,
+      "efficiency_kwh_per_100_km": 0,
+      "energy_kwh": 0,
+      "has_cost": false,
+      "trip_count": 0
+    },
+    "name": "empty input returns the empty summary",
+    "price_per_kwh": 0.3,
+    "since_ms": 1700000000000,
+    "trips": []
+  },
+  {
+    "expected": {
+      "cost": 0,
+      "distance_km": 0,
+      "efficiency_kwh_per_100_km": 0,
+      "energy_kwh": 0,
+      "has_cost": true,
+      "trip_count": 1
+    },
+    "name": "negative distance and used values clamp to zero",
+    "price_per_kwh": 0.4,
+    "since_ms": 1700000000000,
+    "trips": [
+      {
+        "completed": true,
+        "distance_km": -5,
+        "start_time_ms": 1700000000000,
+        "total_kwh_recovered": 0,
+        "total_kwh_used": -2
+      }
+    ]
+  }
+]
