@@ -51,3 +51,4 @@ Every mismatch becomes a fixture before either side is fixed.
 | Trip and charging exports (`TripExport`) | Cutover |
 | Trip period summary (`TripHistoryInsights`) | Cutover |
 | Freeze-frame decoding (`FreezeFrameSignal`) | Cutover |
+| Trip interval math (`TripMath`) | Cutover |
