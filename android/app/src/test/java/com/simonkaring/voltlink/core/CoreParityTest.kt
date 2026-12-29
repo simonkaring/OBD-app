@@ -1,8 +1,11 @@
 package com.simonkaring.voltlink.core
 
 import com.simonkaring.voltlink.core.export.TripExport
+import com.simonkaring.voltlink.core.history.ChargingHistoryInsights
 import com.simonkaring.voltlink.core.history.TripHistoryInsights
+import com.simonkaring.voltlink.core.obd.DtcDecoding
 import com.simonkaring.voltlink.core.obd.FreezeFrameSignal
+import com.simonkaring.voltlink.core.obd.UdsDiagnostics
 import com.simonkaring.voltlink.core.obd.IsoTp
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
 import com.simonkaring.voltlink.core.obd.hexBytesAfter
@@ -16,6 +19,13 @@ import com.simonkaring.voltlink.core.telemetry.TelemetryPlausibility
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.telemetry.TripMath
 import com.simonkaring.voltlink.core.units.UnitConversion
+import com.simonkaring.voltlink.core.vehicles.GenericObd2Profile
+import com.simonkaring.voltlink.core.vehicles.HyundaiKiaEgmpProfile
+import com.simonkaring.voltlink.core.vehicles.MercedesEqa250Profile
+import com.simonkaring.voltlink.core.vehicles.MercedesEqaObdbProfile
+import com.simonkaring.voltlink.core.vehicles.NissanLeafZe1Profile
+import com.simonkaring.voltlink.core.vehicles.VehicleProfile
+import com.simonkaring.voltlink.core.vehicles.VolkswagenMebProfile
 import com.simonkaring.voltlink.core.vehicles.AbrpExpression
 import com.simonkaring.voltlink.core.vehicles.CommunityPidContribution
 import com.simonkaring.voltlink.core.vehicles.Powertrain
@@ -44,6 +54,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlin.math.roundToLong
 import uniffi.voltlink_core.DemoScenarioKind
 import uniffi.voltlink_core.DemoSimulationState
@@ -852,6 +863,207 @@ class CoreParityTest {
                 VehicleCatalog.profileFor(it.jsonPrimitive.content)
             }
             assertEquals("app: ${case.name()}", expected, VehicleCatalog.profileAlternatives(profile))
+        }
+    }
+
+    private fun updateMap(update: TelemetryUpdate): Map<String, Any?> = when (update) {
+        is TelemetryUpdate.Speed -> mapOf("kind" to "speed", "kmh" to update.kmh)
+        is TelemetryUpdate.Power ->
+            mapOf("kind" to "power", "voltage" to update.voltage, "current" to update.current, "power_kw" to update.powerKW)
+        is TelemetryUpdate.PackVoltage -> mapOf("kind" to "pack_voltage", "volts" to update.volts)
+        is TelemetryUpdate.PackCurrent -> mapOf("kind" to "pack_current", "amps" to update.amps)
+        is TelemetryUpdate.Soc -> mapOf("kind" to "soc", "percent" to update.percent)
+        is TelemetryUpdate.Soh -> mapOf("kind" to "soh", "percent" to update.percent)
+        is TelemetryUpdate.Aux12V -> mapOf("kind" to "aux12_v", "volts" to update.volts)
+        is TelemetryUpdate.MotorStats -> mapOf("kind" to "motor_stats", "rpm" to update.rpm, "torque" to update.torqueNm)
+        is TelemetryUpdate.MotorRpm -> mapOf("kind" to "motor_rpm", "rpm" to update.rpm)
+        is TelemetryUpdate.MotorTorque -> mapOf("kind" to "motor_torque", "torque" to update.torqueNm)
+        is TelemetryUpdate.ChargingStats ->
+            mapOf("kind" to "charging_stats", "kw_rate" to update.kwRate, "ac_or_dc" to update.acOrDc)
+        is TelemetryUpdate.FuelLevel -> mapOf("kind" to "fuel_level", "percent" to update.percent)
+        is TelemetryUpdate.ThrottlePosition -> mapOf("kind" to "throttle_position", "percent" to update.percent)
+        is TelemetryUpdate.EngineLoad -> mapOf("kind" to "engine_load", "percent" to update.percent)
+        is TelemetryUpdate.CoolantTemp -> mapOf("kind" to "coolant_temp", "celsius" to update.celsius)
+        is TelemetryUpdate.IntakeAirTemp -> mapOf("kind" to "intake_air_temp", "celsius" to update.celsius)
+        is TelemetryUpdate.AmbientAirTemp -> mapOf("kind" to "ambient_air_temp", "celsius" to update.celsius)
+        is TelemetryUpdate.Maf -> mapOf("kind" to "maf", "grams_per_sec" to update.gramsPerSec)
+        is TelemetryUpdate.ManifoldPressure -> mapOf("kind" to "manifold_pressure", "kpa" to update.kPa)
+        is TelemetryUpdate.OilTemp -> mapOf("kind" to "oil_temp", "celsius" to update.celsius)
+        is TelemetryUpdate.TimingAdvance -> mapOf("kind" to "timing_advance", "degrees" to update.degrees)
+        is TelemetryUpdate.BarometricPressure -> mapOf("kind" to "barometric_pressure", "kpa" to update.kPa)
+        is TelemetryUpdate.VehicleRange -> mapOf("kind" to "vehicle_range", "km" to update.km)
+        is TelemetryUpdate.CommunityMetric ->
+            mapOf("kind" to "community_metric", "metric" to metricFixtureName(update.metric), "value" to update.value)
+        is TelemetryUpdate.GenericPid -> mapOf("kind" to "unexpected")
+        is TelemetryUpdate.HvacPower -> mapOf("kind" to "unexpected")
+        is TelemetryUpdate.BatteryTemp -> mapOf("kind" to "unexpected")
+    }
+
+    private fun metricFixtureName(metric: TelemetryMetric): String = when (metric) {
+        TelemetryMetric.FRONT_LEFT_WHEEL_SPEED -> "front_left_wheel_speed"
+        TelemetryMetric.FRONT_RIGHT_WHEEL_SPEED -> "front_right_wheel_speed"
+        TelemetryMetric.REAR_LEFT_WHEEL_SPEED -> "rear_left_wheel_speed"
+        TelemetryMetric.REAR_RIGHT_WHEEL_SPEED -> "rear_right_wheel_speed"
+        TelemetryMetric.LONGITUDINAL_ACCELERATION -> "longitudinal_acceleration"
+        TelemetryMetric.LATERAL_ACCELERATION -> "lateral_acceleration"
+        TelemetryMetric.YAW_RATE -> "yaw_rate"
+        TelemetryMetric.STEERING_ANGLE -> "steering_angle"
+        TelemetryMetric.BRAKE_CYLINDER_PRESSURE -> "brake_cylinder_pressure"
+        TelemetryMetric.VACUUM_BRAKE_PRESSURE -> "vacuum_brake_pressure"
+        TelemetryMetric.AUX_12V_HIGH_DEFINITION -> "aux_12v_high_definition"
+        TelemetryMetric.CONVERTER_REQUESTED_VOLTAGE -> "converter_requested_voltage"
+        TelemetryMetric.SERVICE_DISTANCE -> "service_distance"
+        TelemetryMetric.DRIVE_UNIT_TEMP -> "drive_unit_temp"
+        TelemetryMetric.MOTOR_TEMP -> "motor_temp"
+        else -> metric.name
+    }
+
+    private fun expectedValue(element: JsonElement): Any? = when (element) {
+        is JsonNull -> null
+        is JsonObject -> element.mapValues { expectedValue(it.value) }
+        is JsonArray -> element.map { expectedValue(it) }
+        else -> {
+            val primitive = element.jsonPrimitive
+            when {
+                primitive.isString -> primitive.content
+                primitive.content == "true" || primitive.content == "false" -> primitive.boolean
+                else -> primitive.double
+            }
+        }
+    }
+
+    private fun assertValueClose(label: String, expected: Any?, actual: Any?) {
+        when (expected) {
+            null -> assertEquals(label, null, actual)
+            is Map<*, *> -> {
+                val map = actual as? Map<*, *> ?: error("$label: $actual is not an object")
+                assertEquals(label, expected.size, map.size)
+                for ((key, value) in expected) assertValueClose("$label.$key", value, map[key])
+            }
+            is List<*> -> {
+                val list = actual as? List<*> ?: error("$label: $actual is not a list")
+                assertEquals(label, expected.size, list.size)
+                expected.zip(list).forEachIndexed { index, (e, a) -> assertValueClose("$label[$index]", e, a) }
+            }
+            is Double -> {
+                val value = (actual as? Number)?.toDouble() ?: error("$label: $actual is not a number")
+                assertTrue("$label: $value != $expected", kotlin.math.abs(value - expected) <= 1e-9 * maxOf(1.0, kotlin.math.abs(expected)))
+            }
+            else -> assertEquals(label, expected, actual)
+        }
+    }
+
+    private fun profileByName(name: String): VehicleProfile = when (name) {
+        "generic_obd2" -> GenericObd2Profile()
+        "mercedes_eqa250" -> MercedesEqa250Profile()
+        "mercedes_eqa_obdb" -> MercedesEqaObdbProfile()
+        "volkswagen_meb" -> VolkswagenMebProfile()
+        "hyundai_kia_egmp" -> HyundaiKiaEgmpProfile()
+        "nissan_leaf_ze1" -> NissanLeafZe1Profile()
+        else -> error("unknown profile $name")
+    }
+
+    @Test
+    fun dtcFixture() {
+        val root = fixture("dtc.json")
+        for (case in root.getValue("parse_response").jsonArray.map { it.jsonObject }) {
+            val service = case.getValue("service_byte").jsonPrimitive.int
+            assertEquals(
+                case.name(),
+                case.getValue("expected").jsonArray.map { it.jsonPrimitive.content },
+                DtcDecoding.parseResponse(case.str("hex"), service),
+            )
+        }
+        for (case in root.getValue("buckets_valid").jsonArray.map { it.jsonObject }) {
+            val service = case.getValue("service_byte").jsonPrimitive.int
+            assertEquals(
+                case.name(),
+                case.getValue("expected").jsonPrimitive.boolean,
+                DtcDecoding.bucketsValid(case.str("hex"), service),
+            )
+        }
+        for (case in root.getValue("failure_responses").jsonArray.map { it.jsonObject }) {
+            assertEquals(
+                case.name(),
+                case.getValue("expected").jsonPrimitive.boolean,
+                DtcDecoding.isFailureResponse(case.str("raw")),
+            )
+        }
+        for (case in root.getValue("uds_codes").jsonArray.map { it.jsonObject }) {
+            val actual = UdsDiagnostics.codes(case.str("payload"))?.map {
+                mapOf("sae_code" to it.saeCode, "failure_type" to it.failureType.toDouble(), "status" to it.status.toDouble())
+            }
+            assertValueClose(case.name(), expectedValue(case.getValue("expected")), actual)
+        }
+        for (case in root.getValue("uds_negative_response").jsonArray.map { it.jsonObject }) {
+            val expected = case.getValue("expected").let { if (it is JsonNull) null else it.jsonPrimitive.int }
+            assertEquals(case.name(), expected, UdsDiagnostics.negativeResponseCode(case.str("payload")))
+        }
+        for (case in root.getValue("uds_sae_code").jsonArray.map { it.jsonObject }) {
+            assertEquals(
+                case.name(),
+                case.str("expected"),
+                UdsDiagnostics.saeCode(case.getValue("first").jsonPrimitive.int, case.getValue("second").jsonPrimitive.int),
+            )
+        }
+        for (case in root.getValue("uds_failure_type").jsonArray.map { it.jsonObject }) {
+            assertEquals(
+                case.name(),
+                case.str("expected"),
+                UdsDiagnostics.failureTypeDescription(case.getValue("failure_type").jsonPrimitive.int),
+            )
+        }
+        for (case in root.getValue("uds_status").jsonArray.map { it.jsonObject }) {
+            assertEquals(
+                case.name(),
+                case.getValue("expected").jsonArray.map { it.jsonPrimitive.content },
+                UdsDiagnostics.statusDescriptions(case.getValue("status").jsonPrimitive.int),
+            )
+        }
+    }
+
+    @Test
+    fun chargingHistoryFixture() {
+        val root = fixture("history_summaries.json")
+        for (case in root.getValue("charging_history").jsonArray.map { it.jsonObject }) {
+            val since = case.getValue("since_ms").jsonPrimitive.long
+            val price = case.getValue("price_per_kwh").jsonPrimitive.double
+            val sessions = case.getValue("sessions").jsonArray.map { element ->
+                val session = element.jsonObject
+                val startMs = session.getValue("start_ms").jsonPrimitive.long
+                val end = session.getValue("end_ms")
+                ChargingSessionRecord(
+                    startTime = Instant.ofEpochMilli(startMs),
+                    endTime = if (end is JsonNull) null else Instant.ofEpochMilli(end.jsonPrimitive.long),
+                    totalKWhDelivered = session.getValue("total_kwh_delivered").jsonPrimitive.double,
+                    isDC = session.getValue("is_dc_charging").jsonPrimitive.boolean,
+                )
+            }
+            val insights = ChargingHistoryInsights.summarize(sessions, Instant.ofEpochMilli(since), price)
+            val actual = mapOf(
+                "session_count" to insights.sessionCount.toDouble(),
+                "energy_kwh" to insights.energyKWh,
+                "cost" to insights.cost,
+                "has_cost" to insights.hasCost,
+                "dc_sessions" to insights.dcSessions.toDouble(),
+                "ac_sessions" to insights.acSessions.toDouble(),
+                "average_power_kw" to insights.averagePowerKW,
+            )
+            assertValueClose(case.name(), expectedValue(case.getValue("expected")), actual)
+        }
+    }
+
+    @Test
+    fun vehicleProfilesFixture() {
+        for (case in cases("vehicle_profiles.json")) {
+            val name = case.name()
+            val profile = profileByName(case.str("profile"))
+            val expected = case.getValue("expected").jsonArray.map { expectedValue(it) }
+            val actual = profile.parseResponses(case.str("command"), case.str("raw_response")).map { updateMap(it) }
+            assertEquals("$name: count", expected.size, actual.size)
+            for ((index, pair) in expected.zip(actual).withIndex()) {
+                assertValueClose("$name[$index]", pair.first, pair.second)
+            }
         }
     }
 }

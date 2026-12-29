@@ -23,4 +23,13 @@ data class DtcCode(
     val freezeFrameData: Map<String, String>? = null,
     val timestamp: java.time.Instant = java.time.Instant.now(),
     val definitionSource: String? = null,
-)
+    /** Set for codes read from a module's UDS fault memory, e.g. "Drive unit". */
+    val moduleName: String? = null,
+    /** Text for the UDS failure-type byte, e.g. "Circuit short to ground". */
+    val failureTypeDescription: String? = null,
+    /** ISO 14229 status bits that were set when the module reported the code. */
+    val statusDescriptions: List<String>? = null,
+) {
+    /** Module fault memories can report the same code, so the module is part of the identity. */
+    val id: String get() = moduleName?.let { "$it|$code" } ?: code
+}

@@ -300,4 +300,59 @@ enum RustCore {
     static func catalogProfileAlternatives(profileID: String) -> [String] {
         vehicleCatalogProfileAlternatives(profileId: profileID)
     }
+
+    static func dtcFailureResponse(_ raw: String) -> Bool {
+        dtcIsFailureResponse(raw: raw)
+    }
+
+    static func dtcCodes(hex: String, serviceByte: UInt8) -> [String] {
+        dtcParseResponse(hex: hex, serviceByte: serviceByte)
+    }
+
+    static func dtcBucketsOk(hex: String, serviceByte: UInt8) -> Bool {
+        dtcBucketsValid(hex: hex, serviceByte: serviceByte)
+    }
+
+    static func udsCodes(payload: String) -> [UdsDtc]? {
+        udsDtcCodes(payload: payload)
+    }
+
+    static func udsNRC(payload: String) -> UInt8? {
+        udsNegativeResponseCode(payload: payload)
+    }
+
+    static func udsCode(first: UInt8, second: UInt8) -> String {
+        udsSaeCode(first: first, second: second)
+    }
+
+    static func udsFailureDescription(_ failureType: UInt8) -> String {
+        udsFailureTypeDescription(failureType: failureType)
+    }
+
+    static func udsStatusFlags(_ status: UInt8) -> [String] {
+        udsStatusDescriptions(status: status)
+    }
+
+    static func profileReadings(
+        _ profile: VehicleProfileKind,
+        command: String,
+        rawResponse: String
+    ) -> [ProfileReading] {
+        profileParseResponses(profile: profile, command: command, rawResponse: rawResponse)
+    }
+
+    static func profilePrimaryReading(
+        _ profile: VehicleProfileKind,
+        command: String,
+        rawResponse: String
+    ) -> ProfileReading? {
+        profileParseResponse(profile: profile, command: command, rawResponse: rawResponse)
+    }
+
+    static let minimumBatteryHealthAnnualizationDays = batteryHealthMinimumAnnualizationDays()
+
+    static func batteryHealthSummary(_ samples: [BatteryHealthSample]) -> BatteryHealthSummary? {
+        batteryHealthSummarize(points: samples)
+    }
+
 }

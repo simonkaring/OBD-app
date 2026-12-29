@@ -97,6 +97,14 @@ fun DiagnosticsScreen(
                         fontSize = 12.sp,
                     )
                 }
+                val moduleNotice = state.moduleScanNotice
+                if (moduleNotice != null) {
+                    Text(
+                        text = moduleNotice,
+                        color = Theme.highPowerAmber,
+                        fontSize = 12.sp,
+                    )
+                }
                 if (state.isScanning) {
                     Spacer(Modifier.height(4.dp))
                     LinearProgressIndicator(
@@ -155,9 +163,9 @@ fun DiagnosticsScreen(
             }
         }
 
-        items(state.codes, key = { it.code }) { code ->
-            DtcCard(code = code, expanded = expanded[code.code] == true) {
-                expanded[code.code] = !(expanded[code.code] ?: false)
+        items(state.codes, key = { it.id }) { code ->
+            DtcCard(code = code, expanded = expanded[code.id] == true) {
+                expanded[code.id] = !(expanded[code.id] ?: false)
             }
         }
     }
@@ -200,6 +208,22 @@ private fun DtcCard(code: DtcCode, expanded: Boolean, onToggle: () -> Unit) {
 
         AnimatedVisibility(visible = expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (code.moduleName != null) {
+                    Section(stringResource(R.string.dx_module)) {
+                        Text(code.moduleName, color = Theme.textPrimary, fontSize = 13.sp)
+                    }
+                }
+                if (code.failureTypeDescription != null) {
+                    Section(stringResource(R.string.dx_failure_type)) {
+                        Text(code.failureTypeDescription, color = Theme.textPrimary, fontSize = 13.sp)
+                    }
+                }
+                val statuses = code.statusDescriptions
+                if (!statuses.isNullOrEmpty()) {
+                    Section(stringResource(R.string.dx_status)) {
+                        statuses.forEach { Text("• $it", color = Theme.textSecondary, fontSize = 12.sp) }
+                    }
+                }
                 val frames = code.freezeFrameData
                 if (frames != null && frames.isNotEmpty()) {
                     Section(stringResource(R.string.dx_conditions)) {

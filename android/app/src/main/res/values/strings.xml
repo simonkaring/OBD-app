@@ -322,6 +322,9 @@
     <string name="dx_symptoms">Symptoms</string>
     <string name="dx_fixes">Possible fixes</string>
     <string name="dx_tap_hint">Tap for freeze frame and repair guidance</string>
+    <string name="dx_module">Module</string>
+    <string name="dx_failure_type">Failure type</string>
+    <string name="dx_status">Fault status</string>
 
     <!-- Trips. -->
     <string name="trips_recording">Recording trip</string>

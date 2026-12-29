@@ -1480,4 +1480,223 @@ final class CoreParityTests: XCTestCase {
                 test.name)
         }
     }
+
+    func testDTC() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/dtc.json")
+        let root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+
+        for test in try XCTUnwrap(root["parse_response"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let hex = try XCTUnwrap(test["hex"] as? String)
+            let service = UInt8(try XCTUnwrap(test["service_byte"] as? Int))
+            XCTAssertEqual(
+                RustCore.dtcCodes(hex: hex, serviceByte: service),
+                test["expected"] as? [String], name)
+        }
+        for test in try XCTUnwrap(root["buckets_valid"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let hex = try XCTUnwrap(test["hex"] as? String)
+            let service = UInt8(try XCTUnwrap(test["service_byte"] as? Int))
+            XCTAssertEqual(
+                RustCore.dtcBucketsOk(hex: hex, serviceByte: service),
+                test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["failure_responses"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let raw = try XCTUnwrap(test["raw"] as? String)
+            XCTAssertEqual(RustCore.dtcFailureResponse(raw), test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["uds_codes"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let payload = try XCTUnwrap(test["payload"] as? String)
+            let actual = UDSDiagnostics.codes(fromPayload: payload)?.map {
+                ["sae_code": $0.saeCode, "failure_type": Int($0.failureType), "status": Int($0.status)]
+            }
+            if test["expected"] is NSNull {
+                XCTAssertNil(actual, name)
+            } else {
+                let expected = try XCTUnwrap(test["expected"] as? [[String: Any]])
+                XCTAssertEqual(
+                    actual?.map { "\($0["sae_code"] ?? "")-\($0["failure_type"] ?? 0)-\($0["status"] ?? 0)" },
+                    expected.map { "\($0["sae_code"] ?? "")-\($0["failure_type"] ?? 0)-\($0["status"] ?? 0)" },
+                    name)
+            }
+        }
+        for test in try XCTUnwrap(root["uds_negative_response"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let payload = try XCTUnwrap(test["payload"] as? String)
+            let expected = test["expected"] as? Int
+            XCTAssertEqual(
+                UDSDiagnostics.negativeResponseCode(fromPayload: payload).map(Int.init),
+                expected, name)
+        }
+        for test in try XCTUnwrap(root["uds_sae_code"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let first = UInt8(try XCTUnwrap(test["first"] as? Int))
+            let second = UInt8(try XCTUnwrap(test["second"] as? Int))
+            XCTAssertEqual(UDSDiagnostics.saeCode(first: first, second: second), test["expected"] as? String, name)
+        }
+        for test in try XCTUnwrap(root["uds_failure_type"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let value = UInt8(try XCTUnwrap(test["failure_type"] as? Int))
+            XCTAssertEqual(
+                UDSDiagnostics.failureTypeDescription(value), test["expected"] as? String, name)
+        }
+        for test in try XCTUnwrap(root["uds_status"] as? [[String: Any]]) {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let value = UInt8(try XCTUnwrap(test["status"] as? Int))
+            XCTAssertEqual(UDSDiagnostics.statusDescriptions(value), test["expected"] as? [String], name)
+        }
+    }
+
+    private func profileReadingJSON(_ update: TelemetryUpdate) -> [String: Any] {
+        switch update {
+        case .speed(let kmh): return ["kind": "speed", "kmh": kmh]
+        case .power(let voltage, let current, let powerKW):
+            return ["kind": "power", "voltage": voltage, "current": current, "power_kw": powerKW]
+        case .packVoltage(let volts): return ["kind": "pack_voltage", "volts": volts]
+        case .packCurrent(let amps): return ["kind": "pack_current", "amps": amps]
+        case .soc(let percent): return ["kind": "soc", "percent": percent]
+        case .soh(let percent): return ["kind": "soh", "percent": percent]
+        case .aux12V(let volts): return ["kind": "aux12_v", "volts": volts]
+        case .motorStats(let rpm, let torque): return ["kind": "motor_stats", "rpm": rpm, "torque": torque]
+        case .motorRpm(let rpm): return ["kind": "motor_rpm", "rpm": rpm]
+        case .motorTorque(let torque): return ["kind": "motor_torque", "torque": torque]
+        case .chargingStats(let kwRate, let acOrDc):
+            return ["kind": "charging_stats", "kw_rate": kwRate as Any, "ac_or_dc": acOrDc]
+        case .fuelLevel(let percent): return ["kind": "fuel_level", "percent": percent]
+        case .throttlePosition(let percent): return ["kind": "throttle_position", "percent": percent]
+        case .engineLoad(let percent): return ["kind": "engine_load", "percent": percent]
+        case .coolantTemp(let celsius): return ["kind": "coolant_temp", "celsius": celsius]
+        case .intakeAirTemp(let celsius): return ["kind": "intake_air_temp", "celsius": celsius]
+        case .ambientAirTemp(let celsius): return ["kind": "ambient_air_temp", "celsius": celsius]
+        case .maf(let value): return ["kind": "maf", "grams_per_sec": value]
+        case .manifoldPressure(let kpa): return ["kind": "manifold_pressure", "kpa": kpa]
+        case .oilTemp(let celsius): return ["kind": "oil_temp", "celsius": celsius]
+        case .timingAdvance(let degrees): return ["kind": "timing_advance", "degrees": degrees]
+        case .barometricPressure(let kpa): return ["kind": "barometric_pressure", "kpa": kpa]
+        case .vehicleRange(let km): return ["kind": "vehicle_range", "km": km]
+        case .communityMetric(let metric, let value):
+            return ["kind": "community_metric", "metric": fixtureMetricName(metric), "value": value]
+        default: return ["kind": "unexpected"]
+        }
+    }
+
+    private func fixtureMetricName(_ metric: TelemetryMetric) -> String {
+        switch metric {
+        case .frontLeftWheelSpeed: return "front_left_wheel_speed"
+        case .frontRightWheelSpeed: return "front_right_wheel_speed"
+        case .rearLeftWheelSpeed: return "rear_left_wheel_speed"
+        case .rearRightWheelSpeed: return "rear_right_wheel_speed"
+        case .longitudinalAcceleration: return "longitudinal_acceleration"
+        case .lateralAcceleration: return "lateral_acceleration"
+        case .yawRate: return "yaw_rate"
+        case .steeringAngle: return "steering_angle"
+        case .brakeCylinderPressure: return "brake_cylinder_pressure"
+        case .vacuumBrakePressure: return "vacuum_brake_pressure"
+        case .aux12VHighDefinition: return "aux_12v_high_definition"
+        case .converterRequestedVoltage: return "converter_requested_voltage"
+        case .serviceDistance: return "service_distance"
+        case .driveUnitTemp: return "drive_unit_temp"
+        case .motorTemp: return "motor_temp"
+        default: return metric.rawValue
+        }
+    }
+
+    private func profile(named name: String) -> (any VehicleProfile)? {
+        switch name {
+        case "generic_obd2": return GenericOBD2Profile()
+        case "mercedes_eqa250": return MercedesEQA250Profile()
+        case "mercedes_eqa_obdb": return MercedesEQAOBDbProfile()
+        case "volkswagen_meb": return VolkswagenMEBProfile()
+        case "hyundai_kia_egmp": return HyundaiKiaEGMPProfile()
+        case "nissan_leaf_ze1": return NissanLeafZE1Profile()
+        default: return nil
+        }
+    }
+
+    private func profileReadingClose(_ actual: Any?, _ expected: Any, _ context: String) {
+        if let expected = expected as? [String: Any] {
+            guard let actual = actual as? [String: Any] else {
+                XCTFail("\(context): not an object")
+                return
+            }
+            XCTAssertEqual(actual.count, expected.count, context)
+            for (key, value) in expected {
+                profileReadingClose(actual[key], value, "\(context).\(key)")
+            }
+        } else if let expected = expected as? Int {
+            guard let actual = actual as? Double else {
+                XCTFail("\(context): \(String(describing: actual)) is not a number")
+                return
+            }
+            XCTAssertEqual(actual, Double(expected), accuracy: 1e-9 * max(1, abs(Double(expected))), context)
+        } else {
+            XCTAssertEqual(actual as? String, expected as? String, context)
+        }
+    }
+
+    func testHistorySummaries() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/history_summaries.json")
+        let root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try XCTUnwrap(root["battery_health"] as? [[String: Any]])
+        for test in cases {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let points = (test["points"] as? [[String: Any]] ?? []).map {
+                BatteryHealthPoint(
+                    date: Date(timeIntervalSince1970: $0["timestamp_s"] as? Double ?? 0),
+                    sohPct: $0["soh_pct"] as? Double ?? 0)
+            }
+            let actual = BatteryHealthTrend.summarize(points: points)
+            guard let expected = test["expected"] as? [String: Any] else {
+                XCTAssertNil(actual, name)
+                continue
+            }
+            guard let trend = actual else {
+                XCTFail("\(name): expected a trend")
+                continue
+            }
+            XCTAssertEqual(trend.sampleCount, expected["sample_count"] as? Int, name)
+            XCTAssertEqual(trend.firstSohPct, expected["first_soh_pct"] as? Double ?? 0, accuracy: 1e-9, name)
+            XCTAssertEqual(trend.latestSohPct, expected["latest_soh_pct"] as? Double ?? 0, accuracy: 1e-9, name)
+            XCTAssertEqual(trend.observedDays, expected["observed_days"] as? Double ?? 0, accuracy: 1e-9, name)
+            XCTAssertEqual(trend.changePct, expected["change_pct"] as? Double ?? 0, accuracy: 1e-9, name)
+            if let annualized = expected["annualized_change_pct"] as? Double {
+                XCTAssertEqual(trend.annualizedChangePct ?? .nan, annualized, accuracy: 1e-9, name)
+            } else {
+                XCTAssertNil(trend.annualizedChangePct, name)
+            }
+        }
+        XCTAssertEqual(BatteryHealthTrend.minimumAnnualizationDays, 14.0)
+    }
+
+    func testVehicleProfiles() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/vehicle_profiles.json")
+        let cases = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        for test in cases {
+            let name = try XCTUnwrap(test["name"] as? String)
+            let profileName = try XCTUnwrap(test["profile"] as? String)
+            let command = try XCTUnwrap(test["command"] as? String)
+            let raw = try XCTUnwrap(test["raw_response"] as? String)
+            let expected = try XCTUnwrap(test["expected"] as? [Any])
+            guard let profile = profile(named: profileName) else {
+                XCTFail("\(name): unknown profile \(profileName)")
+                continue
+            }
+            let actual = profile.parseResponses(command: command, rawResponse: raw).map(profileReadingJSON)
+            XCTAssertEqual(actual.count, expected.count, "\(name): count")
+            for (index, (actualReading, expectedReading)) in zip(actual, expected).enumerated() {
+                profileReadingClose(actualReading, expectedReading, "\(name)[\(index)]")
+            }
+        }
+    }
 }

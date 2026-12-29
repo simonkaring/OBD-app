@@ -7,7 +7,9 @@ mod charging_session_math;
 mod charging_time_estimator;
 mod community_contribution;
 mod demo_simulation;
+mod dtc;
 mod freeze_frame;
+mod history_summaries;
 mod isotp;
 mod service_reminder;
 mod telemetry_plausibility;
@@ -16,6 +18,7 @@ mod trip_history_insights;
 mod trip_math;
 mod units;
 mod vehicle_catalog;
+mod vehicle_profiles;
 
 pub use charging_power_estimator::{
     ChargingPowerOutcome, ChargingPowerResult, ChargingPowerSample,
@@ -23,7 +26,11 @@ pub use charging_power_estimator::{
 pub use charging_time_estimator::ChargingCurvePoint;
 pub use community_contribution::{CommunityContributionEntry, CommunityContributionMetric};
 pub use demo_simulation::{DemoScenarioKind, DemoSimulationState};
+pub use dtc::UdsDtc;
 pub use freeze_frame::{FreezeFrameOrderedValue, FreezeFrameSignalKind};
+pub use history_summaries::{
+    BatteryHealthSample, BatteryHealthSummary, ChargingHistorySession, ChargingHistorySummary,
+};
 pub use telemetry_plausibility::{CommunityMetric, TelemetryCheck};
 pub use trip_export::{ChargingExportData, TripExportData, TripExportSample};
 pub use trip_history_insights::{TripHistoryEntry, TripHistorySummary};
@@ -33,6 +40,7 @@ pub use vehicle_catalog::{
     CatalogPowertrain, CatalogTelemetrySupport, VehicleCatalogBrand, VehicleCatalogFamily,
     VehicleCatalogModel,
 };
+pub use vehicle_profiles::{ProfileReading, VehicleProfileKind};
 
 uniffi::setup_scaffolding!();
 
@@ -247,6 +255,54 @@ pub fn charging_power_update(
         charging_permitted,
         measured_at_ms,
     )
+}
+
+/// True when an adapter response is empty or reports an error/negative response.
+#[uniffi::export]
+pub fn dtc_is_failure_response(raw: String) -> bool {
+    dtc::is_failure_response(&raw)
+}
+
+/// DTC codes from every responding ECU's Mode 03/07 payload, deduped in arrival order.
+#[uniffi::export]
+pub fn dtc_parse_response(hex: String, service_byte: u8) -> Vec<String> {
+    dtc::parse_response(&hex, service_byte)
+}
+
+/// True when every payload starting with `service_byte` has a count byte and all its codes.
+#[uniffi::export]
+pub fn dtc_buckets_valid(hex: String, service_byte: u8) -> bool {
+    dtc::buckets_valid(&hex, service_byte)
+}
+
+/// Decodes a UDS `59 02` fault-memory payload; `None` for any other response.
+#[uniffi::export]
+pub fn uds_dtc_codes(payload: String) -> Option<Vec<UdsDtc>> {
+    dtc::uds_codes(&payload)
+}
+
+/// Negative response code for a `7F 19 xx` answer, else `None`.
+#[uniffi::export]
+pub fn uds_negative_response_code(payload: String) -> Option<u8> {
+    dtc::uds_negative_response_code(&payload)
+}
+
+/// Two-byte SAE J2012 notation, e.g. `P0DE6`.
+#[uniffi::export]
+pub fn uds_sae_code(first: u8, second: u8) -> String {
+    dtc::uds_sae_code(first, second)
+}
+
+/// Text for the ISO 14229 failure-type byte.
+#[uniffi::export]
+pub fn uds_failure_type_description(failure_type: u8) -> String {
+    dtc::uds_failure_type_description(failure_type)
+}
+
+/// Names of the ISO 14229 status bits that are set, in bit order.
+#[uniffi::export]
+pub fn uds_status_descriptions(status: u8) -> Vec<String> {
+    dtc::uds_status_descriptions(status)
 }
 
 /// Trip CSV file contents.
@@ -528,4 +584,46 @@ pub fn trip_math_advance(
         has_power_data,
         is_charging,
     )
+}
+
+/// Every reading a profile emits for one response command.
+#[uniffi::export]
+pub fn profile_parse_responses(
+    profile: VehicleProfileKind,
+    command: String,
+    raw_response: String,
+) -> Vec<ProfileReading> {
+    vehicle_profiles::parse_responses(profile, &command, &raw_response)
+}
+
+/// Primary reading a profile emits for one response command, if any.
+#[uniffi::export]
+pub fn profile_parse_response(
+    profile: VehicleProfileKind,
+    command: String,
+    raw_response: String,
+) -> Option<ProfileReading> {
+    vehicle_profiles::parse_response(profile, &command, &raw_response)
+}
+
+/// Battery health trend over recorded state-of-health points.
+#[uniffi::export]
+pub fn battery_health_summarize(points: Vec<BatteryHealthSample>) -> Option<BatteryHealthSummary> {
+    history_summaries::battery_health_summarize(&points)
+}
+
+/// Minimum observation span before an annualized battery health rate is reported.
+#[uniffi::export]
+pub fn battery_health_minimum_annualization_days() -> f64 {
+    history_summaries::MINIMUM_ANNUALIZATION_DAYS
+}
+
+/// Period summary over completed charging sessions starting at or after `since_ms`.
+#[uniffi::export]
+pub fn charging_history_summarize(
+    sessions: Vec<ChargingHistorySession>,
+    since_ms: i64,
+    price_per_kwh: f64,
+) -> ChargingHistorySummary {
+    history_summaries::charging_history_summarize(&sessions, since_ms, price_per_kwh)
 }

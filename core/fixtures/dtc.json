@@ -1,0 +1,172 @@
+{
+  "parse_response": [
+    {
+      "name": "single ECU stored codes",
+      "hex": "7E8 07 43 02 0A 80 0D E6 00\r\n>",
+      "service_byte": 67,
+      "expected": ["P0A80", "P0DE6"]
+    },
+    {
+      "name": "does not run into padding as a code",
+      "hex": "7E8 05 43 01 0A 80 00 00\r\n>",
+      "service_byte": 67,
+      "expected": ["P0A80"]
+    },
+    {
+      "name": "two ECUs merged and deduped",
+      "hex": "7E8 02 43 00\r\n7E9 04 43 01 0A 80\r\n>",
+      "service_byte": 67,
+      "expected": ["P0A80"]
+    },
+    {
+      "name": "two ECUs with same code keeps one",
+      "hex": "7E8 04 43 01 15 4B\r\n7E9 04 43 01 15 4B\r\n>",
+      "service_byte": 67,
+      "expected": ["P154B"]
+    },
+    {
+      "name": "multi-frame pending codes",
+      "hex": "7E8 10 0B 47 02 01 00 C1 00\r\n7E8 21 00 00 00 00 00 00 00\r\n>",
+      "service_byte": 71,
+      "expected": ["P0100", "U0100"]
+    },
+    {
+      "name": "service mismatch yields nothing",
+      "hex": "7E8 04 43 01 0A 80\r\n>",
+      "service_byte": 71,
+      "expected": []
+    },
+    {
+      "name": "zero count",
+      "hex": "7E8 02 43 00\r\n>",
+      "service_byte": 67,
+      "expected": []
+    },
+    {
+      "name": "chassis, body and network prefixes",
+      "hex": "7E8 10 08 43 03 4A 12 91 23\r\n7E8 21 C1 00 00 00 00 00 00\r\n>",
+      "service_byte": 67,
+      "expected": ["C0A12", "B1123", "U0100"]
+    }
+  ],
+  "buckets_valid": [
+    {
+      "name": "no count byte is invalid",
+      "hex": "43",
+      "service_byte": 67,
+      "expected": false
+    },
+    {
+      "name": "one complete code is valid",
+      "hex": "43 01 0A 80\r>",
+      "service_byte": 67,
+      "expected": true
+    },
+    {
+      "name": "declared count beyond payload is invalid",
+      "hex": "43 02 0A 80\r>",
+      "service_byte": 67,
+      "expected": false
+    },
+    {
+      "name": "zero codes is valid",
+      "hex": "43 00\r>",
+      "service_byte": 67,
+      "expected": true
+    },
+    {
+      "name": "one bad ECU bucket invalidates the response",
+      "hex": "7E8 04 43 01 0A 80\r\n7E9 02 43 02\r\n>",
+      "service_byte": 67,
+      "expected": false
+    }
+  ],
+  "failure_responses": [
+    { "name": "empty", "raw": "", "expected": true },
+    { "name": "no data", "raw": "NO DATA\r>", "expected": true },
+    { "name": "adapter error", "raw": "CAN ERROR\r>", "expected": true },
+    { "name": "stopped", "raw": "STOPPED\r>", "expected": true },
+    { "name": "unable to connect", "raw": "UNABLE TO CONNECT\r>", "expected": true },
+    { "name": "negative mode 03", "raw": "7F 03 12\r>", "expected": true },
+    { "name": "negative mode 07 compact", "raw": "7F0711\r>", "expected": true },
+    { "name": "negative mode 04", "raw": "7F 04 22\r>", "expected": true },
+    { "name": "normal response", "raw": "43 00\r>", "expected": false }
+  ],
+  "uds_codes": [
+    {
+      "name": "two fault-memory records",
+      "payload": "590209 0DE6112F 154B0024",
+      "expected": [
+        { "sae_code": "P0DE6", "failure_type": 17, "status": 47 },
+        { "sae_code": "P154B", "failure_type": 0, "status": 36 }
+      ]
+    },
+    {
+      "name": "record status byte preserved",
+      "payload": "59 02 09 0D E6 11 2F",
+      "expected": [{ "sae_code": "P0DE6", "failure_type": 17, "status": 47 }]
+    },
+    {
+      "name": "positive response without faults",
+      "payload": "59 02 09",
+      "expected": []
+    },
+    {
+      "name": "negative response is not a code list",
+      "payload": "7F 19 31",
+      "expected": null
+    },
+    {
+      "name": "short payload is rejected",
+      "payload": "59 02",
+      "expected": null
+    },
+    {
+      "name": "body and network codes",
+      "payload": "59 02 09 98 33 01 24 CC 13 4F 01",
+      "expected": [
+        { "sae_code": "B1833", "failure_type": 1, "status": 36 },
+        { "sae_code": "U0C13", "failure_type": 79, "status": 1 }
+      ]
+    }
+  ],
+  "uds_negative_response": [
+    { "name": "service not supported", "payload": "7F 19 11", "expected": 17 },
+    { "name": "request out of range", "payload": "7F1931", "expected": 49 },
+    { "name": "positive response", "payload": "59 02 09", "expected": null },
+    { "name": "other service negative", "payload": "7F 22 31", "expected": null },
+    { "name": "too short", "payload": "7F 19", "expected": null }
+  ],
+  "uds_sae_code": [
+    { "name": "powertrain", "first": 13, "second": 230, "expected": "P0DE6" },
+    { "name": "chassis", "first": 74, "second": 18, "expected": "C0A12" },
+    { "name": "body", "first": 152, "second": 51, "expected": "B1833" },
+    { "name": "network", "first": 204, "second": 19, "expected": "U0C13" }
+  ],
+  "uds_failure_type": [
+    { "name": "no sub-type", "failure_type": 0, "expected": "No sub-type information" },
+    { "name": "general electrical", "failure_type": 1, "expected": "General electrical failure" },
+    { "name": "short to ground", "failure_type": 17, "expected": "Circuit short to ground" },
+    { "name": "component internal", "failure_type": 28, "expected": "Component internal failure" },
+    { "name": "performance", "failure_type": 146, "expected": "Performance or incorrect operation" },
+    { "name": "manufacturer defined", "failure_type": 252, "expected": "Manufacturer-defined sub-type 0xFC" }
+  ],
+  "uds_status": [
+    { "name": "no flags", "status": 0, "expected": ["No status flags set"] },
+    { "name": "confirmed only", "status": 8, "expected": ["Confirmed"] },
+    {
+      "name": "all flags",
+      "status": 255,
+      "expected": [
+        "Test failed",
+        "Failed this operation cycle",
+        "Pending",
+        "Confirmed",
+        "Not completed since last clear",
+        "Failed since last clear",
+        "Not completed this operation cycle",
+        "Warning lamp requested"
+      ]
+    }
+  ]
+}

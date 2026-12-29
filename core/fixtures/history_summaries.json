@@ -1,0 +1,352 @@
+{
+  "battery_health": [
+    {
+      "name": "summarizes loss over thirty days",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.2
+        },
+        {
+          "timestamp_s": 1702592000.0,
+          "soh_pct": 97.7
+        }
+      ],
+      "expected": {
+        "sample_count": 2,
+        "first_soh_pct": 99.2,
+        "latest_soh_pct": 97.7,
+        "observed_days": 30.0,
+        "change_pct": -1.5,
+        "annualized_change_pct": -18.25
+      }
+    },
+    {
+      "name": "does not annualize short history",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        },
+        {
+          "timestamp_s": 1700259200.0,
+          "soh_pct": 98.9
+        }
+      ],
+      "expected": {
+        "sample_count": 2,
+        "first_soh_pct": 99.0,
+        "latest_soh_pct": 98.9,
+        "observed_days": 3.0,
+        "change_pct": -0.09999999999999432,
+        "annualized_change_pct": null
+      }
+    },
+    {
+      "name": "empty input",
+      "points": [],
+      "expected": null
+    },
+    {
+      "name": "single reading",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "implausible second reading is ignored",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        },
+        {
+          "timestamp_s": 1700086400.0,
+          "soh_pct": 140.0
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "sorts out-of-order readings",
+      "points": [
+        {
+          "timestamp_s": 1701728000.0,
+          "soh_pct": 96.0
+        },
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        }
+      ],
+      "expected": {
+        "sample_count": 2,
+        "first_soh_pct": 99.0,
+        "latest_soh_pct": 96.0,
+        "observed_days": 20.0,
+        "change_pct": -3.0,
+        "annualized_change_pct": -54.75
+      }
+    },
+    {
+      "name": "fourteen-day boundary annualizes",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        },
+        {
+          "timestamp_s": 1701209600.0,
+          "soh_pct": 98.0
+        }
+      ],
+      "expected": {
+        "sample_count": 2,
+        "first_soh_pct": 99.0,
+        "latest_soh_pct": 98.0,
+        "observed_days": 14.0,
+        "change_pct": -1.0,
+        "annualized_change_pct": -26.07142857142857
+      }
+    },
+    {
+      "name": "same timestamp has no annualized rate",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        },
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 98.0
+        }
+      ],
+      "expected": {
+        "sample_count": 2,
+        "first_soh_pct": 99.0,
+        "latest_soh_pct": 98.0,
+        "observed_days": 0.0,
+        "change_pct": -1.0,
+        "annualized_change_pct": null
+      }
+    },
+    {
+      "name": "uses first and last of many readings",
+      "points": [
+        {
+          "timestamp_s": 1700000000.0,
+          "soh_pct": 99.0
+        },
+        {
+          "timestamp_s": 1700864000.0,
+          "soh_pct": 98.0
+        },
+        {
+          "timestamp_s": 1703456000.0,
+          "soh_pct": 96.0
+        }
+      ],
+      "expected": {
+        "sample_count": 3,
+        "first_soh_pct": 99.0,
+        "latest_soh_pct": 96.0,
+        "observed_days": 40.0,
+        "change_pct": -3.0,
+        "annualized_change_pct": -27.375
+      }
+    }
+  ],
+  "charging_history": [
+    {
+      "name": "sums energy, cost and AC/DC split",
+      "sessions": [
+        {
+          "start_ms": 1793494800000,
+          "end_ms": 1793496600000,
+          "total_kwh_delivered": 30.0,
+          "is_dc_charging": true
+        },
+        {
+          "start_ms": 1793498400000,
+          "end_ms": 1793505600000,
+          "total_kwh_delivered": 10.0,
+          "is_dc_charging": false
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.4,
+      "expected": {
+        "session_count": 2,
+        "energy_kwh": 40.0,
+        "cost": 16.0,
+        "has_cost": true,
+        "dc_sessions": 1,
+        "ac_sessions": 1,
+        "average_power_kw": 16.0
+      }
+    },
+    {
+      "name": "zero price has no cost",
+      "sessions": [
+        {
+          "start_ms": 1793494800000,
+          "end_ms": 1793496600000,
+          "total_kwh_delivered": 20.0,
+          "is_dc_charging": true
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.0,
+      "expected": {
+        "session_count": 1,
+        "energy_kwh": 20.0,
+        "cost": 0.0,
+        "has_cost": false,
+        "dc_sessions": 1,
+        "ac_sessions": 0,
+        "average_power_kw": 40.0
+      }
+    },
+    {
+      "name": "ignores sessions before period and still open",
+      "sessions": [
+        {
+          "start_ms": 1793404800000,
+          "end_ms": 1793406600000,
+          "total_kwh_delivered": 15.0,
+          "is_dc_charging": false
+        },
+        {
+          "start_ms": 1793494800000,
+          "end_ms": null,
+          "total_kwh_delivered": 25.0,
+          "is_dc_charging": false
+        },
+        {
+          "start_ms": 1793494800000,
+          "end_ms": 1793496600000,
+          "total_kwh_delivered": 20.0,
+          "is_dc_charging": false
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.0,
+      "expected": {
+        "session_count": 1,
+        "energy_kwh": 20.0,
+        "cost": 0.0,
+        "has_cost": false,
+        "dc_sessions": 0,
+        "ac_sessions": 1,
+        "average_power_kw": 40.0
+      }
+    },
+    {
+      "name": "empty input",
+      "sessions": [],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.4,
+      "expected": {
+        "session_count": 0,
+        "energy_kwh": 0.0,
+        "cost": 0.0,
+        "has_cost": false,
+        "dc_sessions": 0,
+        "ac_sessions": 0,
+        "average_power_kw": 0.0
+      }
+    },
+    {
+      "name": "negative energy clamped to zero",
+      "sessions": [
+        {
+          "start_ms": 1793494800000,
+          "end_ms": 1793496600000,
+          "total_kwh_delivered": -5.0,
+          "is_dc_charging": true
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.4,
+      "expected": {
+        "session_count": 1,
+        "energy_kwh": 0.0,
+        "cost": 0.0,
+        "has_cost": true,
+        "dc_sessions": 1,
+        "ac_sessions": 0,
+        "average_power_kw": 0.0
+      }
+    },
+    {
+      "name": "zero elapsed time has no average power",
+      "sessions": [
+        {
+          "start_ms": 1793494800000,
+          "end_ms": 1793494800000,
+          "total_kwh_delivered": 10.0,
+          "is_dc_charging": true
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.5,
+      "expected": {
+        "session_count": 1,
+        "energy_kwh": 10.0,
+        "cost": 5.0,
+        "has_cost": true,
+        "dc_sessions": 1,
+        "ac_sessions": 0,
+        "average_power_kw": 0.0
+      }
+    },
+    {
+      "name": "negative price is treated as no cost",
+      "sessions": [
+        {
+          "start_ms": 1793494800000,
+          "end_ms": 1793496600000,
+          "total_kwh_delivered": 10.0,
+          "is_dc_charging": true
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": -0.2,
+      "expected": {
+        "session_count": 1,
+        "energy_kwh": 10.0,
+        "cost": 0.0,
+        "has_cost": false,
+        "dc_sessions": 1,
+        "ac_sessions": 0,
+        "average_power_kw": 20.0
+      }
+    },
+    {
+      "name": "lower price boundary is inclusive",
+      "sessions": [
+        {
+          "start_ms": 1793491200000,
+          "end_ms": 1793494800000,
+          "total_kwh_delivered": 11.0,
+          "is_dc_charging": false
+        }
+      ],
+      "since_ms": 1793491200000,
+      "price_per_kwh": 0.25,
+      "expected": {
+        "session_count": 1,
+        "energy_kwh": 11.0,
+        "cost": 2.75,
+        "has_cost": true,
+        "dc_sessions": 0,
+        "ac_sessions": 1,
+        "average_power_kw": 11.0
+      }
+    }
+  ]
+}

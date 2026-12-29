@@ -9,8 +9,6 @@ public struct MercedesEQA250Profile: VehicleProfile {
     public let estimatedFullRangeKm: Double? = 426.0
     public let retainUnverifiedPollingCommands: Bool = true
 
-    private let isoParser = ISO15765Parser()
-
     public var initializationCommands: [String] {
         [
             "AT Z",  // Reset ELM327
@@ -46,23 +44,6 @@ public struct MercedesEQA250Profile: VehicleProfile {
     public init() {}
 
     public func parseResponse(command: String, rawResponse: String) -> TelemetryUpdate? {
-        let cleanHex = isoParser.assembleISOTPPayload(rawResponse)
-
-        switch command {
-        case "22010A", "22 01 0A":  // BMS pack voltage (ECU 0x59)
-            if let bytes = cleanHex.hexBytes(after: "62010A", count: 2) {
-                let voltage = (Double(bytes[0]) * 256.0 + Double(bytes[1])) * 0.1
-                return .packVoltage(voltage)
-            }
-            return nil
-
-        case "220210", "22 02 10":
-            // 2026-09-06 18:58-18:59 UTC: dashboard 81%, but raw / 250 / 66.5 * 100
-            // yielded ~96.6%. A match at full charge did not validate this as SOC.
-            return nil
-
-        default:
-            return nil
-        }
+        RustCore.profilePrimaryReading(.mercedesEqa250, command: command, rawResponse: rawResponse)?.telemetryUpdate
     }
 }

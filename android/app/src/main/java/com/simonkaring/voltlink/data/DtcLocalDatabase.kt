@@ -3,6 +3,7 @@ package com.simonkaring.voltlink.data
 import android.content.Context
 import com.simonkaring.voltlink.core.obd.DtcCode
 import com.simonkaring.voltlink.core.obd.DtcSeverity
+import com.simonkaring.voltlink.core.obd.UdsDiagnostics
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +80,47 @@ class DtcLocalDatabase(context: Context) {
             severity = DtcSeverity.UNKNOWN,
             description = "Vehicle reported diagnostic trouble code $upperCode. Consult vehicle technical manual.",
             possibleFixes = listOf("Perform system scan using professional diagnostic tool"),
+        )
+    }
+
+    /**
+     * Resolves a UDS fault-memory record: the base code looks up bundled definitions, and
+     * the record keeps its failure-type byte, module and status bits even when no
+     * description exists for it.
+     */
+    fun lookupUDS(
+        saeCode: String,
+        failureType: Int,
+        status: Int = 0,
+        module: String,
+        manufacturer: String? = null,
+    ): DtcCode {
+        val base = saeCode.uppercase()
+        val record = base + "-" + failureType.toString(16).uppercase().padStart(2, '0')
+        val failure = UdsDiagnostics.failureTypeDescription(failureType)
+        val statuses = UdsDiagnostics.statusDescriptions(status)
+        val fallback = lookup(base, manufacturer)
+        val described = fallback.title != "Diagnostic Code $base"
+        return DtcCode(
+            code = record,
+            title = if (described) fallback.title else "Manufacturer fault $record",
+            category = fallback.category,
+            severity = if (described) fallback.severity else DtcSeverity.UNKNOWN,
+            description = if (described) {
+                fallback.description
+            } else {
+                "$module stored fault $record. $failure. No description is bundled for this manufacturer code."
+            },
+            symptoms = fallback.symptoms,
+            possibleFixes = fallback.possibleFixes,
+            definitionSource = if (described) {
+                fallback.definitionSource
+            } else {
+                "UDS fault memory (ISO 14229) · code text not bundled"
+            },
+            moduleName = module,
+            failureTypeDescription = failure,
+            statusDescriptions = statuses,
         )
     }
 

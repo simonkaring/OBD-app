@@ -55,75 +55,30 @@ public enum UDSDiagnostics {
     /// Returns `nil` for anything that is not a positive `19 02` response, and an
     /// empty array for a positive response that stores no faults.
     public static func codes(fromPayload payload: String) -> [UDSDiagnosticTroubleCode]? {
-        let bytes = ISO15765Parser.hexBytes(payload)
-        guard bytes.count >= 3, bytes[0] == 0x59, bytes[1] == 0x02 else { return nil }
-
-        var records: [UDSDiagnosticTroubleCode] = []
-        var index = 3  // skip the DTC status availability mask
-        while index + 3 < bytes.count {
-            let first = bytes[index]
-            let second = bytes[index + 1]
-            let failureType = bytes[index + 2]
-            let status = bytes[index + 3]
-            index += 4
-            records.append(
-                UDSDiagnosticTroubleCode(
-                    saeCode: saeCode(first: first, second: second), failureType: failureType, status: status))
+        RustCore.udsCodes(payload: payload)?.map {
+            UDSDiagnosticTroubleCode(saeCode: $0.saeCode, failureType: $0.failureType, status: $0.status)
         }
-        return records
     }
 
     /// The negative response code when the module answered `7F 19 xx`, else `nil`.
     public static func negativeResponseCode(fromPayload payload: String) -> UInt8? {
-        let bytes = ISO15765Parser.hexBytes(payload)
-        guard bytes.count >= 3, bytes[0] == 0x7F, bytes[1] == 0x19 else { return nil }
-        return bytes[2]
+        RustCore.udsNRC(payload: payload)
     }
 
     /// Two-byte SAE notation: bits 7-6 pick the letter, the rest are the four digits.
     public static func saeCode(first: UInt8, second: UInt8) -> String {
-        let letter: String
-        switch (first & 0xC0) >> 6 {
-        case 0: letter = "P"
-        case 1: letter = "C"
-        case 2: letter = "B"
-        default: letter = "U"
-        }
-        let digits = Int(first & 0x3F) << 8 | Int(second)
-        return letter + String(format: "%04X", digits)
+        RustCore.udsCode(first: first, second: second)
     }
 
     /// Text for the ISO 14229 / SAE J2012 failure-type byte. Only the values defined by
     /// the standard are translated; Mercedes uses its own high values (`FA`, `FC`, ...),
     /// which stay visibly manufacturer-defined instead of being guessed.
     public static func failureTypeDescription(_ failureType: UInt8) -> String {
-        switch failureType {
-        case 0x00: return "No sub-type information"
-        case 0x01: return "General electrical failure"
-        case 0x02: return "General signal failure"
-        case 0x04: return "System internal failure"
-        case 0x08: return "System programming failure"
-        case 0x09: return "Algorithm-based failure"
-        case 0x0A: return "Calibration or software failure"
-        case 0x11: return "Circuit short to ground"
-        case 0x12: return "Circuit short to battery"
-        case 0x13: return "Circuit open"
-        case 0x1C: return "Component internal failure"
-        case 0x51: return "Not programmed"
-        case 0x92: return "Performance or incorrect operation"
-        default:
-            return String(format: "Manufacturer-defined sub-type 0x%02X", failureType)
-        }
+        RustCore.udsFailureDescription(failureType)
     }
 
     /// Names of the status bits that are set, in bit order.
     public static func statusDescriptions(_ status: UInt8) -> [String] {
-        let bits = [
-            "Test failed", "Failed this operation cycle", "Pending", "Confirmed",
-            "Not completed since last clear", "Failed since last clear",
-            "Not completed this operation cycle", "Warning lamp requested",
-        ]
-        let set = bits.enumerated().compactMap { status & (1 << UInt8($0.offset)) == 0 ? nil : $0.element }
-        return set.isEmpty ? ["No status flags set"] : set
+        RustCore.udsStatusFlags(status)
     }
 }

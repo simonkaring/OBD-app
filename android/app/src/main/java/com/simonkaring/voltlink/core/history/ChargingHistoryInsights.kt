@@ -1,9 +1,10 @@
 package com.simonkaring.voltlink.core.history
 
 import com.simonkaring.voltlink.data.ChargingSessionRecord
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import uniffi.voltlink_core.ChargingHistorySession
+import uniffi.voltlink_core.chargingHistorySummarize
 
 /**
  * Aggregates completed charging sessions into the period summary shown above the charging
@@ -33,31 +34,23 @@ data class ChargingHistoryInsights(
             since: Instant,
             pricePerKWh: Double = 0.0,
         ): ChargingHistoryInsights {
-            val completed = sessions.filter { session ->
-                session.endTime != null && !session.startTime.isBefore(since) &&
-                    session.totalKWhDelivered.isFinite()
+            val entries = sessions.map { session ->
+                ChargingHistorySession(
+                    startMs = session.startTime.toEpochMilli(),
+                    endMs = session.endTime?.toEpochMilli(),
+                    totalKwhDelivered = session.totalKWhDelivered,
+                    isDcCharging = session.isDCCharging,
+                )
             }
-            if (completed.isEmpty()) return empty
-
-            var energy = 0.0
-            var seconds = 0.0
-            var dc = 0
-            for (session in completed) {
-                val end = session.endTime ?: continue
-                energy += maxOf(0.0, session.totalKWhDelivered)
-                seconds += Duration.between(session.startTime, end).seconds.coerceAtLeast(0)
-                if (session.isDCCharging) dc++
-            }
-
-            val price = if (pricePerKWh.isFinite() && pricePerKWh > 0) pricePerKWh else 0.0
+            val summary = chargingHistorySummarize(entries, since.toEpochMilli(), pricePerKWh)
             return ChargingHistoryInsights(
-                sessionCount = completed.size,
-                energyKWh = energy,
-                cost = energy * price,
-                hasCost = price > 0,
-                dcSessions = dc,
-                acSessions = completed.size - dc,
-                averagePowerKW = if (seconds > 0) energy / (seconds / 3600.0) else 0.0,
+                sessionCount = summary.sessionCount.toInt(),
+                energyKWh = summary.energyKwh,
+                cost = summary.cost,
+                hasCost = summary.hasCost,
+                dcSessions = summary.dcSessions.toInt(),
+                acSessions = summary.acSessions.toInt(),
+                averagePowerKW = summary.averagePowerKw,
             )
         }
 

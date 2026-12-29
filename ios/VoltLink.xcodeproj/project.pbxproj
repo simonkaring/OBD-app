@@ -52,6 +52,7 @@
 		E2498FC2601CF2CD63B51931 /* MercedesEQA250Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CB7F7E727E478E78D6E7E08 /* MercedesEQA250Profile.swift */; };
 		0F47FF80771E4B835224DEAA /* MercedesEQAOBDbProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21EEC7CFFE67C757EFE899C /* MercedesEQAOBDbProfile.swift */; };
 		C80BCF1746F1D46CE366D0F8 /* NissanLeafZE1Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F086422DF023190AC32FD4 /* NissanLeafZE1Profile.swift */; };
+		2DBA9953D58AC28FEB2800E6 /* RustProfileDecoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBD14E3F87ED2837C37F743 /* RustProfileDecoding.swift */; };
 		6437BCA1516D3D93AA00E0C2 /* ServiceReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80B4EFA96A545106B21CD75A /* ServiceReminder.swift */; };
 		401C31152FBC5297B5876C3F /* VehicleCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060137BE0BF5383E2BD4D7FB /* VehicleCatalog.swift */; };
 		69DF6A475FDE18097FB6F035 /* VehicleProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C46F1108BFC67B5939AFC1C5 /* VehicleProfile.swift */; };
@@ -202,6 +203,7 @@
 		8CB7F7E727E478E78D6E7E08 /* MercedesEQA250Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MercedesEQA250Profile.swift"; sourceTree = "<group>"; };
 		C21EEC7CFFE67C757EFE899C /* MercedesEQAOBDbProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MercedesEQAOBDbProfile.swift"; sourceTree = "<group>"; };
 		A9F086422DF023190AC32FD4 /* NissanLeafZE1Profile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NissanLeafZE1Profile.swift"; sourceTree = "<group>"; };
+		BEBD14E3F87ED2837C37F743 /* RustProfileDecoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RustProfileDecoding.swift"; sourceTree = "<group>"; };
 		80B4EFA96A545106B21CD75A /* ServiceReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ServiceReminder.swift"; sourceTree = "<group>"; };
 		060137BE0BF5383E2BD4D7FB /* VehicleCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VehicleCatalog.swift"; sourceTree = "<group>"; };
 		C46F1108BFC67B5939AFC1C5 /* VehicleProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VehicleProfile.swift"; sourceTree = "<group>"; };
@@ -515,6 +517,7 @@
 				8CB7F7E727E478E78D6E7E08,
 				C21EEC7CFFE67C757EFE899C,
 				A9F086422DF023190AC32FD4,
+				BEBD14E3F87ED2837C37F743,
 				80B4EFA96A545106B21CD75A,
 				060137BE0BF5383E2BD4D7FB,
 				C46F1108BFC67B5939AFC1C5,
@@ -931,6 +934,7 @@
 				E2498FC2601CF2CD63B51931 /* MercedesEQA250Profile.swift in Sources */,
 				0F47FF80771E4B835224DEAA /* MercedesEQAOBDbProfile.swift in Sources */,
 				C80BCF1746F1D46CE366D0F8 /* NissanLeafZE1Profile.swift in Sources */,
+				2DBA9953D58AC28FEB2800E6 /* RustProfileDecoding.swift in Sources */,
 				6437BCA1516D3D93AA00E0C2 /* ServiceReminder.swift in Sources */,
 				401C31152FBC5297B5876C3F /* VehicleCatalog.swift in Sources */,
 				69DF6A475FDE18097FB6F035 /* VehicleProfile.swift in Sources */,

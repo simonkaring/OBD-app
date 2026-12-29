@@ -17,7 +17,7 @@ public struct BatteryHealthPoint: Sendable, Equatable {
 /// `annualizedChangePct` needs at least two weeks of observations before it is reported;
 /// extrapolating a multi-year loss rate from a couple of days produces nonsense.
 public struct BatteryHealthTrend: Sendable, Equatable {
-    public static let minimumAnnualizationDays = 14.0
+    public static let minimumAnnualizationDays = RustCore.minimumBatteryHealthAnnualizationDays
 
     public let sampleCount: Int
     public let firstSohPct: Double
@@ -42,26 +42,17 @@ public struct BatteryHealthTrend: Sendable, Equatable {
 
     /// Returns nil until there are at least two usable readings.
     public static func summarize(points: [BatteryHealthPoint]) -> BatteryHealthTrend? {
-        let readings =
-            points
-            .filter { $0.sohPct.isFinite && (1...100).contains($0.sohPct) && $0.date.timeIntervalSince1970.isFinite }
-            .sorted { $0.date < $1.date }
-        guard readings.count >= 2, let first = readings.first, let last = readings.last else { return nil }
-
-        let observedDays = max(0, last.date.timeIntervalSince(first.date) / 86_400)
-        let change = last.sohPct - first.sohPct
-        let annualized =
-            observedDays >= minimumAnnualizationDays
-            ? (change / observedDays) * 365.0
-            : nil
-
+        let samples = points.map {
+            BatteryHealthSample(timestampS: $0.date.timeIntervalSince1970, sohPct: $0.sohPct)
+        }
+        guard let summary = RustCore.batteryHealthSummary(samples) else { return nil }
         return BatteryHealthTrend(
-            sampleCount: readings.count,
-            firstSohPct: first.sohPct,
-            latestSohPct: last.sohPct,
-            observedDays: observedDays,
-            changePct: change,
-            annualizedChangePct: annualized
+            sampleCount: Int(summary.sampleCount),
+            firstSohPct: summary.firstSohPct,
+            latestSohPct: summary.latestSohPct,
+            observedDays: summary.observedDays,
+            changePct: summary.changePct,
+            annualizedChangePct: summary.annualizedChangePct
         )
     }
 }

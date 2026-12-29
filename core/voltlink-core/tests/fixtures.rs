@@ -1475,3 +1475,466 @@ fn units() {
         );
     }
 }
+
+// --- DTC decoding fixtures (core/fixtures/dtc.json) ---
+
+#[derive(Deserialize)]
+struct DtcParseCase {
+    name: String,
+    hex: String,
+    service_byte: u8,
+    expected: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DtcValidCase {
+    name: String,
+    hex: String,
+    service_byte: u8,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct DtcFailureCase {
+    name: String,
+    raw: String,
+    expected: bool,
+}
+
+#[derive(Deserialize, Debug)]
+struct UdsDtcFixture {
+    sae_code: String,
+    failure_type: u8,
+    status: u8,
+}
+
+#[derive(Deserialize)]
+struct UdsCodesCase {
+    name: String,
+    payload: String,
+    expected: Option<Vec<UdsDtcFixture>>,
+}
+
+#[derive(Deserialize)]
+struct UdsNrcCase {
+    name: String,
+    payload: String,
+    expected: Option<u8>,
+}
+
+#[derive(Deserialize)]
+struct UdsSaeCodeCase {
+    name: String,
+    first: u8,
+    second: u8,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct UdsFailureTypeCase {
+    name: String,
+    failure_type: u8,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+struct UdsStatusCase {
+    name: String,
+    status: u8,
+    expected: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DtcFixture {
+    parse_response: Vec<DtcParseCase>,
+    buckets_valid: Vec<DtcValidCase>,
+    failure_responses: Vec<DtcFailureCase>,
+    uds_codes: Vec<UdsCodesCase>,
+    uds_negative_response: Vec<UdsNrcCase>,
+    uds_sae_code: Vec<UdsSaeCodeCase>,
+    uds_failure_type: Vec<UdsFailureTypeCase>,
+    uds_status: Vec<UdsStatusCase>,
+}
+
+#[test]
+fn dtc() {
+    let path = format!("{}/../fixtures/dtc.json", env!("CARGO_MANIFEST_DIR"));
+    let fixture: DtcFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for case in fixture.parse_response {
+        assert_eq!(
+            voltlink_core::dtc_parse_response(case.hex, case.service_byte),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.buckets_valid {
+        assert_eq!(
+            voltlink_core::dtc_buckets_valid(case.hex, case.service_byte),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.failure_responses {
+        assert_eq!(
+            voltlink_core::dtc_is_failure_response(case.raw),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.uds_codes {
+        let actual = voltlink_core::uds_dtc_codes(case.payload);
+        match (actual, case.expected) {
+            (None, None) => {}
+            (Some(actual), Some(expected)) => {
+                let actual: Vec<(String, u8, u8)> = actual
+                    .into_iter()
+                    .map(|d| (d.sae_code, d.failure_type, d.status))
+                    .collect();
+                let expected: Vec<(String, u8, u8)> = expected
+                    .into_iter()
+                    .map(|d| (d.sae_code, d.failure_type, d.status))
+                    .collect();
+                assert_eq!(actual, expected, "{}", case.name);
+            }
+            (actual, expected) => panic!("{}: {actual:?} != {expected:?}", case.name),
+        }
+    }
+    for case in fixture.uds_negative_response {
+        assert_eq!(
+            voltlink_core::uds_negative_response_code(case.payload),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.uds_sae_code {
+        assert_eq!(
+            voltlink_core::uds_sae_code(case.first, case.second),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.uds_failure_type {
+        assert_eq!(
+            voltlink_core::uds_failure_type_description(case.failure_type),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.uds_status {
+        assert_eq!(
+            voltlink_core::uds_status_descriptions(case.status),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+}
+
+// --- Vehicle profile decoding fixtures (core/fixtures/vehicle_profiles.json) ---
+
+#[derive(Deserialize)]
+struct ProfileCase {
+    name: String,
+    profile: String,
+    command: String,
+    raw_response: String,
+    expected: Vec<serde_json::Value>,
+}
+
+fn profile_kind(name: &str) -> voltlink_core::VehicleProfileKind {
+    use voltlink_core::VehicleProfileKind::*;
+    match name {
+        "generic_obd2" => GenericObd2,
+        "mercedes_eqa250" => MercedesEqa250,
+        "mercedes_eqa_obdb" => MercedesEqaObdb,
+        "volkswagen_meb" => VolkswagenMeb,
+        "hyundai_kia_egmp" => HyundaiKiaEgmp,
+        "nissan_leaf_ze1" => NissanLeafZe1,
+        other => panic!("unknown profile {other}"),
+    }
+}
+
+fn reading_json(reading: &voltlink_core::ProfileReading) -> serde_json::Value {
+    use serde_json::json;
+    use voltlink_core::ProfileReading::*;
+    match reading {
+        Speed { kmh } => json!({"kind": "speed", "kmh": kmh}),
+        Power {
+            voltage,
+            current,
+            power_kw,
+        } => json!({
+            "kind": "power",
+            "voltage": voltage,
+            "current": current,
+            "power_kw": power_kw,
+        }),
+        PackVoltage { volts } => json!({"kind": "pack_voltage", "volts": volts}),
+        PackCurrent { amps } => json!({"kind": "pack_current", "amps": amps}),
+        Soc { percent } => json!({"kind": "soc", "percent": percent}),
+        Soh { percent } => json!({"kind": "soh", "percent": percent}),
+        Aux12V { volts } => json!({"kind": "aux12_v", "volts": volts}),
+        MotorStats { rpm, torque } => {
+            json!({"kind": "motor_stats", "rpm": rpm, "torque": torque})
+        }
+        MotorRpm { rpm } => json!({"kind": "motor_rpm", "rpm": rpm}),
+        MotorTorque { torque } => json!({"kind": "motor_torque", "torque": torque}),
+        ChargingStats { kw_rate, ac_or_dc } => json!({
+            "kind": "charging_stats",
+            "kw_rate": kw_rate,
+            "ac_or_dc": ac_or_dc,
+        }),
+        FuelLevel { percent } => json!({"kind": "fuel_level", "percent": percent}),
+        ThrottlePosition { percent } => {
+            json!({"kind": "throttle_position", "percent": percent})
+        }
+        EngineLoad { percent } => json!({"kind": "engine_load", "percent": percent}),
+        CoolantTemp { celsius } => json!({"kind": "coolant_temp", "celsius": celsius}),
+        IntakeAirTemp { celsius } => json!({"kind": "intake_air_temp", "celsius": celsius}),
+        AmbientAirTemp { celsius } => {
+            json!({"kind": "ambient_air_temp", "celsius": celsius})
+        }
+        Maf { grams_per_sec } => {
+            json!({"kind": "maf", "grams_per_sec": grams_per_sec})
+        }
+        ManifoldPressure { kpa } => json!({"kind": "manifold_pressure", "kpa": kpa}),
+        OilTemp { celsius } => json!({"kind": "oil_temp", "celsius": celsius}),
+        TimingAdvance { degrees } => json!({"kind": "timing_advance", "degrees": degrees}),
+        BarometricPressure { kpa } => json!({"kind": "barometric_pressure", "kpa": kpa}),
+        VehicleRange { km } => json!({"kind": "vehicle_range", "km": km}),
+        CommunityMetric { metric, value } => {
+            json!({"kind": "community_metric", "metric": metric, "value": value})
+        }
+    }
+}
+
+fn assert_json_close(actual: &serde_json::Value, expected: &serde_json::Value, context: &str) {
+    match (actual, expected) {
+        (serde_json::Value::Number(a), serde_json::Value::Number(e)) => {
+            let (Some(a), Some(e)) = (a.as_f64(), e.as_f64()) else {
+                panic!("{context}: non-f64 number {a:?} vs {e:?}");
+            };
+            assert!(
+                (a - e).abs() <= 1e-9 * e.abs().max(1.0),
+                "{context}: {a} != {e}"
+            );
+        }
+        (serde_json::Value::Object(a), serde_json::Value::Object(e)) => {
+            assert_eq!(a.len(), e.len(), "{context}: key count");
+            for (key, e_value) in e {
+                let a_value = a
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{context}: missing {key}"));
+                assert_json_close(a_value, e_value, &format!("{context}.{key}"));
+            }
+        }
+        (serde_json::Value::Array(a), serde_json::Value::Array(e)) => {
+            assert_eq!(a.len(), e.len(), "{context}: length");
+            for (index, (a_value, e_value)) in a.iter().zip(e).enumerate() {
+                assert_json_close(a_value, e_value, &format!("{context}[{index}]"));
+            }
+        }
+        _ => assert_eq!(actual, expected, "{context}"),
+    }
+}
+
+#[test]
+fn vehicle_profiles() {
+    let path = format!(
+        "{}/../fixtures/vehicle_profiles.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let cases: Vec<ProfileCase> =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for case in cases {
+        let kind = profile_kind(&case.profile);
+        let actual: Vec<serde_json::Value> = voltlink_core::profile_parse_responses(
+            kind,
+            case.command.clone(),
+            case.raw_response.clone(),
+        )
+        .iter()
+        .map(reading_json)
+        .collect();
+        assert_eq!(actual.len(), case.expected.len(), "{}: count", case.name);
+        for (index, (actual, expected)) in actual.iter().zip(&case.expected).enumerate() {
+            assert_json_close(actual, expected, &format!("{}[{index}]", case.name));
+        }
+        let primary = voltlink_core::profile_parse_response(kind, case.command, case.raw_response);
+        assert_eq!(
+            primary.is_some(),
+            !actual.is_empty(),
+            "{}: single reading presence",
+            case.name
+        );
+    }
+}
+
+// --- History summary fixtures (core/fixtures/history_summaries.json) ---
+
+#[derive(Deserialize)]
+struct BatteryHealthFixture {
+    battery_health: Vec<BatteryHealthCase>,
+    charging_history: Vec<ChargingHistoryCase>,
+}
+
+#[derive(Deserialize)]
+struct BatteryHealthCase {
+    name: String,
+    points: Vec<BatteryHealthSampleFixture>,
+    expected: Option<BatteryHealthExpected>,
+}
+
+#[derive(Deserialize)]
+struct BatteryHealthSampleFixture {
+    timestamp_s: f64,
+    soh_pct: f64,
+}
+
+#[derive(Deserialize, Debug)]
+struct BatteryHealthExpected {
+    sample_count: u32,
+    first_soh_pct: f64,
+    latest_soh_pct: f64,
+    observed_days: f64,
+    change_pct: f64,
+    annualized_change_pct: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct ChargingHistoryCase {
+    name: String,
+    sessions: Vec<ChargingSessionFixture>,
+    since_ms: i64,
+    price_per_kwh: f64,
+    expected: ChargingHistoryExpected,
+}
+
+#[derive(Deserialize)]
+struct ChargingSessionFixture {
+    start_ms: i64,
+    end_ms: Option<i64>,
+    total_kwh_delivered: f64,
+    is_dc_charging: bool,
+}
+
+#[derive(Deserialize)]
+struct ChargingHistoryExpected {
+    session_count: u32,
+    energy_kwh: f64,
+    cost: f64,
+    has_cost: bool,
+    dc_sessions: u32,
+    ac_sessions: u32,
+    average_power_kw: f64,
+}
+
+#[test]
+fn history_summaries() {
+    let path = format!(
+        "{}/../fixtures/history_summaries.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: BatteryHealthFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for case in fixture.battery_health {
+        let points: Vec<voltlink_core::BatteryHealthSample> = case
+            .points
+            .iter()
+            .map(|p| voltlink_core::BatteryHealthSample {
+                timestamp_s: p.timestamp_s,
+                soh_pct: p.soh_pct,
+            })
+            .collect();
+        let actual = voltlink_core::battery_health_summarize(points);
+        match (actual, case.expected) {
+            (None, None) => {}
+            (Some(actual), Some(expected)) => {
+                assert_eq!(actual.sample_count, expected.sample_count, "{}", case.name);
+                assert_close(
+                    Some(actual.first_soh_pct),
+                    Some(expected.first_soh_pct),
+                    1e-9,
+                    &case.name,
+                );
+                assert_close(
+                    Some(actual.latest_soh_pct),
+                    Some(expected.latest_soh_pct),
+                    1e-9,
+                    &case.name,
+                );
+                assert_close(
+                    Some(actual.observed_days),
+                    Some(expected.observed_days),
+                    1e-9,
+                    &case.name,
+                );
+                assert_close(
+                    Some(actual.change_pct),
+                    Some(expected.change_pct),
+                    1e-9,
+                    &case.name,
+                );
+                assert_close(
+                    actual.annualized_change_pct,
+                    expected.annualized_change_pct,
+                    1e-9,
+                    &case.name,
+                );
+            }
+            (actual, expected) => panic!("{}: {actual:?} != {expected:?}", case.name),
+        }
+    }
+
+    assert_eq!(
+        voltlink_core::battery_health_minimum_annualization_days(),
+        14.0
+    );
+
+    for case in fixture.charging_history {
+        let sessions: Vec<voltlink_core::ChargingHistorySession> = case
+            .sessions
+            .iter()
+            .map(|s| voltlink_core::ChargingHistorySession {
+                start_ms: s.start_ms,
+                end_ms: s.end_ms,
+                total_kwh_delivered: s.total_kwh_delivered,
+                is_dc_charging: s.is_dc_charging,
+            })
+            .collect();
+        let actual =
+            voltlink_core::charging_history_summarize(sessions, case.since_ms, case.price_per_kwh);
+        let expected = case.expected;
+        assert_eq!(
+            actual.session_count, expected.session_count,
+            "{}",
+            case.name
+        );
+        assert_close(
+            Some(actual.energy_kwh),
+            Some(expected.energy_kwh),
+            1e-9,
+            &case.name,
+        );
+        assert_close(Some(actual.cost), Some(expected.cost), 1e-9, &case.name);
+        assert_eq!(actual.has_cost, expected.has_cost, "{}", case.name);
+        assert_eq!(actual.dc_sessions, expected.dc_sessions, "{}", case.name);
+        assert_eq!(actual.ac_sessions, expected.ac_sessions, "{}", case.name);
+        assert_close(
+            Some(actual.average_power_kw),
+            Some(expected.average_power_kw),
+            1e-9,
+            &case.name,
+        );
+    }
+}

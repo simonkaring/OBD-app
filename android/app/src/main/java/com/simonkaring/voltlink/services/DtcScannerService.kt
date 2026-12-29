@@ -1,8 +1,12 @@
 package com.simonkaring.voltlink.services
 
+import com.simonkaring.voltlink.core.obd.DiagnosticModule
 import com.simonkaring.voltlink.core.obd.DtcCode
+import com.simonkaring.voltlink.core.obd.DtcDecoding
 import com.simonkaring.voltlink.core.obd.FreezeFrameSignal
 import com.simonkaring.voltlink.core.obd.IsoTp
+import com.simonkaring.voltlink.core.obd.UdsDiagnosticTroubleCode
+import com.simonkaring.voltlink.core.obd.UdsDiagnostics
 import com.simonkaring.voltlink.data.DtcLocalDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -11,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.util.Locale
 
 data class DiagnosticsState(
     val codes: List<DtcCode> = emptyList(),
@@ -20,6 +23,8 @@ data class DiagnosticsState(
     val lastScanDate: Instant? = null,
     val errorMessage: String? = null,
     val scanSucceeded: Boolean = false,
+    /** Names modules whose UDS fault memory did not answer, so silence is never "no faults". */
+    val moduleScanNotice: String? = null,
 ) {
     val healthSummary: String
         get() = when {
@@ -108,8 +113,70 @@ class DtcScannerService(
             codes = combined,
         )
 
+        // Mode 02 uses the profile's addressing, so read freeze frames before the module
+        // scan moves the adapter to the last module's headers.
         attachFreezeFrames()
+        scanModuleFaultMemories()
         _state.value = _state.value.copy(isScanning = false, progress = 1.0)
+    }
+
+    /**
+     * Reads each module's UDS `19 02` fault memory, mirroring the iOS scanner. Modules are
+     * addressed one at a time because `0x19` is physical-addressed; a module the car does
+     * not answer is skipped and named in `moduleScanNotice`.
+     */
+    private suspend fun scanModuleFaultMemories() {
+        if (manager.isDemoMode.value) return
+        val modules = manager.selectedProfile.diagnosticModules
+        if (modules.isEmpty()) return
+        val skipped = mutableListOf<String>()
+        for (module in modules) {
+            val ready = manager.sendSetupCommands(
+                listOf("AT CRA ${module.responseHeader}", "AT SH ${module.requestHeader}"),
+            )
+            if (!ready) {
+                skipped += module.name
+                continue
+            }
+            val answered = readModuleFaultMemory(
+                module,
+                command = UdsDiagnostics.READ_DTC_BY_STATUS_MASK,
+                allowMaskRetry = true,
+            )
+            if (!answered) skipped += module.name
+        }
+        moduleScanNotice(skipped)?.let { notice ->
+            _state.value = _state.value.copy(moduleScanNotice = notice)
+        }
+    }
+
+    private suspend fun readModuleFaultMemory(
+        module: DiagnosticModule,
+        command: String,
+        allowMaskRetry: Boolean,
+    ): Boolean {
+        val raw = manager.sendCommandResult(command).getOrNull() ?: ""
+        return when (val reply = decodeModuleFaultMemory(raw, allowMaskRetry)) {
+            is ModuleFaultMemory.Codes -> {
+                val newCodes = reply.codes.map {
+                    database.lookupUDS(
+                        saeCode = it.saeCode,
+                        failureType = it.failureType,
+                        status = it.status,
+                        module = module.name,
+                        manufacturer = manufacturer,
+                    )
+                }
+                _state.value = _state.value.copy(
+                    codes = mergeCodes(_state.value.codes, newCodes),
+                )
+                true
+            }
+            is ModuleFaultMemory.RetryConfirmed ->
+                // Some modules reject the full status mask; retry confirmed-only once.
+                readModuleFaultMemory(module, UdsDiagnostics.READ_CONFIRMED_DTCS, allowMaskRetry = false)
+            ModuleFaultMemory.Failed -> false
+        }
     }
 
     /** Reads the stored Mode 02 frame; unsupported PIDs are skipped. */
@@ -122,7 +189,9 @@ class DtcScannerService(
             frames[signal.label] = signal.display(value)
         }
         if (frames.isNotEmpty()) {
-            _state.value = _state.value.copy(codes = _state.value.codes.map { it.copy(freezeFrameData = frames) })
+            _state.value = _state.value.copy(
+                codes = withFreezeFrames(_state.value.codes, frames),
+            )
         }
     }
 
@@ -146,7 +215,12 @@ class DtcScannerService(
                 val succeeded = raw != null && !isNegativeOrEmpty(raw) &&
                     IsoTp.assemblePayloads(raw).any { it.payload.startsWith("44") }
                 if (succeeded) {
-                    _state.value = _state.value.copy(codes = emptyList(), errorMessage = null)
+                    // Mode 04 only clears emission codes; module fault memories stay until
+                    // each module is cleared too, so keep them visible.
+                    _state.value = _state.value.copy(
+                        codes = _state.value.codes.filter { it.moduleName != null },
+                        errorMessage = null,
+                    )
                 } else {
                     _state.value = _state.value.copy(
                         errorMessage = "The vehicle did not confirm that codes were cleared.",
@@ -181,51 +255,8 @@ class DtcScannerService(
     }
 
     /** Merges codes from every responding ECU bucket, deduped by code, preserving arrival order. */
-    fun parseDtcResponse(hex: String, serviceByte: Int, manufacturer: String? = null): List<DtcCode> {
-        val results = mutableListOf<DtcCode>()
-        for (frame in IsoTp.assemblePayloads(hex)) {
-            for (code in decodeDtcCodes(frame.payload, serviceByte, manufacturer)) {
-                if (results.none { it.code == code.code }) results += code
-            }
-        }
-        return results
-    }
-
-    private fun decodeDtcCodes(payload: String, serviceByte: Int, manufacturer: String?): List<DtcCode> {
-        val bytes = IsoTp.hexBytes(payload)
-        val serviceIndex = bytes.indexOfFirst { (it.toInt() and 0xFF) == serviceByte }
-        if (serviceIndex < 0 || serviceIndex + 1 >= bytes.size) return emptyList()
-
-        val count = bytes[serviceIndex + 1].toInt() and 0xFF
-        val results = mutableListOf<DtcCode>()
-        var index = serviceIndex + 2
-        var parsed = 0
-        while (parsed < count && index + 1 < bytes.size) {
-            val first = bytes[index].toInt() and 0xFF
-            val second = bytes[index + 1].toInt() and 0xFF
-            index += 2
-            parsed += 1
-            if (first == 0 && second == 0) continue
-
-            val prefix = when ((first and 0xC0) shr 6) {
-                0 -> "P"
-                1 -> "C"
-                2 -> "B"
-                else -> "U"
-            }
-            val code = String.format(
-                Locale.US,
-                "%s%X%X%X%X",
-                prefix,
-                (first and 0x30) shr 4,
-                first and 0x0F,
-                (second and 0xF0) shr 4,
-                second and 0x0F,
-            )
-            results += database.lookup(code, manufacturer)
-        }
-        return results
-    }
+    fun parseDtcResponse(hex: String, serviceByte: Int, manufacturer: String? = null): List<DtcCode> =
+        DtcDecoding.parseResponse(hex, serviceByte).map { database.lookup(it, manufacturer) }
 
     private fun selectedManufacturer(): String? = when (manager.selectedProfileId.value) {
         com.simonkaring.voltlink.core.vehicles.VehicleProfileId.MERCEDES_EQ_A250,
@@ -235,23 +266,48 @@ class DtcScannerService(
         else -> "Generic"
     }
 
-    private fun isNegativeOrEmpty(raw: String): Boolean {
-        val upper = raw.uppercase().trim()
-        if (upper.isEmpty()) return true
-        return listOf(
-            "NO DATA", "ERROR", "?", "STOPPED", "UNABLE TO CONNECT",
-            "7F 03", "7F03", "7F 07", "7F07", "7F 04", "7F04",
-        ).any { upper.contains(it) }
-    }
+    private fun isNegativeOrEmpty(raw: String): Boolean = DtcDecoding.isFailureResponse(raw)
 
     companion object {
         /** True when every matching response has a count byte and all counted DTC pairs. */
-        internal fun hasValidDtcBuckets(hex: String, serviceByte: Int): Boolean {
-            val payloads = IsoTp.assemblePayloads(hex).map { IsoTp.hexBytes(it.payload) }
-            val responses = payloads.filter { it.isNotEmpty() && (it[0].toInt() and 0xFF) == serviceByte }
-            return responses.isNotEmpty() && responses.all { bytes ->
-                bytes.size >= 2 && bytes.size >= 2 + (bytes[1].toInt() and 0xFF) * 2
+        internal fun hasValidDtcBuckets(hex: String, serviceByte: Int): Boolean =
+            DtcDecoding.bucketsValid(hex, serviceByte)
+
+        /** Appends [newCodes] not already present by id, preserving arrival order. */
+        internal fun mergeCodes(existing: List<DtcCode>, newCodes: List<DtcCode>): List<DtcCode> {
+            val combined = existing.toMutableList()
+            for (code in newCodes) {
+                if (combined.none { it.id == code.id }) combined += code
             }
+            return combined
+        }
+
+        /** A module fault has no Mode 02 frame; only emission codes carry one. */
+        internal fun withFreezeFrames(
+            codes: List<DtcCode>,
+            frames: Map<String, String>,
+        ): List<DtcCode> = codes.map { code ->
+            if (code.moduleName != null) code else code.copy(freezeFrameData = frames)
+        }
+
+        /** Names modules that did not answer, so silence is never shown as fault-free. */
+        internal fun moduleScanNotice(skipped: List<String>): String? =
+            if (skipped.isEmpty()) null else "No fault memory from ${skipped.joinToString(", ")}."
+
+        /** Decodes one UDS `19` module reply and says whether to retry confirmed-only. */
+        internal fun decodeModuleFaultMemory(raw: String, allowMaskRetry: Boolean): ModuleFaultMemory {
+            val payloads = IsoTp.assemblePayloads(raw)
+            val parsed = payloads.map { UdsDiagnostics.codes(it.payload) }
+            if (parsed.any { it != null }) {
+                val codes = parsed.filterNotNull().flatten()
+                    .filter { it.saeCode != "0000" }
+                return ModuleFaultMemory.Codes(codes)
+            }
+            val nrc = payloads.mapNotNull { UdsDiagnostics.negativeResponseCode(it.payload) }.firstOrNull()
+            if (allowMaskRetry && (nrc == 0x31 || nrc == 0x12)) {
+                return ModuleFaultMemory.RetryConfirmed
+            }
+            return ModuleFaultMemory.Failed
         }
 
         /** Reset to functional addressing, keeping the profile's chosen bus protocol. */
@@ -264,4 +320,11 @@ class DtcScannerService(
             return commands
         }
     }
+}
+
+/** Result of decoding one module's UDS `19` reply. */
+internal sealed interface ModuleFaultMemory {
+    data class Codes(val codes: List<UdsDiagnosticTroubleCode>) : ModuleFaultMemory
+    data object RetryConfirmed : ModuleFaultMemory
+    data object Failed : ModuleFaultMemory
 }

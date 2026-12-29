@@ -304,67 +304,21 @@ public final class DTCScannerService: ObservableObject {
     /// Returns decoded codes, or nil if the adapter/ECU reported a failure (as opposed to a clean "0 codes").
     private func codes(from result: Result<String, Error>, serviceByte: UInt8) -> [DTCCode]? {
         guard case .success(let hex) = result, !Self.isNegativeOrEmpty(hex) else { return nil }
-        let payloads = isoParser.assembleISOTPPayloads(hex).map { ISO15765Parser.hexBytes($0.payload) }
-        let responses = payloads.filter { $0.first == serviceByte }
-        guard !responses.isEmpty, responses.allSatisfy({ $0.count >= 2 && $0.count >= 2 + Int($0[1]) * 2 }) else { return nil }
+        guard RustCore.dtcBucketsOk(hex: hex, serviceByte: serviceByte) else { return nil }
         return parseDTCResponse(hex, serviceByte: serviceByte, manufacturer: scanManufacturer)
     }
 
     private static func isNegativeOrEmpty(_ raw: String) -> Bool {
-        let upper = raw.uppercased()
-        return upper.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || ["NO DATA", "ERROR", "?", "STOPPED", "UNABLE TO CONNECT", "7F 03", "7F03", "7F 07", "7F07", "7F 04", "7F04"].contains { upper.contains($0) }
+        RustCore.dtcFailureResponse(raw)
     }
 
     /// `internal` (not `private`) so unit tests can exercise the decoder directly.
-    /// Merges DTCs from every responding ECU's ISO-TP bucket (deduped by `.code`, preserving
-    /// arrival order) so a broadcast scan where one module reports "no codes" doesn't hide
-    /// another module's codes.
+    /// Rust decodes the shared Mode 03/07 payloads from every ECU bucket, deduped in
+    /// arrival order; the local database maps each SAE code to its description.
     func parseDTCResponse(_ hex: String, serviceByte: UInt8, manufacturer: String? = nil) -> [DTCCode] {
-        var results: [DTCCode] = []
-        for (_, payload) in isoParser.assembleISOTPPayloads(hex) {
-            for code in decodeDTCs(fromPayload: payload, serviceByte: serviceByte, manufacturer: manufacturer)
-            where !results.contains(where: { $0.code == code.code }) {
-                results.append(code)
-            }
+        RustCore.dtcCodes(hex: hex, serviceByte: serviceByte).map {
+            db.lookup(code: $0, manufacturer: manufacturer)
         }
-        return results
-    }
-
-    private func decodeDTCs(fromPayload payload: String, serviceByte: UInt8, manufacturer: String?) -> [DTCCode] {
-        let bytes = ISO15765Parser.hexBytes(payload)
-
-        guard let serviceIndex = bytes.firstIndex(of: serviceByte), serviceIndex + 1 < bytes.count else { return [] }
-
-        let count = Int(bytes[serviceIndex + 1])
-        var results: [DTCCode] = []
-        var index = serviceIndex + 2
-        var parsed = 0
-
-        while parsed < count, index + 1 < bytes.count {
-            let firstByte = bytes[index]
-            let secondByte = bytes[index + 1]
-            index += 2
-            parsed += 1
-
-            if firstByte == 0 && secondByte == 0 { continue }
-
-            let typePrefix: String
-            switch (firstByte & 0xC0) >> 6 {
-            case 0: typePrefix = "P"
-            case 1: typePrefix = "C"
-            case 2: typePrefix = "B"
-            case 3: typePrefix = "U"
-            default: typePrefix = "P"
-            }
-            let digit1 = (firstByte & 0x30) >> 4
-            let digit2 = firstByte & 0x0F
-            let digit3 = (secondByte & 0xF0) >> 4
-            let digit4 = secondByte & 0x0F
-            let codeStr = String(format: "%@%X%X%X%X", typePrefix, digit1, digit2, digit3, digit4)
-            results.append(db.lookup(code: codeStr, manufacturer: manufacturer))
-        }
-        return results
     }
 
 }
