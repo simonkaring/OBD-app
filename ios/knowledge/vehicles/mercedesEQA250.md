@@ -22,7 +22,7 @@ status: "stable"
 | Display name | Mercedes-Benz EQA 250 (2021) |
 | Electric vehicle | Yes |
 | Usable battery capacity | 66.5 kWh |
-| Catalog models | 1 |
+| Catalog models | 0 |
 | Polling commands | 4 |
 
 # Supported Metrics
@@ -56,7 +56,3 @@ AT FCSH 18DA59F1
 AT FCSD 300000
 AT FCSM 1
 ```
-
-# Catalog Coverage
-
-- Mercedes-Benz EQA 250 · 2021 · Verified live telemetry

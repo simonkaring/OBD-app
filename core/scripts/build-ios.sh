@@ -10,11 +10,8 @@ cd "$(dirname "$0")/.."
 ios_dir=../ios
 lib=libvoltlink_core.a
 
-case "$(uname -m)" in
-  arm64) sim_target=aarch64-apple-ios-sim mac_target=aarch64-apple-darwin ;;
-  *) sim_target=x86_64-apple-ios mac_target=x86_64-apple-darwin ;;
-esac
-targets=(aarch64-apple-ios "$sim_target" "$mac_target")
+mac_target="$(rustc -vV | sed -n 's/^host: //p')"
+targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios "$mac_target")
 rustup target add "${targets[@]}"
 for target in "${targets[@]}"; do
   cargo build --release -p voltlink-core --target "$target"
@@ -32,11 +29,14 @@ cp "$gen/voltlink_coreFFI.modulemap" "$headers/module.modulemap"
 
 xcframework="$ios_dir/Frameworks/VoltLinkCoreFFI.xcframework"
 rm -rf "$xcframework"
-args=()
-for target in "${targets[@]}"; do
-  args+=(-library "target/$target/release/$lib" -headers "$headers")
-done
-xcodebuild -create-xcframework "${args[@]}" -output "$xcframework"
+# Xcode's generic simulator destination links both architectures.
+xcrun lipo -create "target/aarch64-apple-ios-sim/release/$lib" \
+  "target/x86_64-apple-ios/release/$lib" -output "$gen/$lib"
+xcodebuild -create-xcframework \
+  -library "target/aarch64-apple-ios/release/$lib" -headers "$headers" \
+  -library "$gen/$lib" -headers "$headers" \
+  -library "target/$mac_target/release/$lib" -headers "$headers" \
+  -output "$xcframework"
 
 mkdir -p "$ios_dir/Core/RustCore"
 {

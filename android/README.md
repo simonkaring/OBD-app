@@ -35,20 +35,26 @@ Compose and the Android Bluetooth LE stack, with no shared build tooling with `i
 - **Localized copy**: every user-visible string lives in `res/values/strings.xml`, so a
   translation only needs another `values-<lang>` folder.
 
-## Build & run
+## Quick start
 
-The Gradle build compiles the shared Rust core (`../core`) through
-`core/scripts/build-android.sh`, so it needs Rust and cargo-ndk once:
+Install JDK 17, [Rust via rustup](https://rustup.rs/), and Android SDK 36
+with NDK `28.2.13676358` in Android Studio's SDK Manager. Set `ANDROID_HOME`
+to the SDK directory or set `sdk.dir` in `android/local.properties`.
+From `android/`, run the first two commands once. Gradle builds the Rust core.
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
 cargo install cargo-ndk
+./gradlew assembleDebug
 ```
 
-```bash
-cd android
+Find the APK at `app/build/outputs/apk/debug/app-debug.apk`. To try the app,
+start an Android 10+ emulator or connect a phone with USB debugging enabled,
+run `./gradlew installDebug`, then open VoltLink and choose Demo Mode.
 
-./gradlew assembleDebug                 # build the APK
+### Tests and release builds
+
+```bash
 ./gradlew testDebugUnitTest             # engine unit tests (ISO-TP, profiles, telemetry, layouts)
 ./gradlew connectedDebugAndroidTest     # Compose UI tests (needs an emulator/device)
 ./gradlew lintDebug                     # Android lint

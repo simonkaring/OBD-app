@@ -8,11 +8,11 @@ physics-based demo mode that needs no hardware.
 
 ## Repository layout
 
-This is a two-project repository: each platform owns its sources, build tooling,
-and tests, and the projects do not share build files.
+Each platform has its own app and tests. Both use the same Rust core.
 
 ```text
 .
+├── core/       # Shared Rust logic, UniFFI bindings and fixtures
 ├── ios/        # SwiftUI + CarPlay app, VoltLink.xcodeproj, SwiftPM tests, OKF knowledge bundle
 └── android/    # Kotlin + Compose app, Gradle build, unit/UI tests, OKF knowledge bundle
 ```
@@ -24,25 +24,35 @@ and tests, and the projects do not share build files.
 
 ## Quick start (iOS)
 
+From the repository root on macOS, install full Xcode with an iOS Simulator
+runtime and [Rust via rustup](https://rustup.rs/). No signing team is needed for Simulator.
+
 ```bash
+./core/scripts/build-ios.sh
 cd ios
-swift test                     # engine + app logic on macOS
-open VoltLink.xcodeproj        # build/run the iOS & CarPlay app (Cmd+R)
+xcodebuild -scheme VoltLink -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build/Simulator build
 ```
 
-Architecture, features, screenshots, simulator/CarPlay setup, and packaging
-instructions live in [`ios/README.md`](ios/README.md).
+[Install and launch in Simulator](ios/README.md#quick-start) or open
+`VoltLink.xcodeproj` and press **Cmd+R** with an iPhone simulator selected.
+Choose Demo Mode to try it without a car.
 
 ## Quick start (Android)
 
+From the repository root with JDK 17, Android SDK 36, NDK `28.2.13676358`
+and [Rust via rustup](https://rustup.rs/):
+
 ```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+cargo install cargo-ndk
 cd android
-./gradlew assembleDebug        # build the debug APK
-./gradlew testDebugUnitTest    # JVM unit tests (engine, profiles, layouts)
+./gradlew assembleDebug
 ```
 
-Architecture, feature parity with iOS, the Android Auto pane, and the emulator
-setup live in [`android/README.md`](android/README.md).
+The APK is at `app/build/outputs/apk/debug/app-debug.apk` inside `android/`.
+Run `./gradlew installDebug` with an emulator or device connected, then open
+VoltLink and choose Demo Mode. [Android setup](android/README.md#quick-start).
 
 ## Repository-wide files
 

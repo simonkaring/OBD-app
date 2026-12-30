@@ -118,7 +118,7 @@ final class ABRPProfileLoaderTests: XCTestCase {
         XCTAssertTrue(brands.contains("Hyundai"))
         XCTAssertTrue(brands.contains("Volkswagen"))
         XCTAssertTrue(brands.contains("Zeekr"))
-        XCTAssertEqual(VehicleCatalog.allModels.first { $0.id == "mb-eqa-250" }?.batteryCapacityKWh, 66.5)
+        XCTAssertEqual(VehicleCatalog.allModels.first { $0.id == "mb-eqa-250-obdb" }?.batteryCapacityKWh, 66.5)
         XCTAssertEqual(VehicleCatalog.allModels.first { $0.id == "zeekr-7x-100" }?.batteryCapacityKWh, 100.0)
 
         // Canonical case-insensitive sorting is shared with Android through the Rust core.
@@ -133,7 +133,7 @@ final class ABRPProfileLoaderTests: XCTestCase {
         let mercedes = try? XCTUnwrap(VehicleCatalog.brands.first { $0.id == "mercedes_benz" })
         let eqa = mercedes?.modelFamilies.first { $0.id == "mercedes_benz-eqa" }
         XCTAssertGreaterThanOrEqual(eqa?.variants.count ?? 0, 3)
-        XCTAssertEqual(eqa?.variants.filter { $0.telemetrySupport == .verified }.map(\.id), ["mb-eqa-250"])
+        XCTAssertEqual(eqa?.variants.filter { $0.telemetrySupport == .community }.map(\.id), ["mb-eqa-250-obdb"])
 
         XCTAssertTrue(
             VehicleCatalog.allModels.allSatisfy {

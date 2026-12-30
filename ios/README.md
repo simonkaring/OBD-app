@@ -28,43 +28,55 @@ Engineered for Bluetooth Low Energy (BLE) OBD-II adapters—specifically optimiz
 
 ---
 
-## 🚀 Quick Start Guide
+## Quick start
 
 ### Prerequisites
 
-- **macOS Sonoma / Sequoia** with **Xcode 15.0+** or **Xcode 16.0+**
+- **macOS** with full **Xcode 16+** (Swift 6) and an iOS Simulator runtime
 - **iOS 17.0+** iPhone or Simulator
 - Optional: **Vgate iCar Pro 2S (BLE)** OBD-II adapter (or use built-in **Demo Mode**)
-- **Rust** (rustup) for the shared core: run `../core/scripts/build-ios.sh` once before
+- **[Rust via rustup](https://rustup.rs/)** for the shared core: run `../core/scripts/build-ios.sh` once before
   building or testing, and again after any change under `core/`. It writes the gitignored
   `Frameworks/VoltLinkCoreFFI.xcframework` and `Core/RustCore/voltlink_core.swift`.
 
 ---
 
-### Option 1: Running & Building via Terminal (CLI)
+### Build and run from Terminal
 
-#### 1. Building for iOS Simulator via Terminal
-
-You can build the iOS app directly from terminal using `xcodebuild`:
+Run from `ios/`. This uses Xcode's command-line tools without opening the IDE
+or configuring an Apple signing team.
 
 ```bash
-xcodebuild -scheme VoltLink -destination 'platform=iOS Simulator,name=iPhone 17'
+../core/scripts/build-ios.sh
+xcodebuild -scheme VoltLink -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build/Simulator build
+xcrun simctl list devices available
 ```
 
-#### 2. Launching the iOS Simulator from Terminal
+Pick a simulator name from the list. Skip `boot` if it's already running.
 
 ```bash
-# Open macOS Simulator app
-open -a Simulator
-
-# Boot a specific iPhone simulator
-xcrun simctl boot "iPhone 17"
+device="iPhone 17"
+xcrun simctl boot "$device"
+xcrun simctl install "$device" build/Simulator/Build/Products/Debug-iphonesimulator/VoltLink.app
+xcrun simctl launch "$device" com.simonkaring.voltlink
 ```
 
-#### 3. Running Tests via Terminal
+To see the running device on Xcode 27, run
+`open "$(xcode-select -p)/../Applications/DeviceHub.app"` and select the iPhone.
+On older Xcode versions, use `open -a Simulator`.
+
+Choose **Start Demo Mode** to explore without an adapter. For a real EQA 250,
+use the **OBDb community** profile on an iPhone. Existing custom EQA
+selections switch to OBDb automatically.
+
+If the linker reports missing `x86_64` or `uniffi_voltlink_core` symbols,
+rerun `../core/scripts/build-ios.sh` to rebuild both simulator architectures.
+
+### Tests
 
 ```bash
-# Run the engine/unit suite via SwiftPM (228 tests)
+# Run the engine/unit suite via SwiftPM
 swift test
 
 # Run the iOS UI smoke test (first-run demo mode + diagnostics)
@@ -83,11 +95,12 @@ hand-editing the project file.
 
 ---
 
-### Option 2: Running in Xcode (GUI)
+### Run in Xcode
 
-1. **Open the Project in Xcode**:
+1. **Build the Rust core and open the project** (from `ios/`):
 
    ```bash
+   ../core/scripts/build-ios.sh
    open VoltLink.xcodeproj
    ```
 
@@ -98,10 +111,7 @@ hand-editing the project file.
 3. **Run the App (`Cmd + R`)**:
    - Xcode will compile `VoltLink.app` and launch it directly in your Simulator!
 
-4. **Build & Run**:
-   Press `Cmd + R` to build and launch the application.
-
-5. **Testing Apple CarPlay**:
+4. **Testing Apple CarPlay**:
    While the iOS Simulator is running:
    - In the Simulator menu, go to **I/O -> External Displays -> CarPlay**.
    - A secondary CarPlay display window will open running the native VoltLink CarPlay dashboard!

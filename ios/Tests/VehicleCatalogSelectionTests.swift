@@ -223,21 +223,34 @@ final class VehicleCatalogSelectionTests: XCTestCase {
         XCTAssertFalse(manager.hasSelectedVehicle, "A default is not a choice the user made")
     }
 
+    func testRetiredEQASelectionMigratesToOBDb() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("mb-eqa-250", forKey: VehicleDataManager.selectedVehicleIDDefaultsKey)
+        defaults.set(2021, forKey: VehicleDataManager.selectedModelYearDefaultsKey)
+        let manager = VehicleDataManager(userDefaults: defaults)
+        XCTAssertTrue(manager.hasSelectedVehicle)
+        XCTAssertEqual(manager.selectedProfileID, .mercedesEQAOBDb)
+        XCTAssertEqual(manager.selectedModelYear, 2021)
+        XCTAssertEqual(defaults.string(forKey: VehicleDataManager.selectedVehicleIDDefaultsKey), VehicleCatalog.eqaOBDbModel.id)
+    }
+
     func testDecoderOptionsListEveryDecoderForTheSelectedCar() {
+        XCTAssertFalse(VehicleCatalog.allModels.contains { $0.profileID == .mercedesEQA250 })
         let eqa = VehicleCatalog.profileOptions(
-            selectedModelID: VehicleCatalog.defaultModel.id,
+            selectedModelID: VehicleCatalog.eqaOBDbModel.id,
             currentProfileID: .mercedesEQAOBDb)
-        XCTAssertEqual(Set(eqa.map(\.profileID)), [.mercedesEQA250, .mercedesEQAOBDb])
-        XCTAssertEqual(eqa.count, 2, "Generic-bound EQA rows must not masquerade as decoders")
+        XCTAssertEqual(eqa.map(\.profileID), [.mercedesEQAOBDb])
 
         // Without a picked row the active profile anchors the comparison.
-        let anchored = VehicleCatalog.profileOptions(selectedModelID: nil, currentProfileID: .mercedesEQA250)
-        XCTAssertEqual(Set(anchored.map(\.profileID)), [.mercedesEQA250, .mercedesEQAOBDb])
+        let anchored = VehicleCatalog.profileOptions(selectedModelID: nil, currentProfileID: .mercedesEQAOBDb)
+        XCTAssertEqual(anchored.map(\.profileID), [.mercedesEQAOBDb])
 
-        // A generic-bound EQA variant still offers the two dedicated decoders.
+        // A generic-bound EQA variant still offers OBDb.
         let genericBound = VehicleCatalog.profileOptions(
             selectedModelID: "mercedes_benz-eqa-300_4matic-6000", currentProfileID: .genericEV)
-        XCTAssertEqual(Set(genericBound.map(\.profileID)), [.mercedesEQA250, .mercedesEQAOBDb])
+        XCTAssertEqual(genericBound.map(\.profileID), [.mercedesEQAOBDb])
 
         // A family with no dedicated decoder has nothing to compare.
         let generic = VehicleCatalog.profileOptions(

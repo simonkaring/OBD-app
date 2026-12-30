@@ -11,8 +11,6 @@ public final class VehicleDataManager: OBDConnectionDelegate {
 
     public private(set) var latestTelemetry = TelemetrySnapshot()
     public private(set) var connectionState: BLEConnectionState = .disconnected
-    /// Starts on the EQA OBDb community signal set; the older verified EQA decoder stays
-    /// selectable as an alternative for the same car.
     public private(set) var selectedProfile: VehicleProfile = MercedesEQAOBDbProfile()
     public private(set) var selectedProfileID: VehicleProfileID = .mercedesEQAOBDb
     public private(set) var selectedVehicle = VehicleCatalog.defaultSelection
@@ -93,6 +91,9 @@ public final class VehicleDataManager: OBDConnectionDelegate {
             self.persistenceDefaults = .standard
         }
 
+        if persistenceDefaults?.string(forKey: Self.selectedVehicleIDDefaultsKey) == VehicleCatalog.defaultModel.id {
+            persistenceDefaults?.set(VehicleCatalog.eqaOBDbModel.id, forKey: Self.selectedVehicleIDDefaultsKey)
+        }
         if let selectedVehicleID = persistenceDefaults?.string(forKey: Self.selectedVehicleIDDefaultsKey),
             let restoredVehicle = VehicleCatalog.allModels.first(where: { $0.id == selectedVehicleID })
         {

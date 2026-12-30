@@ -149,9 +149,8 @@ public struct VehicleCatalog {
     public static var defaultSelection: VehicleModelEntry { eqaOBDbModel }
 
     /// Catalog rows that offer a decoder for the same car as `selectedModelID`, one row per
-    /// distinct profile, so Settings can compare them. Rows are grouped by `modelFamilyID`, so
-    /// the EQA's verified and OBDb entries come back together while a car with a single decoder
-    /// returns just itself. Rows bound to a generic fallback are only kept when the family has
+    /// distinct profile, so Settings can compare them. Rows are grouped by `modelFamilyID`.
+    /// Rows bound to a generic fallback are only kept when the family has
     /// no dedicated decoder: their variant labels describe other cars, not a decoder for this
     /// one. Without a picked row the anchor is the row for `currentProfileID`.
     public static func profileOptions(
@@ -207,7 +206,8 @@ public struct VehicleCatalog {
                 id: brand.id,
                 name: brand.name,
                 iconSymbol: brand.iconSymbol,
-                models: brand.models.map(VehicleModelEntry.init(rust:))
+                // The shared catalog still includes Android's raw EQA capture profile.
+                models: brand.models.filter { $0.id != defaultModel.id }.map(VehicleModelEntry.init(rust:))
             )
         }
     }

@@ -43,15 +43,16 @@ implementation wraps the single-result `parseResponse`.
   name (`volkswagen_MEB`, `hkmc_Ioniq5`); `VehicleProfileID`'s decoder maps those
   names to the car's compiled-in decoder, so a row keeps that decoder by default.
 - A car can have more than one decoder. `VehicleCatalog.profileOptions` returns
-  the catalog rows for the selected car's family (the EQA's verified and OBDb
-  entries), and `VehicleCatalog.profileAlternatives` returns the ABRP tables
+  the catalog rows for the selected car's family, and
+  `VehicleCatalog.profileAlternatives` returns the ABRP tables
   that decode a car with no row of their own (`volkswagenMEBABRP`,
   `hyundaiKiaEGMPABRP`). Settings lists them for comparison, and picking one
   re-initialises the adapter. New installs start on the EQA OBDb community
-  decoder; the verified EQA decoder remains selectable alongside it.
+  decoder. The picker excludes the raw EQA profile. Saved `mb-eqa-250`
+  selections migrate to `mb-eqa-250-obdb` and retain a valid model year.
 - `ABRPProfileLoader` reads `Data/Seed/abrp_pids/*.json` (iternio
   EV-OBD-PIDs) and evaluates byte equations.
-- `MercedesEQA250Profile` uses UDS Service `0x22` on CAN IDs `7E4` / `7E0`.
+- `MercedesEQA250Profile` remains available for capture tools and decoder tests.
   `MercedesEQAOBDbProfile` is the experimental 11-bit community profile.
 - `DTCScannerService` and `GenericOBD2Profile` cover SAE J1979 Mode 03/04/07
   scan and clear.
