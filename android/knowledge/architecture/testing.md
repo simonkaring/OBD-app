@@ -78,14 +78,16 @@ Simulation mode** again.
 | `app/src/test/.../core/vehicles` | Profile decoders, ABRP parsing, catalog search matching |
 | `app/src/test/.../core/telemetry` | Metric semantics, charging estimates, session average power |
 | `app/src/test/.../services` | Trip location start-command policy, fix filtering, reducer state machine |
-| `app/src/test/.../core/{ai,backup,export,history}` | Log analysis, backup merge, GPX/CSV export, monthly insights |
+| `app/src/test/.../core/{backup,export,history}` | Backup merge, GPX/CSV export, monthly insights |
 | `app/src/test/.../okf` | OKF conformance and drift for `android/knowledge` |
 | `app/src/test/.../companion` | Honest availability, range prerequisites, charging, cost and stale signals |
 | `app/src/androidTest/.../companion` | Native grid/pane stability, API sizing fallback, cached dial frames and packaged-image equality; standalone navigation, themes, disconnection and shared demo charging |
 | `app/src/androidTest/.../ScreenshotTest` | Captures every screen (dashboard, trips, charging, diagnostics, DTC detail, demo sheet, settings, HUD) |
 | `app/src/androidTest/.../ui` | Sheet and picker flows driven through the real activity |
 | `app/src/androidTest/.../DemoDashboardSmokeTest` | Boots disconnected, switches demo on, checks the tab shell |
-| `app/src/androidTest/.../DemoModeLifecycleTest` | Demo off/on resumes polling; simulated trips and charging sessions stay out of history |
+| `app/src/androidTest/.../DemoModeLifecycleTest` | Demo off/on resumes polling; simulated trips leave GPS idle and simulated recordings stay out of history |
+| `app/src/androidTest/.../data/HistoryStoreDatabaseTest` | SQLite restore preserves local rows, groups route samples and recovers interrupted charging checkpoints |
+| `app/src/androidTest/.../ShortcutConfirmationTest` | A cancelled launcher request stays cancelled after activity recreation |
 
 # Font-scale resilience
 

@@ -60,6 +60,8 @@ public final class TripTrackingManager {
     /// Timestamp of the previous recorded sample, used to integrate energy over the real
     /// elapsed interval instead of an assumed fixed polling period.
     @ObservationIgnored private var lastSampleTime: Date? = nil
+    @ObservationIgnored private var lastGPSDistanceMeters: Double = 0
+    @ObservationIgnored private var gpsWasUnavailable = false
     @ObservationIgnored private var lastStoredSampleTime: Date?
     @ObservationIgnored private var lastSaveTime: Date?
     /// Most recent SoC seen by `processTelemetrySnapshot`, so the auto-stop timer can read
@@ -97,6 +99,8 @@ public final class TripTrackingManager {
         self.averageConsumption = nil
         self.hasCompleteEnergyData = true
         self.lastSampleTime = nil
+        self.lastGPSDistanceMeters = 0
+        self.gpsWasUnavailable = false
         self.lastStoredSampleTime = nil
         self.lastSaveTime = Date()
         resetStationaryTimer()
@@ -400,13 +404,15 @@ public final class TripTrackingManager {
         guard let trip = currentTrip, trip.endTime == nil else { return }
         // Integrate every update, but persist route/chart points at one-second resolution.
         // This keeps energy independent of the number of PIDs returned by a response.
+        var fallbackDistanceKm: Double?
         if let last = lastSampleTime {
+            let interval = now.timeIntervalSince(last)
             let progress = TripMath.advance(
                 distanceKm: trip.distanceKm,
                 kWhUsed: trip.totalKWhUsed,
                 kWhRecovered: trip.totalKWhRecovered ?? 0,
                 energyComplete: hasCompleteEnergyData,
-                intervalSeconds: now.timeIntervalSince(last),
+                intervalSeconds: interval,
                 speedKmH: telemetry.speedKmH,
                 powerKW: telemetry.powerKW,
                 hasFreshSpeed: telemetry.hasFreshSpeed,
@@ -414,12 +420,29 @@ public final class TripTrackingManager {
                 hasPowerData: hasPowerData,
                 isCharging: telemetry.isCharging)
             hasCompleteEnergyData = progress.energyComplete
+            fallbackDistanceKm = progress.distanceKm
             if isDemoMode { trip.distanceKm = progress.distanceKm }
             trip.totalKWhUsed = progress.kWhUsed
             trip.totalKWhRecovered = progress.kWhRecovered
         }
         lastSampleTime = now
-        if !isDemoMode { trip.distanceKm = locationManager.totalDistanceMeters / 1000 }
+        if !isDemoMode {
+            if hasFreshGPS(at: now) {
+                let gpsDistance = locationManager.totalDistanceMeters
+                if gpsWasUnavailable {
+                    // The first recovered GPS total spans the same gap already estimated from
+                    // speed, so rebaseline and start applying only subsequent GPS deltas.
+                    lastGPSDistanceMeters = gpsDistance
+                    gpsWasUnavailable = false
+                } else {
+                    trip.distanceKm += max(0, gpsDistance - lastGPSDistanceMeters) / 1000
+                    lastGPSDistanceMeters = gpsDistance
+                }
+            } else {
+                gpsWasUnavailable = true
+                if let fallbackDistanceKm { trip.distanceKm = fallbackDistanceKm }
+            }
+        }
         averageConsumption = hasCompleteEnergyData && hasPowerData && trip.distanceKm > 0.1 ? trip.efficiencyKWhPer100Km : nil
         trip.endSocPct = telemetry.stateOfChargePct
         trip.maxPowerKW = max(trip.maxPowerKW, telemetry.powerKW)
@@ -456,6 +479,11 @@ public final class TripTrackingManager {
             trip.samples?.append(sample)
         }
         trimStoredSamples(on: trip)
+    }
+
+    private func hasFreshGPS(at date: Date) -> Bool {
+        guard let location = locationManager.currentLocation else { return false }
+        return abs(date.timeIntervalSince(location.timestamp)) <= 15
     }
 
     /// Keeps a very long recording bounded. Totals were integrated as the points arrived,

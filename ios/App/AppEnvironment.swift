@@ -32,7 +32,7 @@ public final class AppEnvironment: ObservableObject {
     private var lastPublishedUnits: SharedDisplayUnits?
     /// Battery health changes over months, so one daily sample is enough; this throttle keeps
     /// the fetch-and-save off the 1 Hz telemetry path.
-    private var lastBatteryHealthCheck = Date.distantPast
+    private var lastBatteryHealthCheck: [String: Date] = [:]
     /// Last completed trip. The widget cannot read SwiftData, so the figures are cached
     /// when a trip finishes rather than fetched on every telemetry publish.
     private var lastTripSummary: LastTripSummary?
@@ -43,13 +43,21 @@ public final class AppEnvironment: ObservableObject {
         var consumptionKWhPer100Km: Double?
     }
 
+    static func localStoreConfiguration(schema: Schema, url: URL) -> ModelConfiguration {
+        ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+    }
+
+    static func memoryStoreConfiguration(schema: Schema) -> ModelConfiguration {
+        ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+    }
+
     private static func makeModelContainer() -> (ModelContainer, String?, String?) {
         let schema = Schema(versionedSchema: VoltLinkCurrentSchema.versioned)
         // Pin the store to the app's own container. SwiftData's default URL resolves to the
         // first app group once the widget shares one, which would open an empty store and
         // orphan trips recorded before the widget was added.
         let storeURL = URL.applicationSupportDirectory.appending(path: "default.store")
-        let configuration = ModelConfiguration(schema: schema, url: storeURL)
+        let configuration = localStoreConfiguration(schema: schema, url: storeURL)
 
         // CloudKit needs the iCloud capability and the identifiers in VoltLink.entitlements.
         // A free/personal signing profile has neither, so a failure here must fall back to
@@ -86,7 +94,7 @@ public final class AppEnvironment: ObservableObject {
                 return (
                     try ModelContainer(
                         for: schema,
-                        configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)), warning, syncWarning
+                        configurations: memoryStoreConfiguration(schema: schema)), warning, syncWarning
                 )
             } catch {
                 // Neither store opened. Name the cause in the crash report instead of
@@ -218,17 +226,20 @@ public final class AppEnvironment: ObservableObject {
     /// mode is excluded so simulated 98.2% readings never pollute a real degradation curve.
     private func recordBatteryHealthIfNeeded(snapshot: TelemetrySnapshot, vehicleData: VehicleDataManager) {
         guard !vehicleData.isDemoMode, vehicleData.connectionState.isConnected else { return }
-        let now = Date()
-        guard now.timeIntervalSince(lastBatteryHealthCheck) >= 600 else { return }
-        lastBatteryHealthCheck = now
-
         let soh = snapshot.stateOfHealthPct
-        guard soh.isFinite, BatteryHealthRecorder.plausibleSOH.contains(soh) else { return }
+        guard vehicleData.liveMetrics.contains(.soh), soh.isFinite, BatteryHealthRecorder.plausibleSOH.contains(soh) else {
+            return
+        }
+        let now = Date()
+        let vehicleName = vehicleData.vehicleName
+        guard now.timeIntervalSince(lastBatteryHealthCheck[vehicleName] ?? .distantPast) >= 600 else { return }
+        lastBatteryHealthCheck[vehicleName] = now
+
         batteryHealth.record(
             sohPct: soh,
             socPct: snapshot.stateOfChargePct,
             batteryTempC: snapshot.batteryTempC,
-            vehicleName: vehicleData.vehicleName,
+            vehicleName: vehicleName,
             at: now)
     }
 

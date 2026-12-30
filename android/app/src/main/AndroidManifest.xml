@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only used by the opt-in AI log analyzer, which the user triggers explicitly. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-
     <!-- Legacy Bluetooth permissions (Android 11 and below). -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"

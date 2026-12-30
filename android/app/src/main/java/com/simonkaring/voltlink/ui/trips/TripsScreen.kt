@@ -178,11 +178,12 @@ fun TripsScreen(
                     )
                 }
                 val locationPermission = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission(),
-                ) { granted ->
-                    // Granted mid-recording: the application observer only starts on the next
-                    // state change, so start directly here.
-                    if (granted && tracker.state.value.isRecording) TripLocationService.start(context)
+                    ActivityResultContracts.RequestMultiplePermissions(),
+                ) { grants ->
+                    // Granted mid-recording: start without waiting for another trip state change.
+                    if (grants.values.any { it } && tracker.state.value.isRecording &&
+                        !manager.isDemoMode.value
+                    ) TripLocationService.start(context)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -190,11 +191,18 @@ fun TripsScreen(
                             if (state.isRecording) {
                                 tracker.stop(snapshot.stateOfChargePct)
                             } else {
-                                tracker.start(snapshot.stateOfChargePct, manager.vehicleDisplayName)
-                                // Asked from this user action only: no location permission at launch.
-                                if (!TripLocationService.hasLocationPermission(context)) {
-                                    locationPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                if (!manager.isDemoMode.value) {
+                                    // Asked from this user action only: never request GPS at launch.
+                                    if (!TripLocationService.hasLocationPermission(context)) {
+                                        locationPermission.launch(
+                                            arrayOf(
+                                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            ),
+                                        )
+                                    }
                                 }
+                                tracker.start(snapshot.stateOfChargePct, manager.vehicleDisplayName)
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -218,7 +226,10 @@ fun TripsScreen(
                         )
                     }
                 }
-                state.error?.let { Text(it, color = Theme.highPowerAmber, fontSize = 11.sp) }
+                state.error?.let {
+                    Text(it, color = Theme.highPowerAmber, fontSize = 11.sp)
+                    TextButton(onClick = tracker::retrySaving) { Text(stringResource(R.string.retry_history_save)) }
+                }
             }
         }
 

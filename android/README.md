@@ -106,8 +106,8 @@ and `assembleRelease` produces a signed APK; without them it stays unsigned. CI 
 
 Runtime permissions: `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` on first launch (Android 12+),
 `ACCESS_FINE_LOCATION` below that for scanning, `POST_NOTIFICATIONS` only when alerts are
-enabled in Settings, and `ACCESS_FINE_LOCATION` for the trip route only when the user taps
-Start Trip. Nothing requests location at launch.
+enabled in Settings. Starting a real trip can request `ACCESS_COARSE_LOCATION` and
+`ACCESS_FINE_LOCATION` together. The route recorder requires precise access.
 
 ## Feature parity with iOS
 
@@ -133,7 +133,7 @@ Implemented in this pass:
 | Alerts | Charging finished, charge target reached, fault codes, adapter loss, ongoing charging notification |
 | Export | Trip CSV, charging CSV and trip GPX via `FileProvider` + the system share sheet (same headers and GPX layout as iOS), plus a community PID contribution JSON (`schemaVersion` 1, pretty-printed, sorted keys) built from the OBD terminal log |
 | Home-screen widget | SoC, power, speed and charging state, refreshed from the live snapshot every 5 s; pin it from Settings |
-| Launcher shortcuts | Start/stop trip, scan fault codes, open charging — the App Intents equivalent; the trip label tracks the recorder |
+| Launcher shortcuts | Confirm a trip start, trip stop or fault scan in the app, or open Charging directly |
 | Service reminder | Last vehicle-reported distance to service with 500/1000/2000/5000 km thresholds and a weekly alert |
 | Vehicle catalog | `assets/vehicle_catalog.json` (69 brands, 599 models) browsed brand → model family → model year → variant, with an EV/All filter and one search field that matches brand, model, family or model year. The picked row selects its profile and remembers the model name for trips, the widget and reminders |
 | Android Auto | Debug-only IoT experiment: native Drive GridTemplate (six tiles), Charging GridTemplate (six tiles, leading with the same battery and range as Drive, with separate ETA and elapsed-session tiles) and a Vehicle ListTemplate listing every metric the selected profile advertises, all from shared companion state. Drive power/speed and charging power use thick, needle-free dial images with exact values in native text; the battery tiles use eight discrete level icons. Grid titles are single short words because the library has no title variant and the host ellipsizes longer labels. Release registration stays disabled pending review; the old phone-app `car/` package was removed rather than left compiling unused. |
@@ -149,17 +149,17 @@ Deliberate differences:
 - Demo mode is switched on per session and never persisted; iOS keeps demo trips and charging
   sessions in memory, Android drops them when the recording ends so the history database only
   ever holds measured data.
-- Trip distance is still integrated from telemetry speed rather than from GPS deltas; the
-  location service only fills the route coordinates. Recording starts from the app (manual or
-  auto trip), never from a background geofence.
+- Trip distance is integrated from speed. During real trips the location service supplies
+  route coordinates and a speed fallback when the adapter has no fresh speed reading.
+  Demo mode skips location access.
 - Rows that map to the generic OBD-II or generic EV profile (the “Vehicle Not Listed” entry)
   stay on the standard J1979 decoder and say so in the picker instead of pretending to decode
   pack data.
 - An ABRP equation that is not arithmetic after substitution (e.g. `(A==6)||(A==8)`) yields no
   value, exactly like the iOS evaluator, so a definition relying on comparisons contributes
   nothing until the grammar grows.
-- Cloud sync mirrors to a document-provider folder instead of iCloud: there is one file per
-  backup, restore is newest-file-wins and merges by row id.
+- Each folder backup is one file, limited to 32 MiB. Restore adds missing records from
+  the newest readable backup and keeps existing local rows.
 - The car pane draws the state-of-charge bar and the speed and power dials into one square
   picture and turns every other tile into a row. A host shows a pane's image in a small fixed
   square slot, grid and row images are icon-sized and sectioned templates are not allowed in

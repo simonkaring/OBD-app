@@ -11,11 +11,15 @@ import com.simonkaring.voltlink.data.PreferencesServiceReminderStore
 import com.simonkaring.voltlink.services.ChargingTracker
 import com.simonkaring.voltlink.services.DtcScannerService
 import com.simonkaring.voltlink.services.TripTracker
+import com.simonkaring.voltlink.services.TripLocation
+import com.simonkaring.voltlink.services.TripLocationService
 import com.simonkaring.voltlink.services.VehicleDataManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -49,8 +53,7 @@ class VoltLinkApplication : Application() {
     private var lastScanDate: java.time.Instant? = null
 
     /** Last stored battery-health reading, so a 1 Hz SOH does not rewrite the database. */
-    private var lastBatteryHealthSoh: Double? = null
-    private var lastBatteryHealthAt: Instant? = null
+    private val lastBatteryHealth = mutableMapOf<String, Pair<Double, Instant>>()
 
     override fun onCreate() {
         super.onCreate()
@@ -63,7 +66,8 @@ class VoltLinkApplication : Application() {
         historyStore = HistoryStore(this, appScope)
         tripTracker = TripTracker(appScope, historyStore)
         chargingTracker = ChargingTracker(appScope, historyStore) {
-            com.simonkaring.voltlink.services.lastKnownLocation(this@VoltLinkApplication)
+            if (vehicleData.isDemoMode.value) null
+            else com.simonkaring.voltlink.services.lastKnownLocation(this@VoltLinkApplication)
         }
         chargingTracker.onSessionFinished = { session ->
             if (vehicleData.settings.alertChargingFinished.value) {
@@ -89,16 +93,24 @@ class VoltLinkApplication : Application() {
      */
     private fun observeTripLocation() {
         appScope.launch {
-            tripTracker.state
-                .map { it.isRecording }
-                .distinctUntilChanged()
-                .collect { recording ->
-                    if (recording) {
-                        com.simonkaring.voltlink.services.TripLocationService.start(this@VoltLinkApplication)
-                    } else {
-                        com.simonkaring.voltlink.services.TripLocationService.stop(this@VoltLinkApplication)
-                    }
+            combine(tripTracker.state, vehicleData.isDemoMode) { state, demo ->
+                state.isRecording && !demo && !tripTracker.isDemoMode
+            }.distinctUntilChanged().collect { recording ->
+                if (recording) TripLocationService.start(this@VoltLinkApplication)
+                else TripLocationService.stop(this@VoltLinkApplication)
+            }
+        }
+        appScope.launch {
+            combine(TripLocation.latest, TripLocation.isRecording, vehicleData.isDemoMode) { _, recording, demo ->
+                if (recording && !demo) TripLocation.fixFor(Instant.now()) else null
+            }.collectLatest { fix ->
+                if (fix != null && fix.speedKmH.isFinite() && tripTracker.state.value.isRecording) {
+                    vehicleData.applyExternalSpeed(fix.speedKmH, fix.timestamp)
+                    val age = Duration.between(fix.timestamp, Instant.now()).toMillis()
+                    delay((TripLocation.staleAfterSeconds * 1_000).toLong() - age)
                 }
+                vehicleData.clearExternalSpeed()
+            }
         }
     }
 
@@ -186,12 +198,18 @@ class VoltLinkApplication : Application() {
 
     private fun observeAdapterLoss() {
         appScope.launch {
+            var wasConnected = false
             vehicleData.connectionState.collect { state ->
+                val lostRealConnection = wasConnected &&
+                    (state is com.simonkaring.voltlink.core.obd.BleConnectionState.Error ||
+                        state is com.simonkaring.voltlink.core.obd.BleConnectionState.Disconnected)
+                if (lostRealConnection) chargingTracker.onDisconnected()
                 if (state is com.simonkaring.voltlink.core.obd.BleConnectionState.Error &&
                     vehicleData.settings.alertAdapterDisconnected.value
                 ) {
                     notifications.notifyAdapterLost(tripTracker.state.value.isRecording)
                 }
+                wasConnected = state.isConnected
             }
         }
     }
@@ -230,14 +248,17 @@ class VoltLinkApplication : Application() {
                 // Battery health is a measured SOH reading, never a simulated one. SOH arrives on
                 // every poll, so a reading is stored only when it moved or an hour has passed.
                 if (!feed.isDemoMode && TelemetryMetric.SOH in feed.liveMetrics &&
-                    shouldRecordBatteryHealth(feed.snapshot.stateOfHealthPct)
+                    shouldRecordBatteryHealth(vehicleData.vehicleDisplayName, feed.snapshot.stateOfHealthPct)
                 ) {
-                    lastBatteryHealthSoh = feed.snapshot.stateOfHealthPct
-                    lastBatteryHealthAt = Instant.now()
-                    historyStore.recordBatteryHealth(
-                        sohPct = feed.snapshot.stateOfHealthPct,
-                        vehicleName = vehicleData.vehicleDisplayName,
-                    )
+                    val vehicle = vehicleData.vehicleDisplayName
+                    try {
+                        historyStore.recordBatteryHealth(feed.snapshot.stateOfHealthPct, vehicle)
+                        lastBatteryHealth[vehicle] = feed.snapshot.stateOfHealthPct to Instant.now()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.e("VoltLink", "Could not save battery health", e)
+                    }
                 }
                 if (!feed.isDemoMode) {
                     val serviceKm = feed.snapshot.communityValues?.get(TelemetryMetric.SERVICE_DISTANCE)
@@ -256,9 +277,8 @@ class VoltLinkApplication : Application() {
     }
 
     /** True when the reading is worth a database round trip: a new value, or an hour later. */
-    private fun shouldRecordBatteryHealth(sohPct: Double): Boolean {
-        val previousSoh = lastBatteryHealthSoh ?: return true
-        val previousAt = lastBatteryHealthAt ?: return true
+    private fun shouldRecordBatteryHealth(vehicleName: String, sohPct: Double): Boolean {
+        val (previousSoh, previousAt) = lastBatteryHealth[vehicleName] ?: return true
         if (Duration.between(previousAt, Instant.now()).toHours() >= 1) return true
         return kotlin.math.abs(sohPct - previousSoh) >= 0.5
     }

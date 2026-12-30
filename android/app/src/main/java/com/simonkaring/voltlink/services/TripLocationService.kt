@@ -120,22 +120,18 @@ class TripLocationService : Service(), LocationListener {
         private const val INTERVAL_MS = 1_000L
 
         fun hasLocationPermission(context: Context): Boolean =
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
         /** Starts the recorder; a no-op without location permission. */
         fun start(context: Context) {
             if (!hasLocationPermission(context)) return
             val intent = Intent(context, TripLocationService::class.java).setAction(ACTION_START)
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         /** Stops the recorder; safe to call when it is not running. */
         fun stop(context: Context) {
-            if (!TripLocation.isRecording.value) return
-            val intent = Intent(context, TripLocationService::class.java).setAction(ACTION_STOP)
-            // An already-running location service may be re-addressed even from the background.
-            ContextCompat.startForegroundService(context, intent)
+            context.stopService(Intent(context, TripLocationService::class.java))
         }
     }
 
@@ -168,14 +164,17 @@ class TripLocationService : Service(), LocationListener {
             return START_NOT_STICKY
         }
 
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            ongoingNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
-        )
-        requestUpdates()
-        TripLocation.markRecording(true)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, ongoingNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            requestUpdates()
+            TripLocation.markRecording(true)
+        } catch (_: SecurityException) {
+            stopRecording()
+            stopSelf()
+        } catch (_: IllegalStateException) {
+            stopRecording()
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -188,7 +187,7 @@ class TripLocationService : Service(), LocationListener {
                 latitude = location.latitude,
                 longitude = location.longitude,
                 altitudeM = if (location.hasAltitude()) location.altitude else 0.0,
-                speedKmH = if (location.hasSpeed()) location.speed * 3.6 else 0.0,
+                speedKmH = if (location.hasSpeed()) location.speed * 3.6 else Double.NaN,
                 accuracyM = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
             ),
         )
@@ -209,12 +208,11 @@ class TripLocationService : Service(), LocationListener {
     private fun requestUpdates() {
         val manager = locationManager ?: return
         // Checked here as well as in onStartCommand so lint and the runtime agree.
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             return
         }
-        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).forEach { provider ->
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        providers.forEach { provider ->
             runCatching {
                 if (manager.isProviderEnabled(provider)) {
                     manager.requestLocationUpdates(provider, INTERVAL_MS, 0f, this, Looper.getMainLooper())

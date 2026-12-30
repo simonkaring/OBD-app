@@ -69,9 +69,6 @@ class VehicleDataManager(
     private var isCommandSessionActive = false
     private var isInitializing = false
 
-    /** `AT` route commands the adapter kept refusing, skipped for the rest of the session. */
-    private val unroutableCommands = mutableSetOf<String>()
-
     private val commandMetrics = mutableMapOf<String, MutableSet<TelemetryMetric>>()
     private val commandMisses = mutableMapOf<String, Int>()
 
@@ -132,7 +129,6 @@ class VehicleDataManager(
 
     fun disconnect() {
         stopPolling()
-        unroutableCommands.clear()
         connection.disconnect()
         reducer.resetValidity()
         publish()
@@ -156,7 +152,6 @@ class VehicleDataManager(
         _selectedProfileId.value = id
         settings.setProfile(id)
         selectedProfile = id.makeProfile()
-        unroutableCommands.clear()
         reducer.updateCapacity(selectedProfile.batteryUsableCapacityKWh)
         reducer.resetValidity()
         publish()
@@ -174,7 +169,6 @@ class VehicleDataManager(
         if (isInitializing) return
         isInitializing = true
         stopPolling()
-        unroutableCommands.clear()
         reducer.resetValidity()
         publish()
         var failedCommand: String? = null
@@ -212,19 +206,6 @@ class VehicleDataManager(
         return retry ?: first ?: ""
     }
 
-    /**
-     * Drops an `AT` route command the adapter keeps refusing from the poll cycle. Community
-     * profiles address modules the car may not have at all (`AT CRA 5A4` on the EQA), and one
-     * unacknowledged route says nothing about the rest of the session, so polling continues with
-     * the remaining commands instead of disconnecting the scanner.
-     */
-    private fun skipUnroutable(command: String) {
-        if (!connection.state.value.isConnected) return
-        unroutableCommands += normalizeCommand(command)
-    }
-
-    private fun normalizeCommand(command: String): String = command.replace(" ", "").uppercase()
-
     private fun handleRoutingFailure(stage: String, reply: String?) {
         stopPolling()
         reducer.resetValidity()
@@ -245,10 +226,7 @@ class VehicleDataManager(
             // Demo mode polls the simulated adapter's own set so the dashboard shows power,
             // SoC and generic metrics even when the selected profile (e.g. EQA 250) only
             // publishes pack voltage.
-            val commands =
-                if (_isDemoMode.value) demoProfile.pollingCommands else selectedProfile.pollingCommands
-            if (unroutableCommands.isEmpty()) commands
-            else commands.filterNot { normalizeCommand(it) in unroutableCommands }
+            if (_isDemoMode.value) demoProfile.pollingCommands else selectedProfile.pollingCommands
         }
         pollingLoop.start()
     }
@@ -303,9 +281,7 @@ class VehicleDataManager(
         pollingLoop.send = { command -> connection.sendCommand(command) }
         pollingLoop.handleRead = { command, raw ->
             val updates = activeProfile().parseResponses(command, raw)
-            val applied = if (updates.isEmpty()) false else applyUpdates(updates, command)
-            if (!applied) recordMiss(command)
-            applied
+            updates.isNotEmpty() && applyUpdates(updates, command)
         }
         pollingLoop.handleReadFailure = { command -> recordMiss(command) }
         pollingLoop.handleControl = { command, result ->
@@ -314,7 +290,6 @@ class VehicleDataManager(
             else if (connection.state.value.isConnected) rejectedReply(command) == null
             else false
         }
-        pollingLoop.handleControlFailure = { command -> skipUnroutable(command) }
     }
 
     private fun applyUpdates(updates: List<TelemetryUpdate>, sourceCommand: String?): Boolean {

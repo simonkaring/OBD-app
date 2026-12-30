@@ -13,6 +13,18 @@ import org.junit.Test
 import java.time.Instant
 
 class HistoryBackupTest {
+    @Test
+    fun streamedBackupHonorsRestoreLimitInBytes() {
+        val output = java.io.ByteArrayOutputStream()
+        val backup = HistoryBackup.capture(listOf(trip()), emptyList(), emptyList())
+        backup.writeTo(output)
+        assertEquals(backup, HistoryBackup.fromJson(output.toString("UTF-8")))
+        val row = backup.trips.single().copy(vehicleName = "ø".repeat(1024))
+        val oversized = backup.copy(trips = List(16_384) { row })
+        val error = runCatching { oversized.writeTo(java.io.OutputStream.nullOutputStream()) }.exceptionOrNull()
+        assertEquals(HistoryBackup.SIZE_ERROR, error?.message)
+    }
+
     private val start = Instant.parse("2026-10-24T07:30:00Z")
 
     @Test

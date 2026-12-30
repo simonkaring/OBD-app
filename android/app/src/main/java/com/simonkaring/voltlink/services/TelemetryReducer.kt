@@ -64,10 +64,10 @@ class TelemetryReducer(private var capacityKWh: Double) {
         var live = liveMetrics
         if (TelemetryMetric.SPEED in metrics) {
             obdSpeedUpdatedAt = null
-            if (externalSpeedUpdatedAt != null) live = live - TelemetryMetric.SPEED
-            snap = snap.copy(speedUpdatedAt = null)
+            if (externalSpeedUpdatedAt == null) snap = snap.copy(speedUpdatedAt = null)
         }
         live = live - metrics
+        if (externalSpeedUpdatedAt != null) live = live + TelemetryMetric.SPEED
         if (TelemetryMetric.SOC in metrics) {
             chargingEstimator.reset()
             val invalidated = chargingEstimator.invalidate(snap)
@@ -236,7 +236,7 @@ class TelemetryReducer(private var capacityKWh: Double) {
         if (age !in 0.0..15.0 || !needsExternalSpeed(timestamp)) return
         if (!TelemetryPlausibility.isPlausible(TelemetryUpdate.Speed(speedKmH))) return
         externalSpeedUpdatedAt = timestamp
-        snapshot = snapshot.copy(speedKmH = speedKmH, speedUpdatedAt = timestamp)
+        snapshot = snapshot.copy(timestamp = maxOf(snapshot.timestamp, timestamp), speedKmH = speedKmH, speedUpdatedAt = timestamp)
         liveMetrics = TelemetryMetric.includingDerivedMetrics(liveMetrics + TelemetryMetric.SPEED)
     }
 

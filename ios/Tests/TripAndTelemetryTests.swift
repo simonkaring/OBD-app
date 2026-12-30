@@ -1,6 +1,7 @@
 import XCTest
 import Combine
 import Observation
+import CoreLocation
 @testable import VoltLinkEngine
 
 /// `withObservationTracking`'s change handler is `@Sendable` in Swift 6, so the test
@@ -74,6 +75,81 @@ final class TripAndTelemetryTests: XCTestCase {
         }
         XCTAssertEqual(tracker.currentTrip?.samplePoints.count, 11)
         XCTAssertEqual(tracker.currentTrip!.totalKWhUsed, 0.1, accuracy: 0.000001)
+        tracker.stopTrip()
+    }
+
+    func testTripUsesFreshVehicleSpeedForDistanceWhenGPSIsMissing() {
+        let tracker = TripTrackingManager()
+        tracker.startTrip()
+        let start = Date.now
+        tracker.recordSnapshot(TelemetrySnapshot(), at: start)
+        var moving = TelemetrySnapshot()
+        moving.speedKmH = 72
+        moving.speedUpdatedAt = start.addingTimeInterval(10)
+
+        tracker.recordSnapshot(moving, at: start.addingTimeInterval(10))
+
+        XCTAssertEqual(tracker.currentTrip?.distanceKm ?? -1, 0.2, accuracy: 0.000_001)
+        tracker.stopTrip()
+    }
+
+    func testGPSRecoverySkipsOverlappingDeltaThenUsesLaterGPSDeltas() {
+        let locationManager = TripLocationManager()
+        let tracker = TripTrackingManager(locationManager: locationManager)
+        tracker.startTrip()
+        let base = Date.now.addingTimeInterval(-10)
+        func location(_ latitude: Double, at timestamp: Date) -> CLLocation {
+            CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: 12.0),
+                altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, course: 0, speed: 20, timestamp: timestamp)
+        }
+        let first = location(55.0, at: base)
+        locationManager.locationManager(CLLocationManager(), didUpdateLocations: [first])
+        var initial = TelemetrySnapshot()
+        initial.timestamp = base
+        tracker.recordSnapshot(initial, at: base)
+
+        let recoveryTime = base.addingTimeInterval(20)
+        var fallback = TelemetrySnapshot()
+        fallback.timestamp = recoveryTime
+        fallback.speedKmH = 72
+        fallback.speedUpdatedAt = recoveryTime
+        tracker.recordSnapshot(fallback, at: recoveryTime)
+        XCTAssertEqual(tracker.currentTrip?.distanceKm ?? -1, 0.4, accuracy: 0.000_001)
+
+        let recovered = location(55.01, at: recoveryTime)
+        locationManager.locationManager(CLLocationManager(), didUpdateLocations: [recovered])
+        tracker.recordSnapshot(fallback, at: recoveryTime)
+        XCTAssertEqual(tracker.currentTrip?.distanceKm ?? -1, 0.4, accuracy: 0.000_001)
+
+        let next = location(55.011, at: recoveryTime.addingTimeInterval(1))
+        locationManager.locationManager(CLLocationManager(), didUpdateLocations: [next])
+        var afterRecovery = TelemetrySnapshot()
+        afterRecovery.timestamp = next.timestamp
+        tracker.recordSnapshot(afterRecovery, at: next.timestamp)
+        XCTAssertEqual(
+            tracker.currentTrip?.distanceKm ?? -1,
+            0.4 + recovered.distance(from: next) / 1000,
+            accuracy: 0.001)
+        tracker.stopTrip()
+    }
+
+    func testSpeedFallbackRespectsTripMathLongGapCutoff() {
+        let tracker = TripTrackingManager()
+        tracker.startTrip()
+        let start = Date.now
+        var initial = TelemetrySnapshot()
+        initial.timestamp = start
+        tracker.recordSnapshot(initial, at: start)
+
+        let later = start.addingTimeInterval(301)
+        var moving = TelemetrySnapshot()
+        moving.timestamp = later
+        moving.speedKmH = 72
+        moving.speedUpdatedAt = later
+        tracker.recordSnapshot(moving, at: later)
+
+        XCTAssertEqual(tracker.currentTrip?.distanceKm ?? -1, 0, accuracy: 0.000_001)
         tracker.stopTrip()
     }
 

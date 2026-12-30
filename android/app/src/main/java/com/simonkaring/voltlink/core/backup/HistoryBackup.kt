@@ -7,6 +7,8 @@ import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToStream
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 
@@ -31,10 +33,29 @@ data class HistoryBackup(
 
     fun toJson(): String = CODEC.encodeToString(serializer(), this)
 
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    fun writeTo(stream: OutputStream) {
+        var remaining = MAX_TEXT_BYTES
+        CODEC.encodeToStream(serializer(), this, object : OutputStream() {
+            override fun write(b: Int) {
+                require(remaining > 0) { SIZE_ERROR }
+                stream.write(b)
+                remaining--
+            }
+
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                require(length <= remaining) { SIZE_ERROR }
+                stream.write(bytes, offset, length)
+                remaining -= length
+            }
+        })
+    }
+
     companion object {
+        const val MAX_TEXT_BYTES = 32 * 1024 * 1024
+        const val SIZE_ERROR = "Backup exceeds the 32 MiB restore limit."
         const val CURRENT_VERSION = 2
         private val CODEC = Json {
-            prettyPrint = true
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
@@ -223,9 +244,11 @@ data class BackupPlan(
             existingSessionIds: Set<String>,
             existingHealthDayKeys: Set<String>,
         ): BackupPlan = BackupPlan(
-            trips = backup.trips.filter { it.id !in existingTripIds },
-            chargingSessions = backup.chargingSessions.filter { it.id !in existingSessionIds },
-            batteryHealth = backup.batteryHealth.filter { it.dayKey !in existingHealthDayKeys },
+            trips = backup.trips.filter { it.id !in existingTripIds }.distinctBy { it.id },
+            chargingSessions = backup.chargingSessions.filter { it.id !in existingSessionIds }.distinctBy { it.id },
+            batteryHealth = backup.batteryHealth.filter {
+                it.sohPct in 50.0..100.0 && it.dayKey !in existingHealthDayKeys
+            }.distinctBy { it.dayKey },
         )
     }
 }

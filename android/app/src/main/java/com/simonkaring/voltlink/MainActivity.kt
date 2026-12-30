@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -58,7 +59,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingCommand = commandFor(intent)
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            pendingCommand = commandFor(intent)
+        }
         val app = application as VoltLinkApplication
         setContent {
             VoltLinkTheme {
@@ -83,7 +86,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun commandFor(intent: Intent?): AppCommand? = when (intent?.action) {
-        AppShortcuts.ACTION_TOGGLE_TRIP -> AppCommand.TOGGLE_TRIP
+        AppShortcuts.ACTION_START_TRIP -> AppCommand.START_TRIP
+        AppShortcuts.ACTION_STOP_TRIP -> AppCommand.STOP_TRIP
         AppShortcuts.ACTION_SCAN_DTCS -> AppCommand.SCAN_DTCS
         AppShortcuts.ACTION_OPEN_CHARGING -> AppCommand.OPEN_CHARGING
         else -> null
@@ -122,30 +126,42 @@ private fun VoltLinkRoot(
 
     // Launcher shortcuts and assistant intents arrive as commands, never as deep links.
     LaunchedEffect(command) {
-        when (command) {
-            null -> Unit
-            AppCommand.TOGGLE_TRIP -> {
-                if (tripTracker.state.value.isRecording) {
-                    tripTracker.stop(vehicleData.telemetry.value.stateOfChargePct)
-                } else {
-                    tripTracker.start(
-                        vehicleData.telemetry.value.stateOfChargePct,
-                        vehicleData.vehicleDisplayName,
-                    )
-                }
-                tab = Tab.LOG
-                onCommandHandled()
-            }
-            AppCommand.SCAN_DTCS -> {
-                tab = Tab.DIAGNOSTICS
-                scanner.scan()
-                onCommandHandled()
-            }
-            AppCommand.OPEN_CHARGING -> {
-                tab = Tab.CHARGING
-                onCommandHandled()
-            }
+        if (command == AppCommand.OPEN_CHARGING) {
+            tab = Tab.CHARGING
+            onCommandHandled()
         }
+    }
+
+    command?.takeUnless { it == AppCommand.OPEN_CHARGING }?.let { requested ->
+        val title = when (requested) {
+            AppCommand.START_TRIP -> R.string.external_start_trip_title
+            AppCommand.STOP_TRIP -> R.string.external_stop_trip_title
+            else -> R.string.external_scan_title
+        }
+        AlertDialog(
+            onDismissRequest = onCommandHandled,
+            title = { Text(stringResource(title)) },
+            text = { Text(stringResource(R.string.external_action_message)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    when (requested) {
+                        AppCommand.START_TRIP -> if (!tripTracker.state.value.isRecording) {
+                            tripTracker.start(vehicleData.telemetry.value.stateOfChargePct, vehicleData.vehicleDisplayName)
+                        }
+                        AppCommand.STOP_TRIP -> if (tripTracker.state.value.isRecording) {
+                            tripTracker.stop(vehicleData.telemetry.value.stateOfChargePct)
+                        }
+                        AppCommand.SCAN_DTCS -> scanner.scan()
+                        else -> Unit
+                    }
+                    tab = if (requested == AppCommand.SCAN_DTCS) Tab.DIAGNOSTICS else Tab.LOG
+                    onCommandHandled()
+                }) { Text(stringResource(R.string.confirm_external_action)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = onCommandHandled) { Text(stringResource(R.string.charging_cancel)) }
+            },
+        )
     }
 
     if (showHud) {
@@ -230,7 +246,7 @@ private fun BluetoothPermissionGate() {
     val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     } else {
-        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     LaunchedEffect(Unit) {

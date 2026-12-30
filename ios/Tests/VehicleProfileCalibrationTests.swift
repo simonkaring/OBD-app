@@ -242,7 +242,21 @@ final class VehicleProfileCalibrationTests: XCTestCase {
     }
 
     @MainActor
-    func testRefusedRouteIsSkippedAndPollingContinues() async {
+    func testCalibrationExcludesIncompleteRoutes() async {
+        let mock = CalibrationMockAdapter()
+        mock.responses["AT SH 7E2"] = .success("?\r>")
+        mock.responses["226050"] = .success("7ED 05 62 60 50 00 00\r>")
+        let manager = VehicleDataManager(connection: mock)
+        defer { manager.stopPolling() }
+        manager.startCalibration()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while manager.isCalibrating && ContinuousClock.now < deadline { await Task.yield() }
+        XCTAssertFalse(mock.sentCommands.contains("222001"))
+        XCTAssertEqual(manager.calibratedCommands, ["AT CRA 7ED", "AT SH 7E5", "226050"])
+    }
+
+    @MainActor
+    func testRefusedRouteBlocksItsReadsAndPollingContinuesWithNextRoute() async {
         let mock = CalibrationMockAdapter()
         mock.responses["AT CRA 7EA"] = .failure(NSError(domain: "Test", code: -2))
         let manager = VehicleDataManager(connection: mock)
@@ -251,8 +265,9 @@ final class VehicleProfileCalibrationTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 300_000_000)
 
         XCTAssertEqual(mock.state, .ready(deviceName: "Calibration Mock"), "A refused route must not disconnect")
-        XCTAssertTrue(mock.sentCommands.contains("222001"), "The rest of the poll cycle keeps running")
-        XCTAssertEqual(mock.sentCommands.filter { $0 == "AT CRA 7EA" }.count, 2, "Retried once, then dropped")
+        XCTAssertFalse(mock.sentCommands.contains("222001"), "Reads for the failed route stay blocked")
+        XCTAssertTrue(mock.sentCommands.contains("226050"), "The next working route group still polls")
+        XCTAssertGreaterThanOrEqual(mock.sentCommands.filter { $0 == "AT CRA 7EA" }.count, 2)
         XCTAssertNotNil(manager.adapterNotice)
         XCTAssertTrue(manager.adapterNotice?.contains("AT CRA 7EA") == true)
     }

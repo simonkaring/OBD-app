@@ -28,6 +28,8 @@ Simulated driving and charging drive the live cards but are never written to the
 database: both trackers learn about the source change before they see its first snapshot.
 Switching sources closes an in-flight recording under the mode it was started in, so a measured
 trip or session still saves when demo mode is switched on.
+Simulated trips never start the location service or use a cached GPS fix. Simulated charges
+also skip the last-known location lookup, even when the driver has granted location access.
 
 # Simulation
 

@@ -74,6 +74,9 @@ class TelemetryReducerTest {
         assertTrue(reducer.needsExternalSpeed(now))
         reducer.applyExternalSpeed(42.0, now)
         assertEquals(42.0, reducer.snapshot.speedKmH, 0.001)
+        reducer.invalidate(setOf(TelemetryMetric.SPEED))
+        assertTrue(reducer.snapshot.hasFreshSpeed)
+        assertTrue(TelemetryMetric.SPEED in reducer.liveMetrics)
         reducer.clearExternalSpeed()
         assertEquals(0.0, reducer.snapshot.speedKmH, 0.001)
     }

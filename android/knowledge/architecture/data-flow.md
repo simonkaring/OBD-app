@@ -22,9 +22,8 @@ sources:
    ELM327 notifications until its terminator, and reports the raw text. Initialization commands
    (`AT Z`, `AT E0`, `AT S1`, protocol and header setup) come from the profile and are verified
    with one retry, because a single dropped notification is common right after the link comes up.
-   An `AT` route command the adapter will not acknowledge during polling is dropped from the
-   cycle instead of ending the session: a community profile can carry module addresses the car
-   does not answer, and one missing filter must not take the working routes with it.
+   If a route command fails, polling skips dependent reads until a valid route is set.
+   A failed read counts once toward the three consecutive misses that invalidate its metrics.
 2. **Reassembly** — `core/obd/IsoTp` joins multi-frame CAN responses (flow-control / consecutive
    frames) into one payload before anything is decoded. Never parse adapter text directly in a
    screen or a view model.
@@ -34,8 +33,7 @@ sources:
 4. **Reduction** — `services/TelemetryReducer` folds updates into a `TelemetrySnapshot`,
    stamps per-field freshness and tracks which metrics are live this cycle.
 5. **Publishing** — `services/VehicleDataManager` is the single façade. It exposes
-   `StateFlow`s: `telemetry`, `liveMetrics`, `connectionState`, `isDemoMode`, and a
-   `telemetryPublisher` for non-UI consumers.
+   `StateFlow`s: `telemetry`, `liveMetrics`, `connectionState` and `isDemoMode`.
 6. **Rendering** — Compose screens collect the flows with `collectAsStateWithLifecycle()`;
    the Android Auto session, the home-screen widget and notifications read the same manager.
 
@@ -76,6 +74,12 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
 
 # Recording and privacy
 
+- Launcher shortcuts request a specific action. Starting or stopping a trip and scanning
+  for faults require confirmation in the app. Recreating the activity must not run a
+  handled request again.
+- During a real trip, a recent, accurate GPS fix can supply speed when the adapter
+  has no fresh speed. The trip screen requests coarse and fine location together.
+  Recording can continue without GPS if Android denies the permission or service start.
 - Charging sessions report `averagePowerKW` as delivered energy over elapsed time
   (`ChargingSessionMath`), not the mean of telemetry samples, so a DC taper cannot pull
   the figure below what the charger itself displays. The helper returns `null` until
@@ -87,9 +91,12 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
   fix the session has no coordinates and the CSV leaves them blank. Like iOS, it starts a
   session only after 60 s of continuous charging (backdated to the first observation),
   drops a short session that delivered less than 0.5 kWh, and caps the stored curve at 720
-  points.
+  points. Confirmed charges save under the same ID every 30 seconds, with an end time
+  at the last measured reading. A disconnect closes the session. After process loss
+  the last successful save appears in history, and a new charge records separately.
 - `TripTracker.stop` clears the live trip before the asynchronous save, so a new start or
-  auto-start is not blocked while history is still writing.
+  auto-start is not blocked while history is still writing. Failed final writes stay in
+  memory for retry on the trip or charging screen until the process exits.
 - `TripTracker` integrates distance and energy through `core/telemetry/TripMath`, which
   ignores a reading whose freshness stamp is older than 15 s. The auto-start, stationary and
   countdown rules also live in the Rust core (`trip_session`): an unarmed countdown does not
@@ -102,7 +109,8 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
   card and the detail sheet draw the same scrubbable chart the live session uses. The
   monthly summary (`ChargingHistoryInsights`) sums completed sessions in the local month
   and prices them with the settings' electricity rate.
-- `HistoryStore` keeps one battery-health reading per vehicle per **local** calendar
+- The battery-health chart uses only the selected vehicle's samples.
+  `HistoryStore` keeps one battery-health reading per vehicle per **local** calendar
   day. The query window and the backup `dayKey` both come from `ZoneId.systemDefault()`;
   a UTC bucket merged two local days west of UTC and split one east of it.
 - `TripLocationService` records only between an explicit start and stop action. The
@@ -116,6 +124,8 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
   and its GPS samples off-device. The only way history leaves is the opt-in folder
   mirror, which writes a timestamped `HistoryBackup` JSON, deletes a half-written
   document before reporting the failure, restores from the newest file that parses, and
-  refuses a file above 32 MB.
+  enforces the same 32 MiB limit on write and restore. Restore checks existing rows
+  inside a single database transaction, inserts only missing records, and refreshes
+  the history lists once after the transaction succeeds.
 
 Related: [Vehicle profiles](/architecture/vehicle-profiles.md), [Testing](/architecture/testing.md).

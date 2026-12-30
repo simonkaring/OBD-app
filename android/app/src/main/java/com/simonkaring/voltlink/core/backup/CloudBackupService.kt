@@ -29,8 +29,6 @@ class CloudBackupService(private val context: Context) {
         const val MIME_TYPE = "application/json"
         private val FILE_SUFFIX = ".json"
 
-        /** Refuse absurd files rather than loading one whole into a String. */
-        private const val MAX_TEXT_BYTES = 32L * 1024 * 1024
         private val TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
         private val DISPLAYED = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")
     }
@@ -91,7 +89,7 @@ class CloudBackupService(private val context: Context) {
                 ?: error("the folder rejected the new file")
             try {
                 resolver.openOutputStream(fileUri)?.use { stream ->
-                    stream.write(snapshot.toJson().toByteArray(Charsets.UTF_8))
+                    snapshot.writeTo(stream)
                 } ?: error("the folder could not be written")
             } catch (e: Exception) {
                 // A half-written document is the newest backup, so restore would keep
@@ -119,16 +117,7 @@ class CloudBackupService(private val context: Context) {
                     lastError = e
                     continue
                 }
-                val plan = BackupPlan.of(
-                    backup = snapshot,
-                    existingTripIds = store.trips.value.map { it.id }.toSet(),
-                    existingSessionIds = store.chargingSessions.value.map { it.id }.toSet(),
-                    existingHealthDayKeys = store.batteryHealth.value
-                        .map { BackupBatteryHealth(it.timestamp.toEpochMilli(), it.sohPct, it.vehicleName).dayKey }
-                        .toSet(),
-                )
-                store.restore(plan)
-                return@runCatching plan
+                return@runCatching store.restore(snapshot)
             }
             error("no readable VoltLink backup in this folder (${lastError?.message ?: "unknown error"})")
         }
@@ -161,7 +150,7 @@ class CloudBackupService(private val context: Context) {
         return files
     }
 
-    /** Reads at most [MAX_TEXT_BYTES], so a wrong file pick cannot exhaust memory. */
+    /** Reads at most [HistoryBackup.MAX_TEXT_BYTES]. */
     private fun readText(uri: Uri): String {
         val stream = resolver.openInputStream(uri) ?: error("the backup file could not be read")
         stream.use {
@@ -172,7 +161,7 @@ class CloudBackupService(private val context: Context) {
                 val read = it.read(buffer)
                 if (read < 0) break
                 total += read
-                if (total > MAX_TEXT_BYTES) error("the backup file is too large to restore")
+                if (total > HistoryBackup.MAX_TEXT_BYTES) error(HistoryBackup.SIZE_ERROR)
                 out.write(buffer, 0, read)
             }
             return out.toString("UTF-8")

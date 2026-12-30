@@ -172,7 +172,7 @@ The new companion does not call them.
 ## Repository analysis and shared data
 
 - AGP 9, Kotlin, min SDK 29, target/compile SDK 36, Compose Material 3, coroutines,
-  DataStore, SQLite; Car App Library 1.7.0 was already present. No dependencies added.
+  SharedPreferences, SQLite; Car App Library 1.7.0 was already present. No dependencies added.
 - `VoltLinkApplication` owns one `VehicleDataManager`, `TripTracker`, `ChargingTracker`
   and `HistoryStore` for the process. `BleObdConnection`/`MockObdAdapter` feed the existing
   poller, ISO-TP/profile decoders and `TelemetryReducer`.

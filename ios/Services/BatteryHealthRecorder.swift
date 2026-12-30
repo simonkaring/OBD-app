@@ -54,7 +54,7 @@ public final class BatteryHealthRecorder {
             } else {
                 // Only a new day's row needs the trip total; updating today's reading keeps
                 // its stored distance instead of re-scanning every trip.
-                let distance = try recordedDistanceKm()
+                let distance = try recordedDistanceKm(for: vehicleName)
                 context.insert(
                     BatteryHealthSampleModel(
                         recordedAt: date,
@@ -73,10 +73,10 @@ public final class BatteryHealthRecorder {
         }
     }
 
-    private func recordedDistanceKm() throws -> Double {
+    private func recordedDistanceKm(for vehicleName: String) throws -> Double {
         let trips = try context.fetch(FetchDescriptor<TripModel>())
         return trips.reduce(0.0) { total, trip in
-            guard trip.endTime != nil, trip.distanceKm.isFinite else { return total }
+            guard trip.vehicleName == vehicleName, trip.endTime != nil, trip.distanceKm.isFinite else { return total }
             return total + max(0, trip.distanceKm)
         }
     }

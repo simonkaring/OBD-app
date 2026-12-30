@@ -93,7 +93,8 @@ fun ChargingScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by tracker.state.collectAsStateWithLifecycle()
-    val sessions by tracker.history.collectAsStateWithLifecycle()
+    val history by tracker.history.collectAsStateWithLifecycle()
+    val sessions = remember(history, state.current?.id) { history.filterNot { it.id == state.current?.id } }
     val health by store.batteryHealth.collectAsStateWithLifecycle()
     val snapshot by manager.telemetry.collectAsStateWithLifecycle()
     val liveMetrics by manager.liveMetrics.collectAsStateWithLifecycle()
@@ -101,6 +102,11 @@ fun ChargingScreen(
     val target by manager.settings.chargeTargetPercent.collectAsStateWithLifecycle()
     val pricePerKWh by manager.settings.tripCostPerKWh.collectAsStateWithLifecycle()
     val profileId by manager.selectedProfileId.collectAsStateWithLifecycle()
+    val modelName by manager.settings.selectedModelName.collectAsStateWithLifecycle()
+    val selectedVehicleName = modelName ?: manager.selectedProfile.vehicleName
+    val vehicleHealth = remember(health, selectedVehicleName) {
+        health.filter { it.vehicleName == selectedVehicleName }
+    }
     val capacityKWh = remember(profileId) { manager.selectedProfile.batteryUsableCapacityKWh }
 
     var selectedSessionId by remember { mutableStateOf<String?>(null) }
@@ -319,8 +325,15 @@ fun ChargingScreen(
             item { PackCard(snapshot, units, isShown) }
         }
 
-        if (health.size >= 2) {
-            item { BatteryHealthCard(health) }
+        if (vehicleHealth.size >= 2) {
+            item { BatteryHealthCard(vehicleHealth) }
+        }
+
+        state.error?.let { message ->
+            item {
+                Text(message, color = Theme.criticalRed, fontSize = 12.sp)
+                TextButton(onClick = tracker::retrySaving) { Text(stringResource(R.string.retry_history_save)) }
+            }
         }
 
         item {

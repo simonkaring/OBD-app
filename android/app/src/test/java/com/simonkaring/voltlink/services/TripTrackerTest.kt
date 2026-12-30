@@ -26,13 +26,19 @@ class TripTrackerTest {
         override val trips: StateFlow<List<TripRecord>> = _trips.asStateFlow()
 
         val savedTrips = mutableListOf<Pair<TripRecord, List<TripSample>>>()
+        var failWrites = false
+        var progressDelayMs = 0L
 
         override suspend fun saveTrip(trip: TripRecord, samples: List<TripSample>) {
+            check(!failWrites) { "disk full" }
+            savedTrips.removeAll { it.first.id == trip.id }
             savedTrips += trip to samples
             _trips.value = _trips.value + trip
         }
 
         override suspend fun saveTripProgress(trip: TripRecord, newSamples: List<TripSample>) {
+            kotlinx.coroutines.delay(progressDelayMs)
+            check(!failWrites) { "disk full" }
             val existing = savedTrips.indexOfFirst { it.first.id == trip.id }
             if (existing >= 0) {
                 val current = savedTrips[existing]
@@ -59,6 +65,51 @@ class TripTrackerTest {
     private val testScope = TestScope()
     private val fakeStore = FakeTripHistoryStore()
     private val tracker = TripTracker(testScope, fakeStore)
+
+    @Test
+    fun stopWaitsForOutstandingCheckpoint() = testScope.runTest {
+        var now = Instant.now()
+        val recorder = TripTracker(testScope, fakeStore) { now }
+        fakeStore.progressDelayMs = 500
+        recorder.start(80.0, "EQA")
+        now = now.plusSeconds(30)
+        recorder.process(TelemetrySnapshot(), "EQA")
+        testScheduler.runCurrent()
+        recorder.stop(75.0)
+        testScheduler.advanceUntilIdle()
+        val (trip, samples) = fakeStore.savedTrips.single()
+        assertEquals(now, trip.endTime)
+        assertEquals(1, samples.size)
+    }
+
+    @Test
+    fun failedProgressAndStopKeepSamplesForRetry() = testScope.runTest {
+        var now = Instant.now()
+        val recorder = TripTracker(testScope, fakeStore) { now }
+        recorder.start(80.0, "EQA")
+        val reading = TelemetrySnapshot(speedKmH = 40.0)
+        recorder.process(reading, "EQA")
+        now = now.plusSeconds(30)
+        fakeStore.failWrites = true
+        recorder.process(reading, "EQA")
+        testScheduler.runCurrent()
+        assertNotNull(recorder.state.value.error)
+        fakeStore.failWrites = false
+        now = now.plusSeconds(30)
+        recorder.process(reading, "EQA")
+        testScheduler.runCurrent()
+        assertEquals(3, fakeStore.savedTrips.single().second.size)
+        fakeStore.failWrites = true
+        recorder.stop(75.0)
+        testScheduler.runCurrent()
+        assertNotNull(recorder.state.value.error)
+        fakeStore.failWrites = false
+        recorder.retrySaving()
+        testScheduler.runCurrent()
+        assertNull(recorder.state.value.error)
+        assertEquals(now, fakeStore.savedTrips.single().first.endTime)
+        assertEquals(3, fakeStore.savedTrips.single().second.size)
+    }
 
     @Test
     fun manualTripStartAndStopCalculatesAverageSpeed() = testScope.runTest {

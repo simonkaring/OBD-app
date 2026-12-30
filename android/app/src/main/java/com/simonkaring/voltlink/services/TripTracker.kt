@@ -2,7 +2,6 @@ package com.simonkaring.voltlink.services
 
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.telemetry.TripMath
-import com.simonkaring.voltlink.data.HistoryStore
 import com.simonkaring.voltlink.data.TripHistoryStore
 import com.simonkaring.voltlink.data.TripRecord
 import com.simonkaring.voltlink.data.TripSample
@@ -12,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -20,12 +20,11 @@ import java.time.Instant
 /**
  * Records trips from the telemetry stream: integrates energy and distance, keeps one route
  * sample per second, and auto-starts/stops around a configurable stationary countdown.
- * Port of the iOS `TripTrackingManager` (distance comes from speed integration; there is no
- * background location service yet).
  */
 class TripTracker(
     private val scope: CoroutineScope,
     private val store: TripHistoryStore,
+    private val clock: () -> Instant = Instant::now,
 ) {
     data class State(
         val current: TripRecord? = null,
@@ -51,6 +50,8 @@ class TripTracker(
     private var stationaryJob: Job? = null
     private var stationarySince: Instant? = null
     private var hasCompleteEnergyData = true
+    private var speedTotal = 0.0
+    private var speedCount = 0
 
     /** Samples already written to the database for the current trip. */
     private var persistedSamples = 0
@@ -58,7 +59,8 @@ class TripTracker(
     /** A downsample invalidated the stored rows; the next save replaces them instead of appending. */
     private var rewriteSamples = false
 
-    private val trips get() = store.trips
+    private var progressSave: Job? = null
+    private val unsaved = mutableMapOf<String, TripRecord>()
 
     val history: StateFlow<List<TripRecord>> get() = store.trips
 
@@ -83,7 +85,7 @@ class TripTracker(
     fun start(startSoc: Double, vehicleName: String) {
         if (_state.value.current != null) return
         val trip = TripRecord(
-            startTime = Instant.now(),
+            startTime = clock(),
             startSocPct = startSoc,
             endSocPct = startSoc,
             vehicleName = vehicleName,
@@ -93,16 +95,18 @@ class TripTracker(
         rewriteSamples = false
         lastSampleTime = null
         lastStoredSampleAt = null
-        lastSaveAt = Instant.now()
+        lastSaveAt = trip.startTime
         hasCompleteEnergyData = true
+        speedTotal = 0.0
+        speedCount = 0
         resetStationary()
         _state.value = _state.value.copy(current = trip, isRecording = true, averageConsumption = null)
     }
 
     fun stop(endSoc: Double) {
         val trip = _state.value.current ?: return
-        val now = Instant.now()
-        val avgSpeed = calculateAverageSpeed(trip.startTime, now, trip.distanceKm)
+        val now = clock()
+        val avgSpeed = averageSpeed(trip.startTime, now, trip.distanceKm)
         val finished = trip.copy(
             endTime = now,
             endSocPct = endSoc,
@@ -110,20 +114,36 @@ class TripTracker(
         )
         // Capture the samples before the next trip can reset the list. Clear the live trip
         // immediately so a new start or auto-start is never blocked by the pending save.
-        val sampleCopy = samples.toList()
+        val sampleCopy = samples
+        samples = mutableListOf()
         _state.value = _state.value.copy(current = null, isRecording = false, averageConsumption = null)
         // A demo trip is closed like any other but never written to the history database.
-        if (!isDemoMode) {
-            scope.launch {
-                try {
-                    store.saveTrip(finished, sampleCopy)
-                } catch (e: Exception) {
-                    _state.value = _state.value.copy(error = "Trip history could not be saved: ${e.message}")
-                }
-            }
-        }
+        if (!isDemoMode) saveFinished(finished.copy(samples = sampleCopy))
         resetStationary()
         lastSampleTime = null
+    }
+
+    private fun saveFinished(trip: TripRecord) {
+        val checkpoint = progressSave
+        scope.launch {
+            // A delayed checkpoint must never replace a completed trip.
+            checkpoint?.join()
+            try {
+                store.saveTrip(trip)
+                unsaved.remove(trip.id)
+                if (unsaved.isEmpty()) _state.value = _state.value.copy(error = null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                unsaved[trip.id] = trip
+                _state.value = _state.value.copy(error = "Trip history could not be saved: ${e.message}")
+            }
+        }
+    }
+
+    fun retrySaving() {
+        unsaved.values.toList().forEach(::saveFinished)
+        if (!isDemoMode) _state.value.current?.let { persist(it, clock()) }
     }
 
     fun deleteTrip(id: String) {
@@ -192,7 +212,7 @@ class TripTracker(
 
     private fun record(snapshot: TelemetrySnapshot, hasPowerData: Boolean) {
         val trip = _state.value.current ?: return
-        val now = Instant.now()
+        val now = clock()
         val interval = lastSampleTime?.let { Duration.between(it, now).toMillis() / 1000.0 }
         lastSampleTime = now
 
@@ -215,7 +235,12 @@ class TripTracker(
         }
         hasCompleteEnergyData = progress.energyComplete
 
-        val avgSpeed = calculateAverageSpeed(trip.startTime, now, progress.distanceKm)
+        val sampleDue = lastStoredSampleAt == null || Duration.between(lastStoredSampleAt, now).seconds >= 1
+        if (sampleDue && snapshot.speedKmH.isFinite()) {
+            speedTotal += snapshot.speedKmH
+            speedCount++
+        }
+        val avgSpeed = averageSpeed(trip.startTime, now, progress.distanceKm)
         val updated = trip.copy(
             distanceKm = progress.distanceKm,
             totalKWhUsed = progress.kWhUsed,
@@ -232,17 +257,11 @@ class TripTracker(
         }
         _state.value = _state.value.copy(current = updated, averageConsumption = consumption)
 
-        if (!isDemoMode) {
-            lastSaveAt?.let { last ->
-                if (Duration.between(last, now).seconds >= 30) persist(updated, now)
-            }
-        }
-
-        if (lastStoredSampleAt == null || Duration.between(lastStoredSampleAt, now).seconds >= 1) {
+        if (sampleDue) {
             lastStoredSampleAt = now
             // A recent fix gives the sample its route coordinate; without one it stays 0/0 and
             // the CSV column is blank, exactly like the iOS recorder before a fix arrives.
-            val fix = TripLocation.fixFor(now)
+            val fix = if (isDemoMode) null else TripLocation.fixFor(now)
             if (samples.size >= MAX_SAMPLES) {
                 // Four hours at 1 Hz. Thinning the route in place keeps the whole drive in the
                 // export at half the density, and forces one full rewrite of the stored rows.
@@ -260,6 +279,7 @@ class TripTracker(
                 batteryTempC = snapshot.batteryTempC,
             )
         }
+        if (!isDemoMode && Duration.between(lastSaveAt, now).seconds >= 30) persist(updated, now)
     }
 
     /**
@@ -267,22 +287,30 @@ class TripTracker(
      * the whole list every 30 s meant re-inserting every sample already in the database.
      */
     private fun persist(trip: TripRecord, now: Instant) {
+        if (progressSave?.isActive == true) return
         lastSaveAt = now
-        if (rewriteSamples) {
-            val all = samples.toList()
-            persistedSamples = all.size
-            rewriteSamples = false
-            scope.launch { store.saveTrip(trip, all) }
-            return
+        val source = samples
+        val count = source.size
+        val replace = rewriteSamples
+        val payload = if (replace) samples.toList() else samples.drop(persistedSamples)
+        progressSave = scope.launch {
+            try {
+                if (replace) store.saveTrip(trip, payload) else store.saveTripProgress(trip, payload)
+                if (samples === source) {
+                    persistedSamples = count
+                    rewriteSamples = false
+                    if (unsaved.isEmpty()) _state.value = _state.value.copy(error = null)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = "Trip progress could not be saved: ${e.message}")
+            }
         }
-        val pending = samples.drop(persistedSamples)
-        persistedSamples = samples.size
-        scope.launch { store.saveTripProgress(trip, pending) }
     }
 
-    private fun calculateAverageSpeed(startTime: Instant, endTime: Instant, distanceKm: Double): Double {
-        val speeds = samples.map { it.speedKmH }.filter { it.isFinite() }
-        if (speeds.isNotEmpty()) return speeds.average()
+    private fun averageSpeed(startTime: Instant, endTime: Instant, distanceKm: Double): Double {
+        if (speedCount > 0) return speedTotal / speedCount
         val hours = Duration.between(startTime, endTime).toMillis() / 3_600_000.0
         return if (hours > 0.0) distanceKm / hours else 0.0
     }

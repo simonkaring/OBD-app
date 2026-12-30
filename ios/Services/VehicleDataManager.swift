@@ -59,7 +59,7 @@ public final class VehicleDataManager: OBDConnectionDelegate {
     @ObservationIgnored private var isInitializing = false
     @ObservationIgnored private var shouldPollAfterInitialization = false
     @ObservationIgnored private var pollingGeneration = 0
-    /// `AT` route commands the adapter kept refusing, skipped until the profile changes.
+    /// `AT` route commands whose failure has already been reported.
     @ObservationIgnored private var unroutableCommands: Set<String> = []
     @ObservationIgnored private var chargingEstimator = ChargingPowerEstimator()
     @ObservationIgnored private var commandMetrics: [String: Set<TelemetryMetric>] = [:]
@@ -265,14 +265,29 @@ public final class VehicleDataManager: OBDConnectionDelegate {
         Task { @MainActor [weak self] in
             guard let self = self else { return }
             var verifiedCommands: [String] = []
+            var pendingSetup: [String] = []
+            var routeFailed = false
             let total = commandsToTest.count
 
             for (index, cmd) in commandsToTest.enumerated() {
                 guard self.isCalibrating, generation == self.pollingGeneration else { return }
+                defer { self.calibrationProgress = Double(index + 1) / Double(total) }
+                let control = cmd.uppercased().hasPrefix("AT")
+                if control && (index == 0 || !commandsToTest[index - 1].uppercased().hasPrefix("AT")) {
+                    pendingSetup.removeAll()
+                    routeFailed = false
+                }
+                if routeFailed { continue }
                 let raw = await self.sendOBDCommandAsync(cmd)
                 guard self.isCalibrating, generation == self.pollingGeneration else { return }
 
-                if self.isSupportedResponse(command: cmd, rawResponse: raw) {
+                let supported = self.isSupportedResponse(command: cmd, rawResponse: raw)
+                if control {
+                    routeFailed = !supported
+                    pendingSetup.append(cmd)
+                } else if supported {
+                    verifiedCommands.append(contentsOf: pendingSetup)
+                    pendingSetup.removeAll()
                     verifiedCommands.append(cmd)
                     let updates = self.selectedProfile.parseResponses(command: cmd, rawResponse: raw)
                     let applied = self.applyUpdates(updates, timestamp: .now, sourceCommand: cmd)
@@ -280,7 +295,6 @@ public final class VehicleDataManager: OBDConnectionDelegate {
                         self.recordMiss(for: cmd)
                     }
                 }
-                self.calibrationProgress = Double(index + 1) / Double(total)
             }
 
             let respondingReadCount = verifiedCommands.filter { !$0.uppercased().hasPrefix("AT") }.count
@@ -369,9 +383,7 @@ public final class VehicleDataManager: OBDConnectionDelegate {
         let loop = TelemetryPollingLoop()
         loop.commands = { [weak self] in
             guard let self else { return [] }
-            let commands = self.calibratedCommands ?? self.selectedProfile.pollingCommands
-            guard !self.unroutableCommands.isEmpty else { return commands }
-            return commands.filter { !self.unroutableCommands.contains(Self.normalizedCommand($0)) }
+            return self.calibratedCommands ?? self.selectedProfile.pollingCommands
         }
         loop.isConnected = { [weak self] in
             self?.obdConnection.state.isConnected ?? false
@@ -386,7 +398,6 @@ public final class VehicleDataManager: OBDConnectionDelegate {
             guard let self else { return false }
             let updates = self.selectedProfile.parseResponses(command: command, rawResponse: raw)
             let applied = self.applyUpdates(updates, timestamp: .now, sourceCommand: command)
-            if !applied { self.recordMiss(for: command) }
             self.expireExternalSpeed()
             self.expireEstimatedChargingPower(at: .now)
             return applied
@@ -406,15 +417,12 @@ public final class VehicleDataManager: OBDConnectionDelegate {
         return loop
     }
 
-    /// Drops an `AT` route the adapter kept refusing from the poll cycle. Community profiles
-    /// address modules the car may not have (`AT CRA 5A4` on the EQA); one unacknowledged route
-    /// says nothing about the rest of the session, so polling continues without it instead of
-    /// disconnecting the scanner. The command and the adapter's own reply stay visible.
+    /// Show each route failure once while the loop retries the setup on later cycles.
     private func skipUnroutable(_ command: String, result: Result<String, Error>) {
         guard obdConnection.state.isConnected else { return }
         guard unroutableCommands.insert(Self.normalizedCommand(command)).inserted else { return }
         adapterNotice =
-            "\(command) was not acknowledged (\(Self.describeReply(result))). Skipped until the profile changes."
+            "\(command) was not acknowledged (\(Self.describeReply(result))). Dependent reads are held until setup succeeds."
     }
 
     private static func normalizedCommand(_ command: String) -> String {

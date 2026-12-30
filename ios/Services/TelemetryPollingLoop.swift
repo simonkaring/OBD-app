@@ -10,6 +10,8 @@ import Foundation
 final class TelemetryPollingLoop {
     private var task: Task<Void, Never>?
     private var index = 0
+    private var controlGroupFailed = false
+    private var previousWasControl = false
     private(set) var isRunning = false
 
     var commands: @MainActor () -> [String] = { [] }
@@ -29,6 +31,9 @@ final class TelemetryPollingLoop {
 
     func start() {
         guard task == nil else { return }
+        index = 0
+        controlGroupFailed = false
+        previousWasControl = false
         isRunning = true
         task = Task { [weak self] in
             await self?.run()
@@ -46,10 +51,6 @@ final class TelemetryPollingLoop {
     }
 
     private func run() async {
-        defer {
-            isRunning = false
-            task = nil
-        }
         while !Task.isCancelled {
             guard isConnected() else {
                 if await sleep(.milliseconds(50)) { return }
@@ -65,17 +66,29 @@ final class TelemetryPollingLoop {
             let command = commands[index % commands.count]
             index += 1
 
+            let isControl = command.uppercased().hasPrefix("AT")
+            if isControl && !previousWasControl {
+                controlGroupFailed = false
+            }
+            if !isControl && controlGroupFailed {
+                previousWasControl = false
+                if await sleep(missDelay) { return }
+                continue
+            }
+
             let result = await send(command)
             guard !Task.isCancelled else { return }
 
-            if command.uppercased().hasPrefix("AT") {
+            if isControl {
+                previousWasControl = true
                 if !handleControl(command, result) {
                     // One retry absorbs a dropped BLE notification or a busy ELM327. A route the
-                    // adapter keeps refusing is dropped by the manager; the cycle continues so a
-                    // module the car does not have cannot end the session.
+                    // adapter keeps refusing blocks this contiguous route group's reads; later
+                    // route groups continue, and this one is retried on the next cycle.
                     let retry = await send(command)
                     guard !Task.isCancelled else { return }
                     if !handleControl(command, retry) {
+                        controlGroupFailed = true
                         handleControlFailure(command, retry)
                     }
                 }
@@ -83,6 +96,7 @@ final class TelemetryPollingLoop {
                 continue
             }
 
+            previousWasControl = false
             var delay = successDelay
             switch result {
             case .success(let raw):

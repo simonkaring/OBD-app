@@ -11,7 +11,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
 
@@ -32,6 +35,7 @@ class ChargingTracker(
         val secondsToTarget: Double? = null,
         val targetPercent: Double = 80.0,
         val lastCompletedTargetReached: Boolean = false,
+        val error: String? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -66,6 +70,9 @@ class ChargingTracker(
     private var targetReachedNotified = false
     /** First charging observation while waiting for the confirmation window. */
     private var pendingChargeStart: Pair<Instant, Double>? = null
+    private var lastSaveAt: Instant? = null
+    private val writes = Mutex()
+    private val unsaved = mutableMapOf<String, ChargingSessionRecord>()
 
     fun updateCapacity(kWh: Double) {
         if (kWh > 0) capacityKWh = kWh
@@ -133,6 +140,13 @@ class ChargingTracker(
         lastUpdate = now
     }
 
+    /** Closes an active session when the adapter disconnects, rather than waiting for telemetry. */
+    fun onDisconnected() {
+        pendingChargeStart = null
+        _state.value.current?.let { closeSession(it, lastChargingAt ?: Instant.now()) }
+        _state.value = _state.value.copy(isCharging = false, secondsToTarget = null)
+    }
+
     fun deleteSession(id: String) {
         scope.launch { store.deleteChargingSession(id) }
     }
@@ -144,7 +158,8 @@ class ChargingTracker(
         // Integration starts at the backdated first observation so the confirmation window's
         // energy is included in the first update.
         lastUpdate = startedAt
-        val fix = runCatching { locationProvider?.invoke() }.getOrNull()?.takeIf { it.hasValidCoordinate }
+        val fix = if (isDemoMode) null else
+            runCatching { locationProvider?.invoke() }.getOrNull()?.takeIf { it.hasValidCoordinate }
         val session = ChargingSessionRecord(
             startTime = startedAt,
             startSocPct = startSocPct,
@@ -196,24 +211,29 @@ class ChargingTracker(
             samples = newSamples,
         )
         _state.value = _state.value.copy(current = updated)
+        if (!isDemoMode && (lastSaveAt == null || Duration.between(lastSaveAt, now).seconds >= 30)) {
+            // A checkpoint is a usable history row even if the process dies before unplugging.
+            lastSaveAt = now
+            saveSession(completedThrough(updated, now), finished = false)
+        }
     }
 
-    private fun closeSession(session: ChargingSessionRecord, now: Instant) {
-        val end = lastChargingAt ?: now
+    private fun completedThrough(session: ChargingSessionRecord, end: Instant): ChargingSessionRecord {
         // The class is decided by what the session actually drew, not by its first reading.
         val isDC = session.peakPowerKW > ChargingTimeEstimator.DC_POWER_THRESHOLD_KW
-        val finished = session.copy(
+        return session.copy(
             endTime = end,
             averagePowerKW = ChargingSessionMath.averagePowerKW(chargedKWh, session.startTime, end)
                 ?: session.averagePowerKW,
             isDC = isDC,
             locationName = if (isDC) "DC Fast Charger" else "AC Charger",
         )
+    }
+
+    private fun closeSession(session: ChargingSessionRecord, now: Instant) {
+        val finished = completedThrough(session, lastChargingAt ?: now)
         if (!isDemoMode && !isTrivial(finished)) {
-            scope.launch {
-                store.saveChargingSession(finished)
-                onSessionFinished?.invoke(finished)
-            }
+            saveSession(finished, finished = true)
         }
         discardSession()
     }
@@ -238,5 +258,31 @@ class ChargingTracker(
         lastUpdate = null
         lastChargingAt = null
         pendingChargeStart = null
+        lastSaveAt = null
+    }
+
+    fun retrySaving() {
+        unsaved.values.toList().forEach { saveSession(it, finished = true) }
+        val active = _state.value.current ?: return
+        if (!isDemoMode) lastChargingAt?.let { saveSession(completedThrough(active, it), finished = false) }
+    }
+
+    private fun saveSession(session: ChargingSessionRecord, finished: Boolean) {
+        scope.launch {
+            writes.withLock {
+                try {
+                    store.saveChargingSession(session, refreshHistory = finished)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (finished) unsaved[session.id] = session
+                    _state.value = _state.value.copy(error = "Charging history could not be saved: ${e.message}")
+                    return@launch
+                }
+                unsaved.remove(session.id)
+                if (unsaved.isEmpty()) _state.value = _state.value.copy(error = null)
+                if (finished) onSessionFinished?.invoke(session)
+            }
+        }
     }
 }

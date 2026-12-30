@@ -25,10 +25,9 @@ BLE adapter -> ISO-TP parser -> vehicle profile -> VehicleDataManager -> SwiftUI
 2. `Services/TelemetryPollingLoop` sends profile polling commands in round-robin
    order, awaiting each reply, and keeps a short settling delay. It is a
    `@MainActor` class whose work runs in a cancellable `Task`; `stopPolling()`
-   cancels it rather than relying on a generation counter. An `AT` command is
-   retried once, then a command the adapter still refuses (a module the car may
-   not have, such as `AT CRA 5A4` on the EQA) is dropped for the session while
-   polling continues; `VehicleDataManager.adapterNotice` names the command and
+   cancels it. A failed read counts once toward the three-miss limit. An `AT`
+   command is retried once. If a route still fails, the loop skips its dependent
+   reads until a valid route is set. `VehicleDataManager.adapterNotice` names the command and
    the adapter's reply. Profile initialisation also retries once and stays
    fatal, naming the command and its raw reply.
 3. `Core/OBD/ISO15765Parser` reassembles multi-frame UDS/OBD responses. Never parse
@@ -86,8 +85,9 @@ BLE adapter -> ISO-TP parser -> vehicle profile -> VehicleDataManager -> SwiftUI
    adding (or changing) an app group cannot make SwiftData open a new, empty
    store and orphan trips recorded by an earlier version.
 
-   iCloud sync is opt-in (`CloudSyncPreference`, off by default). When enabled,
-   the same store is opened with `cloudKitDatabase: .automatic`; if the container
+   iCloud sync is opt-in (`CloudSyncPreference`, off by default). Local and
+   in-memory stores explicitly set `cloudKitDatabase: .none`. When enabled,
+   sync opens the same store with the app's private CloudKit container. If it
    cannot start — a build without the iCloud entitlement, for example — the app
    falls back to the identical local store and reports `syncWarning` in Settings
    instead of dropping to in-memory history. Models must stay CloudKit-shaped:
@@ -147,6 +147,10 @@ that base code without redistributing manufacturer data.
   and `displayedSOC(fromRaw:)` derive from the same raw readings.
 
 # Trip display
+
+Real trips use GPS distance with fresh vehicle speed as a fallback when GPS is
+unavailable. The recorder avoids counting the same interval again when GPS
+resumes. Demo trips always use simulated speed.
 
 `TripDetailView` reduces stored `TelemetryPointModel` samples for rendering and
 never mutates or deletes recorded telemetry. `displaySamples(_:limit:extremaOf:)`

@@ -28,11 +28,16 @@ class TelemetryPollingLoop(private val scope: CoroutineScope) {
 
     private var job: Job? = null
     private var index = 0
+    private var controlGroupFailed = false
+    private var previousWasControl = false
 
     val isRunning: Boolean get() = job?.isActive == true
 
     fun start() {
         if (job?.isActive == true) return
+        index = 0
+        controlGroupFailed = false
+        previousWasControl = false
         job = scope.launch {
             while (isActive) {
                 if (!isConnected()) {
@@ -47,17 +52,30 @@ class TelemetryPollingLoop(private val scope: CoroutineScope) {
                 val command = commands[index % commands.size]
                 index += 1
 
+                val isControl = command.uppercase().startsWith("AT")
+                if (isControl && !previousWasControl) controlGroupFailed = false
+                if (!isControl && controlGroupFailed) {
+                    previousWasControl = false
+                    delay(missDelayMs)
+                    continue
+                }
+
                 val result = send(command)
                 if (!isActive) return@launch
 
-                if (command.uppercase().startsWith("AT")) {
-                    // A route the adapter refuses (or a module the car does not answer) must not
-                    // end the session: the manager drops the command and the rest keeps polling.
-                    if (!handleControl(command, result)) handleControlFailure(command)
+                if (isControl) {
+                    // A refused route blocks its contiguous group's reads, but later route groups
+                    // keep polling; the original group is retried next cycle.
+                    previousWasControl = true
+                    if (!handleControl(command, result)) {
+                        controlGroupFailed = true
+                        handleControlFailure(command)
+                    }
                     delay(successDelayMs)
                     continue
                 }
 
+                previousWasControl = false
                 var wait = successDelayMs
                 result.onSuccess { raw ->
                     if (!handleRead(command, raw)) {

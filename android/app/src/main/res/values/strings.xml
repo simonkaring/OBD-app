@@ -13,6 +13,8 @@
     <!-- Shared actions and status words. -->
     <string name="action_add">Add</string>
     <string name="action_done">Done</string>
+    <string name="retry_history_save">Retry saving history</string>
+    <string name="confirm_external_action">Confirm</string>
     <string name="action_reset">Reset</string>
     <string name="action_close">Close</string>
     <string name="action_show">Show</string>
@@ -406,4 +408,8 @@
     <string name="shortcut_scan_long">Scan the vehicle for fault codes</string>
     <string name="shortcut_charging_short">Charging</string>
     <string name="shortcut_charging_long">Open the live charging screen</string>
+    <string name="external_start_trip_title">Start trip recording?</string>
+    <string name="external_stop_trip_title">Stop trip recording?</string>
+    <string name="external_scan_title">Scan vehicle for fault codes?</string>
+    <string name="external_action_message">An external app requested this action. Confirm to continue.</string>
 </resources>

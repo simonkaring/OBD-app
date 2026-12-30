@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.simonkaring.voltlink.core.demo.DemoScenario
 import com.simonkaring.voltlink.core.obd.BleConnectionState
+import com.simonkaring.voltlink.services.TripLocation
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +28,8 @@ class DemoModeLifecycleTest {
         Manifest.permission.BLUETOOTH_SCAN,
         Manifest.permission.BLUETOOTH_CONNECT,
         Manifest.permission.POST_NOTIFICATIONS,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.ACCESS_FINE_LOCATION,
     )
 
     @get:Rule(order = 1)
@@ -39,6 +42,8 @@ class DemoModeLifecycleTest {
     fun restoreDemoState() {
         app.vehicleData.setDemoMode(false)
         app.vehicleData.simulation.scenario = DemoScenario.CITY_DRIVING
+        val tracker = app.tripTracker
+        rule.runOnUiThread { tracker.setAutoTrips(true) }
     }
 
     @Test
@@ -90,9 +95,17 @@ class DemoModeLifecycleTest {
         val tripsBefore = app.historyStore.trips.value.size
         val sessionsBefore = app.historyStore.chargingSessions.value.size
 
-        app.tripTracker.start(data.telemetry.value.stateOfChargePct, "Demo")
+        val tracker = app.tripTracker
+        rule.runOnUiThread {
+            // The moving simulator would immediately auto-start another trip after manual stop.
+            tracker.setAutoTrips(false)
+            tracker.start(data.telemetry.value.stateOfChargePct, "Demo")
+        }
         awaitUntil { app.tripTracker.state.value.isRecording }
-        app.tripTracker.stop(data.telemetry.value.stateOfChargePct)
+        val startedAt = Instant.now()
+        awaitUntil { data.telemetry.value.timestamp.isAfter(startedAt) }
+        assertFalse("demo started real GPS recording", TripLocation.isRecording.value)
+        rule.runOnUiThread { tracker.stop(data.telemetry.value.stateOfChargePct) }
         awaitUntil { !app.tripTracker.state.value.isRecording }
         // A persisted trip would land in the database within this window.
         Thread.sleep(SETTLE_MILLIS)

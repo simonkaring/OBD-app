@@ -24,10 +24,13 @@ class ChargingTrackerTest {
         override val chargingSessions: StateFlow<List<ChargingSessionRecord>> = _sessions.asStateFlow()
 
         val saved = mutableListOf<ChargingSessionRecord>()
+        var failWrites = false
 
-        override suspend fun saveChargingSession(session: ChargingSessionRecord) {
+        override suspend fun saveChargingSession(session: ChargingSessionRecord, refreshHistory: Boolean) {
+            check(!failWrites) { "disk full" }
+            saved.removeAll { it.id == session.id }
             saved += session
-            _sessions.value = _sessions.value + session
+            _sessions.value = saved.toList()
         }
 
         override suspend fun deleteChargingSession(id: String) {
@@ -53,6 +56,32 @@ class ChargingTrackerTest {
         chargePowerKW = if (charging) power else 0.0,
         stateOfChargePct = soc,
     )
+
+    @Test
+    fun `checkpoint survives process loss and disconnect retries the final write`() = testScope.runTest {
+        var notifications = 0
+        tracker.onSessionFinished = { notifications++ }
+        tracker.onTelemetry(snapshot(start, true), 80.0)
+        tracker.onTelemetry(snapshot(start.plusSeconds(60), true), 80.0)
+        testScheduler.runCurrent()
+        val restored = ChargingTracker(testScope, store).history.value.single()
+        assertEquals(start.plusSeconds(60), restored.endTime)
+        assertTrue(restored.totalKWhDelivered > 0)
+        assertEquals(0, notifications)
+        tracker.onTelemetry(snapshot(start.plusSeconds(75), true), 80.0)
+        store.failWrites = true
+        tracker.onDisconnected()
+        testScheduler.runCurrent()
+        assertNotNull(tracker.state.value.error)
+        assertEquals(0, notifications)
+        store.failWrites = false
+        tracker.retrySaving()
+        testScheduler.runCurrent()
+        assertNull(tracker.state.value.error)
+        assertEquals(1, notifications)
+        assertEquals(start.plusSeconds(75), store.saved.single().endTime)
+        assertEquals(restored.id, store.saved.single().id)
+    }
 
     @Test
     fun `short charging blip does not create a session`() = testScope.runTest {
@@ -101,5 +130,20 @@ class ChargingTrackerTest {
         val session = tracker.state.value.current
         assertNotNull(session)
         assertEquals(ChargingSessionMath.maxCurveSamples, session!!.samples.size)
+    }
+
+    @Test
+    fun `demo charge never requests a location`() = testScope.runTest {
+        var locationCalls = 0
+        val demoTracker = ChargingTracker(testScope, store) {
+            locationCalls++
+            LocationFix(start, 1.0, 1.0, 0.0, 0.0, 1f)
+        }
+        demoTracker.setDemoMode(true)
+        demoTracker.onTelemetry(snapshot(start, charging = true), targetPercent = 80.0)
+        demoTracker.onTelemetry(snapshot(start.plusSeconds(60), charging = true), targetPercent = 80.0)
+
+        assertNotNull(demoTracker.state.value.current)
+        assertEquals(0, locationCalls)
     }
 }

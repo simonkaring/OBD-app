@@ -122,11 +122,28 @@ final class BatteryHealthRecorderTests: XCTestCase {
         let context = try makeContext()
         let recorder = BatteryHealthRecorder(context: context)
 
-        let complete = TripModel(startTime: Date(timeIntervalSince1970: 1_700_000_000), distanceKm: 42)
+        let complete = TripModel(
+            startTime: Date(timeIntervalSince1970: 1_700_000_000), distanceKm: 42, vehicleName: "EQA")
         complete.endTime = complete.startTime.addingTimeInterval(3_600)
         context.insert(complete)
         let active = TripModel(startTime: Date(timeIntervalSince1970: 1_700_001_000), distanceKm: 99)
         context.insert(active)
+        try context.save()
+
+        XCTAssertTrue(recorder.record(sohPct: 97.5, socPct: 40, batteryTempC: 20, vehicleName: "EQA"))
+        let sample = try XCTUnwrap(context.fetch(FetchDescriptor<BatteryHealthSampleModel>()).first)
+        XCTAssertEqual(sample.recordedDistanceKm, 42, accuracy: 0.001)
+    }
+
+    func testRecordedDistanceIsScopedToVehicle() throws {
+        let context = try makeContext()
+        let recorder = BatteryHealthRecorder(context: context)
+        for (name, distance) in [("EQA", 42.0), ("ID.4", 99.0)] {
+            let trip = TripModel(
+                startTime: Date(timeIntervalSince1970: 1_700_000_000), distanceKm: distance, vehicleName: name)
+            trip.endTime = trip.startTime.addingTimeInterval(3_600)
+            context.insert(trip)
+        }
         try context.save()
 
         XCTAssertTrue(recorder.record(sohPct: 97.5, socPct: 40, batteryTempC: 20, vehicleName: "EQA"))

@@ -217,7 +217,7 @@ Don't have an OBD-II adapter nearby? No problem!
   once per session.
 - **Battery Health** (Charging tab) charts one state-of-health reading per day
   per vehicle, with change since the first reading, a yearly projection after
-  two weeks, and the distance VoltLink has recorded. Readings are rejected
+  two weeks, and the distance VoltLink has recorded for that vehicle. Readings are rejected
   outside 50–100% and never recorded in demo mode.
 - Settings → Maintenance shows the vehicle-reported distance to the next
   service (Mercedes-Benz EQA 250 OBDb profile) with a threshold picker and a
@@ -242,7 +242,7 @@ Don't have an OBD-II adapter nearby? No problem!
 - **CarPlay**: `CPTemplateApplicationSceneDelegate` + `CPGridTemplate`
 - **Widgets & Live Activities**: WidgetKit extension (`Widgets/`) with a Home Screen status widget and ActivityKit Lock Screen/Dynamic Island presentations, fed by an app-group snapshot
 - **Siri & Shortcuts**: App Intents for charge status, start trip, and stop trip
-- **Persistence**: Versioned SwiftData schema V3 (`TripModel`, `ChargingSessionModel` with curve samples, `BatteryHealthSampleModel`) using inferred lightweight migration; optional CloudKit mirroring (`cloudKitDatabase: .automatic`) with a local-store fallback
+- **Persistence**: Versioned SwiftData schema V3 (`TripModel`, `ChargingSessionModel` with curve samples, `BatteryHealthSampleModel`) using inferred lightweight migration; opt-in private CloudKit mirroring. Local and in-memory stores explicitly disable CloudKit.
 - **Units**: User-selectable metric/imperial distance, °C/°F, and kW/hp through `Core/Units/UnitPreferences`
 - **Notifications**: Optional local alerts for charging finished, adapter disconnects during a trip, and newly found fault codes
 - **Export**: Trip GPX/CSV and charging-session CSV via `Transferable` share sheets

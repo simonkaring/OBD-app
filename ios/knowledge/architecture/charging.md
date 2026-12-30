@@ -120,7 +120,7 @@ State of health was previously live-only, so degradation could never be seen.
   day's row.
 - Readings outside `plausibleSOH` (50…100%) are rejected so a decode glitch
   cannot plant a fake point. Demo mode is excluded.
-- `recordedDistanceKm` sums completed trips at the time of the reading. It is
+- `recordedDistanceKm` sums that vehicle's completed trips at the time of the reading. It is
   VoltLink-recorded distance, not the vehicle odometer.
 - `BatteryHealthTrend.summarize` returns the change since the first reading and,
   once at least 14 days are observed, a straight-line annualized change. The
