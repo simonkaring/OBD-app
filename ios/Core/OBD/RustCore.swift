@@ -6,6 +6,16 @@ import Foundation
 /// `ISO15765Parser.hexBytes`, which would shadow them, and use UniFFI's own value types.
 /// Call Rust through this enum from app code.
 enum RustCore {
+    private static let profileConfigurations: [VehicleProfileKind: VehicleProfileConfiguration] =
+        Dictionary(uniqueKeysWithValues: [
+            VehicleProfileKind.genericObd2, .mercedesEqa250, .mercedesEqaObdb,
+            .volkswagenMeb, .hyundaiKiaEgmp, .nissanLeafZe1,
+        ].map { ($0, profileConfiguration(profile: $0)) })
+
+    static func builtInConfiguration(_ profile: VehicleProfileKind) -> VehicleProfileConfiguration {
+        profileConfigurations[profile]!
+    }
+
     static func clean(_ raw: String) -> String {
         cleanElmResponse(raw: raw)
     }

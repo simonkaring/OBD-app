@@ -1782,6 +1782,89 @@ fn vehicle_profiles() {
     }
 }
 
+#[derive(Deserialize)]
+struct ProfileMetadataCase {
+    profile: String,
+    initialization_commands: Vec<String>,
+    polling_commands: Vec<String>,
+    supported_metrics: Vec<String>,
+    battery_usable_capacity_kwh: f64,
+    battery_gross_capacity_kwh: Option<f64>,
+    estimated_full_range_km: Option<f64>,
+    retain_unverified_polling_commands: bool,
+    diagnostic_modules: Vec<ProfileDiagnosticModuleFixture>,
+}
+
+#[derive(Deserialize)]
+struct ProfileDiagnosticModuleFixture {
+    name: String,
+    request_header: String,
+    response_header: String,
+}
+
+#[test]
+fn vehicle_profile_metadata_matches_native_baseline() {
+    for case in load::<ProfileMetadataCase>("vehicle_profile_metadata.json") {
+        let config = voltlink_core::profile_configuration(profile_kind(&case.profile));
+        assert_eq!(
+            config.initialization_commands, case.initialization_commands,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config.polling_commands, case.polling_commands,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config.supported_metrics, case.supported_metrics,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config.battery_usable_capacity_kwh, case.battery_usable_capacity_kwh,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config.battery_gross_capacity_kwh, case.battery_gross_capacity_kwh,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config.estimated_full_range_km, case.estimated_full_range_km,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config.retain_unverified_polling_commands, case.retain_unverified_polling_commands,
+            "{}",
+            case.profile
+        );
+        assert_eq!(
+            config
+                .diagnostic_modules
+                .iter()
+                .map(|module| (
+                    &module.name,
+                    &module.request_header,
+                    &module.response_header
+                ))
+                .collect::<Vec<_>>(),
+            case.diagnostic_modules
+                .iter()
+                .map(|module| (
+                    &module.name,
+                    &module.request_header,
+                    &module.response_header
+                ))
+                .collect::<Vec<_>>(),
+            "{}",
+            case.profile
+        );
+    }
+}
+
 // --- History summary fixtures (core/fixtures/history_summaries.json) ---
 
 #[derive(Deserialize)]

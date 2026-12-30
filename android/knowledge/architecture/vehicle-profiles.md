@@ -23,6 +23,15 @@ usable pack capacity, initialization and polling commands, the set of `Telemetry
 produce, and `parseResponse`/`parseResponses` to decode a reply. Profiles are stateless and
 `Sendable` by construction; they never touch the connection.
 
+The six compiled-in decoder kinds get matching initialization/polling command
+order, supported metrics, battery capacity/range, diagnostic module headers,
+and raw-capture retention policy from `voltlink-core` through UniFFI. Android
+snapshots this configuration once. Polling, raw capture, decoding, and
+persistence stay native; unlike iOS, Android has no calibration pass today, so
+the retention flag remains declarative and does not add calibration behavior.
+Generic EV keeps the generic SAE decoder with its native EV identity, and
+ABRP profiles remain dynamically loaded from their bundled tables.
+
 # Registry
 
 `VehicleProfileId` is the stable identity the UI and settings persist (`MERCEDES_EQ_A250`,

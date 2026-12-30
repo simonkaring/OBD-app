@@ -42,7 +42,9 @@ pub use vehicle_catalog::{
     CatalogPowertrain, CatalogTelemetrySupport, VehicleCatalogBrand, VehicleCatalogFamily,
     VehicleCatalogModel,
 };
-pub use vehicle_profiles::{ProfileReading, VehicleProfileKind};
+pub use vehicle_profiles::{
+    ProfileDiagnosticModule, ProfileReading, VehicleProfileConfiguration, VehicleProfileKind,
+};
 
 uniffi::setup_scaffolding!();
 
@@ -678,6 +680,12 @@ pub fn trip_math_advance(
         has_power_data,
         is_charging,
     )
+}
+
+/// Every reading a profile emits for one response command.
+#[uniffi::export]
+pub fn profile_configuration(profile: VehicleProfileKind) -> VehicleProfileConfiguration {
+    vehicle_profiles::configuration(profile)
 }
 
 /// Every reading a profile emits for one response command.

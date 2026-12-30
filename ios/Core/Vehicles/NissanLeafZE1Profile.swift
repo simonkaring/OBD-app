@@ -13,20 +13,13 @@ import Foundation
 public struct NissanLeafZE1Profile: VehicleProfile {
     public let vehicleName = "Nissan Leaf (62 kWh, ZE1)"
     public let isElectricVehicle = true
-    public let batteryUsableCapacityKWh: Double = 56.0
-    /// WLTP-rated full-charge range for the 62 kWh pack, conservative rounding.
-    public let estimatedFullRangeKm: Double? = 385.0
-
-    public var initializationCommands: [String] {
-        ["AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT SP 5", "AT SH 79B", "AT CRA 7BB"]
-    }
-
-    public var pollingCommands: [String] {
-        ["2101", "2161"]
-    }
-
+    private var configuration: VehicleProfileConfiguration { RustCore.builtInConfiguration(.nissanLeafZe1) }
+    public var batteryUsableCapacityKWh: Double { configuration.batteryUsableCapacityKwh }
+    public var estimatedFullRangeKm: Double? { configuration.estimatedFullRangeKm }
+    public var initializationCommands: [String] { configuration.initializationCommands }
+    public var pollingCommands: [String] { configuration.pollingCommands }
     public var supportedMetrics: Set<TelemetryMetric> {
-        [.soc, .soh]
+        Set(configuration.supportedMetrics.compactMap(TelemetryMetric.init(rawValue:)))
     }
 
     public init() {}

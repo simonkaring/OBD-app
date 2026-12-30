@@ -1,6 +1,8 @@
 package com.simonkaring.voltlink.core.vehicles
 
 import com.simonkaring.voltlink.core.obd.TelemetryUpdate
+import com.simonkaring.voltlink.core.telemetry.TelemetryMetric
+import uniffi.voltlink_core.VehicleProfileKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -8,6 +10,30 @@ import org.junit.Test
 import java.io.File
 
 class VehicleProfileTest {
+    @Test
+    fun `built in profiles use the shared command and spec configuration`() {
+        val profiles = listOf(
+            GenericObd2Profile(),
+            MercedesEqa250Profile(),
+            MercedesEqaObdbProfile(),
+            VolkswagenMebProfile(),
+            HyundaiKiaEgmpProfile(),
+            NissanLeafZe1Profile(),
+        )
+        assertTrue(profiles.all { it.initializationCommands.isNotEmpty() && it.pollingCommands.isNotEmpty() })
+        assertEquals(66.5, profiles[1].batteryUsableCapacityKWh, 0.0)
+        assertEquals(
+            69.7,
+            BuiltInProfileConfiguration.get(VehicleProfileKind.MERCEDES_EQA250).batteryGrossCapacityKwh!!,
+            0.0,
+        )
+        assertEquals(426.0, profiles[2].estimatedFullRangeKm!!, 0.0)
+        assertEquals(3, profiles[2].diagnosticModules.size)
+        assertEquals(listOf(TelemetryMetric.PACK_VOLTAGE), profiles[1].supportedMetrics.toList())
+        assertTrue(profiles[1].retainUnverifiedPollingCommands)
+        assertTrue(profiles.drop(2).none { it.retainUnverifiedPollingCommands })
+    }
+
     @Test
     fun `generic profile decodes speed rpm and coolant`() {
         val profile = GenericObd2Profile()

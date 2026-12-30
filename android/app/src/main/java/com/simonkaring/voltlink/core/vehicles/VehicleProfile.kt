@@ -38,41 +38,11 @@ open class GenericObd2Profile(
     override val vehicleName: String = "Generic SAE J1979 OBD-II",
     override val isElectricVehicle: Boolean = false,
 ) : VehicleProfile {
-    override val batteryUsableCapacityKWh = 0.0
-
-    override val initializationCommands = listOf(
-        "AT Z",
-        "AT E0",
-        "AT L0",
-        "AT S1", // Spaces On — required by the space-delimited ISO-TP token parser.
-        "AT SP 0", // Auto-detect protocol.
-    )
-
-    override val pollingCommands = listOf(
-        "010D", // Vehicle speed
-        "010C", // Engine RPM
-        "0105", // Engine coolant temperature
-        "0142", // Control module voltage (12 V)
-        "0104", // Calculated engine load
-        "010F", // Intake air temperature
-        "0111", // Throttle position
-        "012F", // Fuel level
-        "015B", // Hybrid/EV battery pack remaining life (SAE J1979 EV SoC)
-        "0146", // Ambient air temperature
-        "0110", // Mass air flow
-        "010B", // Intake manifold absolute pressure
-        "015C", // Engine oil temperature
-        "010E", // Timing advance
-        "0133", // Barometric pressure
-    )
-
-    override val supportedMetrics = setOf(
-        TelemetryMetric.SPEED, TelemetryMetric.MOTOR_RPM, TelemetryMetric.AUX_12V,
-        TelemetryMetric.ENGINE_LOAD, TelemetryMetric.COOLANT_TEMP, TelemetryMetric.INTAKE_AIR_TEMP,
-        TelemetryMetric.THROTTLE_POSITION, TelemetryMetric.FUEL_LEVEL, TelemetryMetric.SOC,
-        TelemetryMetric.AMBIENT_AIR_TEMP, TelemetryMetric.MAF, TelemetryMetric.MANIFOLD_PRESSURE,
-        TelemetryMetric.OIL_TEMP, TelemetryMetric.TIMING_ADVANCE, TelemetryMetric.BAROMETRIC_PRESSURE,
-    )
+    private val config get() = BuiltInProfileConfiguration.get(VehicleProfileKind.GENERIC_OBD2)
+    override val batteryUsableCapacityKWh get() = config.batteryUsableCapacityKwh
+    override val initializationCommands get() = config.initializationCommands
+    override val pollingCommands get() = config.pollingCommands
+    override val supportedMetrics get() = BuiltInProfileConfiguration.supported(VehicleProfileKind.GENERIC_OBD2)
 
     override fun parseResponse(command: String, rawResponse: String): TelemetryUpdate? =
         ProfileDecoding.parseResponse(VehicleProfileKind.GENERIC_OBD2, command, rawResponse)
@@ -88,35 +58,13 @@ class GenericEvProfile : GenericObd2Profile(
 class MercedesEqa250Profile : VehicleProfile {
     override val vehicleName = "Mercedes-Benz EQA 250 (2021)"
     override val isElectricVehicle = true
-    override val batteryUsableCapacityKWh = 66.5
-    override val estimatedFullRangeKm = 426.0
-    override val retainUnverifiedPollingCommands = true
-
-    override val initializationCommands = listOf(
-        "AT Z", // Reset ELM327
-        "AT E0", // Echo off
-        "AT L0", // Linefeed off
-        "AT S1", // Spaces on
-        "AT H1", // Headers on (CAN ID recognition)
-        "AT CAF 1", // CAN auto formatting
-        "AT SP 7", // ISO 15765-4 CAN, 29-bit, 500 kbps
-        "AT CP 18", // 29-bit CAN priority
-        "AT ST FF", // ELM response timeout ~1.02 s
-        "ATCRA 18DAF159", // Receive filter for the BMS
-        "AT SH 18DA59F1", // Physical addressing: tester (F1) -> BMS (0x59)
-        "AT FCSH 18DA59F1",
-        "AT FCSD 300000",
-        "AT FCSM 1",
-    )
-
-    override val pollingCommands = listOf(
-        "ATCRA 18DAF159",
-        "AT SH 18DA59F1",
-        "22010A", // BMS pack voltage, 0.1 V resolution
-        "220210", // Raw capture only; DID meaning/scaling unverified
-    )
-
-    override val supportedMetrics = setOf(TelemetryMetric.PACK_VOLTAGE)
+    private val config get() = BuiltInProfileConfiguration.get(VehicleProfileKind.MERCEDES_EQA250)
+    override val batteryUsableCapacityKWh get() = config.batteryUsableCapacityKwh
+    override val estimatedFullRangeKm get() = config.estimatedFullRangeKm
+    override val retainUnverifiedPollingCommands get() = config.retainUnverifiedPollingCommands
+    override val initializationCommands get() = config.initializationCommands
+    override val pollingCommands get() = config.pollingCommands
+    override val supportedMetrics get() = BuiltInProfileConfiguration.supported(VehicleProfileKind.MERCEDES_EQA250)
 
     override fun parseResponse(command: String, rawResponse: String): TelemetryUpdate? =
         ProfileDecoding.parseResponse(VehicleProfileKind.MERCEDES_EQA250, command, rawResponse)
@@ -129,37 +77,13 @@ class MercedesEqa250Profile : VehicleProfile {
 class MercedesEqaObdbProfile : VehicleProfile {
     override val vehicleName = "Mercedes-Benz EQA 250 (OBDb community)"
     override val isElectricVehicle = true
-    override val batteryUsableCapacityKWh = 66.5
-    override val estimatedFullRangeKm = 426.0
-
-    override val initializationCommands = listOf(
-        "AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT CAF 1",
-        "AT SP 6", "AT ST FF", "AT CFC 1", "AT FCSM 0",
-        "AT CRA 7ED", "AT SH 7E5",
-    )
-
-    /** The three modules the community signalset addresses, read with UDS `19 02`. */
-    override val diagnosticModules = listOf(
-        DiagnosticModule(name = "High-voltage battery", requestHeader = "7E5", responseHeader = "7ED"),
-        DiagnosticModule(name = "Chassis / vehicle dynamics", requestHeader = "7E2", responseHeader = "7EA"),
-        DiagnosticModule(name = "Drive unit", requestHeader = "624", responseHeader = "5A4"),
-    )
-
-    override val pollingCommands = listOf(
-        // Wheel speed first, so pack-current charging inference has a stationary reading.
-        "AT CRA 7EA", "AT SH 7E2", "222001", "222002",
-        "AT CRA 7ED", "AT SH 7E5", "226050", "226075", "226053", "222005", "222526", "226502", "226071", "226504",
-        "222525", // Drive-unit temperature (EQB community definition)
-        "AT CRA 5A4", "AT SH 624", "220201",
-        "220200", "220205", "220207", // Machine temperatures, rpm and torque (EQB definitions)
-    )
-
-    override val supportedMetrics = setOf(
-        TelemetryMetric.SOC, TelemetryMetric.PACK_VOLTAGE, TelemetryMetric.PACK_CURRENT,
-        TelemetryMetric.POWER, TelemetryMetric.SPEED, TelemetryMetric.AUX_12V,
-        TelemetryMetric.COOLANT_TEMP, TelemetryMetric.VEHICLE_RANGE,
-        TelemetryMetric.MOTOR_RPM, TelemetryMetric.MOTOR_TORQUE,
-    ) + TelemetryMetric.EQA_COMMUNITY_METRICS
+    private val config get() = BuiltInProfileConfiguration.get(VehicleProfileKind.MERCEDES_EQA_OBDB)
+    override val batteryUsableCapacityKWh get() = config.batteryUsableCapacityKwh
+    override val estimatedFullRangeKm get() = config.estimatedFullRangeKm
+    override val initializationCommands get() = config.initializationCommands
+    override val diagnosticModules get() = BuiltInProfileConfiguration.diagnosticModules(VehicleProfileKind.MERCEDES_EQA_OBDB)
+    override val pollingCommands get() = config.pollingCommands
+    override val supportedMetrics get() = BuiltInProfileConfiguration.supported(VehicleProfileKind.MERCEDES_EQA_OBDB)
 
     override fun parseResponse(command: String, rawResponse: String): TelemetryUpdate? =
         ProfileDecoding.parseResponse(VehicleProfileKind.MERCEDES_EQA_OBDB, command, rawResponse)
@@ -172,25 +96,12 @@ class MercedesEqaObdbProfile : VehicleProfile {
 class VolkswagenMebProfile : VehicleProfile {
     override val vehicleName = "Volkswagen MEB (ID.3 / ID.4 / ID.Buzz)"
     override val isElectricVehicle = true
-    override val batteryUsableCapacityKWh = 77.0
-    override val estimatedFullRangeKm = 400.0
-
-    override val initializationCommands = listOf(
-        "AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT SP 7", "AT BI",
-        "AT SH FC007B", "AT CP 17", "AT CAF 0", "AT CF 17FE7", "AT CRA 17FE007B",
-    )
-
-    override val pollingCommands = listOf(
-        "03221E3D55555555", // HV current
-        "03221E3B55555555", // HV voltage
-        "0322028C55555555", // Display SoC
-        "0322744855555555", // Charging status
-    )
-
-    // No polled DID reports pack temperature, so .batteryTemp is not advertised.
-    override val supportedMetrics = setOf(
-        TelemetryMetric.POWER, TelemetryMetric.SOC, TelemetryMetric.PACK_VOLTAGE, TelemetryMetric.PACK_CURRENT,
-    )
+    private val config get() = BuiltInProfileConfiguration.get(VehicleProfileKind.VOLKSWAGEN_MEB)
+    override val batteryUsableCapacityKWh get() = config.batteryUsableCapacityKwh
+    override val estimatedFullRangeKm get() = config.estimatedFullRangeKm
+    override val initializationCommands get() = config.initializationCommands
+    override val pollingCommands get() = config.pollingCommands
+    override val supportedMetrics get() = BuiltInProfileConfiguration.supported(VehicleProfileKind.VOLKSWAGEN_MEB)
 
     override fun parseResponse(command: String, rawResponse: String): TelemetryUpdate? =
         ProfileDecoding.parseResponse(VehicleProfileKind.VOLKSWAGEN_MEB, command, rawResponse)
@@ -209,18 +120,12 @@ class VolkswagenMebProfile : VehicleProfile {
 class NissanLeafZe1Profile : VehicleProfile {
     override val vehicleName = "Nissan Leaf 62 kWh (OVMS)"
     override val isElectricVehicle = true
-    override val batteryUsableCapacityKWh = 56.0
-
-    /** WLTP-rated full-charge range for the 62 kWh pack, conservative rounding. */
-    override val estimatedFullRangeKm = 385.0
-
-    override val initializationCommands = listOf(
-        "AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT SP 5", "AT SH 79B", "AT CRA 7BB",
-    )
-
-    override val pollingCommands = listOf("2101", "2161")
-
-    override val supportedMetrics = setOf(TelemetryMetric.SOC, TelemetryMetric.SOH)
+    private val config get() = BuiltInProfileConfiguration.get(VehicleProfileKind.NISSAN_LEAF_ZE1)
+    override val batteryUsableCapacityKWh get() = config.batteryUsableCapacityKwh
+    override val estimatedFullRangeKm get() = config.estimatedFullRangeKm
+    override val initializationCommands get() = config.initializationCommands
+    override val pollingCommands get() = config.pollingCommands
+    override val supportedMetrics get() = BuiltInProfileConfiguration.supported(VehicleProfileKind.NISSAN_LEAF_ZE1)
 
     override fun parseResponse(command: String, rawResponse: String): TelemetryUpdate? =
         ProfileDecoding.parseResponse(VehicleProfileKind.NISSAN_LEAF_ZE1, command, rawResponse)
@@ -236,25 +141,12 @@ class NissanLeafZe1Profile : VehicleProfile {
 class HyundaiKiaEgmpProfile : VehicleProfile {
     override val vehicleName = "Hyundai/Kia E-GMP (IONIQ 5 / EV6)"
     override val isElectricVehicle = true
-    override val batteryUsableCapacityKWh = 77.4
-
-    /** Conservative WLTP range across IONIQ 5 / EV6 trims. */
-    override val estimatedFullRangeKm = 460.0
-
-    override val initializationCommands = listOf(
-        "AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT ST FF", "AT SP 6",
-    )
-
-    override val pollingCommands = listOf("ATCRA7EC", "220101", "220105")
-
-    override val supportedMetrics = setOf(
-        // Secondary updates come from the same replies: pack power (V/A/kW) plus the 12 V aux
-        // reading from 220101, and SOC plus SOH from 220105. Pack temperature is deliberately
-        // not advertised — the only source entries in hkmc_Ioniq5.json for it are
-        // underscore-disabled and collide with the pack-voltage bytes used here.
-        TelemetryMetric.POWER, TelemetryMetric.PACK_VOLTAGE, TelemetryMetric.PACK_CURRENT,
-        TelemetryMetric.SOC, TelemetryMetric.SOH, TelemetryMetric.AUX_12V,
-    )
+    private val config get() = BuiltInProfileConfiguration.get(VehicleProfileKind.HYUNDAI_KIA_EGMP)
+    override val batteryUsableCapacityKWh get() = config.batteryUsableCapacityKwh
+    override val estimatedFullRangeKm get() = config.estimatedFullRangeKm
+    override val initializationCommands get() = config.initializationCommands
+    override val pollingCommands get() = config.pollingCommands
+    override val supportedMetrics get() = BuiltInProfileConfiguration.supported(VehicleProfileKind.HYUNDAI_KIA_EGMP)
 
     override fun parseResponse(command: String, rawResponse: String): TelemetryUpdate? =
         ProfileDecoding.parseResponse(VehicleProfileKind.HYUNDAI_KIA_EGMP, command, rawResponse)

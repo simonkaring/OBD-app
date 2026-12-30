@@ -17,6 +17,295 @@ pub enum VehicleProfileKind {
     NissanLeafZe1,
 }
 
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ProfileDiagnosticModule {
+    pub name: String,
+    pub request_header: String,
+    pub response_header: String,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct VehicleProfileConfiguration {
+    pub initialization_commands: Vec<String>,
+    pub polling_commands: Vec<String>,
+    pub supported_metrics: Vec<String>,
+    pub battery_usable_capacity_kwh: f64,
+    pub battery_gross_capacity_kwh: Option<f64>,
+    pub estimated_full_range_km: Option<f64>,
+    pub retain_unverified_polling_commands: bool,
+    pub diagnostic_modules: Vec<ProfileDiagnosticModule>,
+}
+
+pub fn configuration(profile: VehicleProfileKind) -> VehicleProfileConfiguration {
+    let (
+        initialization_commands,
+        polling_commands,
+        supported_metrics,
+        capacity,
+        gross,
+        range,
+        retain,
+        modules,
+    ) = match profile {
+        VehicleProfileKind::GenericObd2 => (
+            vec!["AT Z", "AT E0", "AT L0", "AT S1", "AT SP 0"],
+            vec![
+                "010D", "010C", "0105", "0142", "0104", "010F", "0111", "012F", "015B", "0146",
+                "0110", "010B", "015C", "010E", "0133",
+            ],
+            vec![
+                "speed",
+                "motorRpm",
+                "aux12V",
+                "engineLoad",
+                "coolantTemp",
+                "intakeAirTemp",
+                "throttlePosition",
+                "fuelLevel",
+                "soc",
+                "ambientAirTemp",
+                "maf",
+                "manifoldPressure",
+                "oilTemp",
+                "timingAdvance",
+                "barometricPressure",
+            ],
+            0.0,
+            None,
+            None,
+            false,
+            vec![],
+        ),
+        VehicleProfileKind::MercedesEqa250 => (
+            vec![
+                "AT Z",
+                "AT E0",
+                "AT L0",
+                "AT S1",
+                "AT H1",
+                "AT CAF 1",
+                "AT SP 7",
+                "AT CP 18",
+                "AT ST FF",
+                "ATCRA 18DAF159",
+                "AT SH 18DA59F1",
+                "AT FCSH 18DA59F1",
+                "AT FCSD 300000",
+                "AT FCSM 1",
+            ],
+            vec!["ATCRA 18DAF159", "AT SH 18DA59F1", "22010A", "220210"],
+            vec!["packVoltage"],
+            66.5,
+            Some(69.7),
+            Some(426.0),
+            true,
+            vec![],
+        ),
+        VehicleProfileKind::MercedesEqaObdb => (
+            vec![
+                "AT Z",
+                "AT E0",
+                "AT L0",
+                "AT S1",
+                "AT H1",
+                "AT CAF 1",
+                "AT SP 6",
+                "AT ST FF",
+                "AT CFC 1",
+                "AT FCSM 0",
+                "AT CRA 7ED",
+                "AT SH 7E5",
+            ],
+            vec![
+                "AT CRA 7EA",
+                "AT SH 7E2",
+                "222001",
+                "222002",
+                "AT CRA 7ED",
+                "AT SH 7E5",
+                "226050",
+                "226075",
+                "226053",
+                "222005",
+                "222526",
+                "226502",
+                "226071",
+                "226504",
+                "222525",
+                "AT CRA 5A4",
+                "AT SH 624",
+                "220201",
+                "220200",
+                "220205",
+                "220207",
+            ],
+            vec![
+                "soc",
+                "packVoltage",
+                "packCurrent",
+                "power",
+                "speed",
+                "aux12V",
+                "coolantTemp",
+                "vehicleRange",
+                "motorRpm",
+                "motorTorque",
+                "frontLeftWheelSpeed",
+                "frontRightWheelSpeed",
+                "rearLeftWheelSpeed",
+                "rearRightWheelSpeed",
+                "longitudinalAcceleration",
+                "lateralAcceleration",
+                "yawRate",
+                "steeringAngle",
+                "brakeCylinderPressure",
+                "vacuumBrakePressure",
+                "aux12VHighDefinition",
+                "converterRequestedVoltage",
+                "serviceDistance",
+                "driveUnitTemp",
+                "motorTemp",
+            ],
+            66.5,
+            None,
+            Some(426.0),
+            false,
+            vec![
+                ("High-voltage battery", "7E5", "7ED"),
+                ("Chassis / vehicle dynamics", "7E2", "7EA"),
+                ("Drive unit", "624", "5A4"),
+            ],
+        ),
+        VehicleProfileKind::VolkswagenMeb => (
+            vec![
+                "AT Z",
+                "AT E0",
+                "AT L0",
+                "AT S1",
+                "AT H1",
+                "AT SP 7",
+                "AT BI",
+                "AT SH FC007B",
+                "AT CP 17",
+                "AT CAF 0",
+                "AT CF 17FE7",
+                "AT CRA 17FE007B",
+            ],
+            vec![
+                "03221E3D55555555",
+                "03221E3B55555555",
+                "0322028C55555555",
+                "0322744855555555",
+            ],
+            vec!["power", "soc", "packVoltage", "packCurrent"],
+            77.0,
+            None,
+            Some(400.0),
+            false,
+            vec![],
+        ),
+        VehicleProfileKind::HyundaiKiaEgmp => (
+            vec![
+                "AT Z", "AT E0", "AT L0", "AT S1", "AT H1", "AT ST FF", "AT SP 6",
+            ],
+            vec!["ATCRA7EC", "220101", "220105"],
+            vec![
+                "power",
+                "packVoltage",
+                "packCurrent",
+                "soc",
+                "soh",
+                "aux12V",
+            ],
+            77.4,
+            None,
+            Some(460.0),
+            false,
+            vec![],
+        ),
+        VehicleProfileKind::NissanLeafZe1 => (
+            vec![
+                "AT Z",
+                "AT E0",
+                "AT L0",
+                "AT S1",
+                "AT H1",
+                "AT SP 5",
+                "AT SH 79B",
+                "AT CRA 7BB",
+            ],
+            vec!["2101", "2161"],
+            vec!["soc", "soh"],
+            56.0,
+            None,
+            Some(385.0),
+            false,
+            vec![],
+        ),
+    };
+    VehicleProfileConfiguration {
+        initialization_commands: initialization_commands
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
+        polling_commands: polling_commands.into_iter().map(str::to_string).collect(),
+        supported_metrics: supported_metrics.into_iter().map(str::to_string).collect(),
+        battery_usable_capacity_kwh: capacity,
+        battery_gross_capacity_kwh: gross,
+        estimated_full_range_km: range,
+        retain_unverified_polling_commands: retain,
+        diagnostic_modules: modules
+            .into_iter()
+            .map(
+                |(name, request_header, response_header)| ProfileDiagnosticModule {
+                    name: name.to_string(),
+                    request_header: request_header.to_string(),
+                    response_header: response_header.to_string(),
+                },
+            )
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod configuration_tests {
+    use super::{VehicleProfileKind, configuration};
+
+    #[test]
+    fn built_in_profile_configuration_keeps_capture_and_module_routing() {
+        let eqa = configuration(VehicleProfileKind::MercedesEqa250);
+        assert!(eqa.retain_unverified_polling_commands);
+        assert_eq!(eqa.polling_commands.last().unwrap(), "220210");
+        assert_eq!(eqa.battery_gross_capacity_kwh, Some(69.7));
+
+        let obdb = configuration(VehicleProfileKind::MercedesEqaObdb);
+        assert!(!obdb.retain_unverified_polling_commands);
+        assert_eq!(
+            obdb.diagnostic_modules
+                .iter()
+                .map(|module| (
+                    module.name.as_str(),
+                    module.request_header.as_str(),
+                    module.response_header.as_str()
+                ))
+                .collect::<Vec<_>>(),
+            [
+                ("High-voltage battery", "7E5", "7ED"),
+                ("Chassis / vehicle dynamics", "7E2", "7EA"),
+                ("Drive unit", "624", "5A4"),
+            ],
+        );
+        assert_eq!(
+            configuration(VehicleProfileKind::HyundaiKiaEgmp).polling_commands,
+            ["ATCRA7EC", "220101", "220105"],
+        );
+        assert_eq!(
+            configuration(VehicleProfileKind::NissanLeafZe1).estimated_full_range_km,
+            Some(385.0),
+        );
+    }
+}
+
 /// One decoded reading from a vehicle-profile reply.
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum ProfileReading {

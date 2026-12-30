@@ -20,6 +20,7 @@ import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.core.telemetry.TripMath
 import com.simonkaring.voltlink.core.units.UnitConversion
 import com.simonkaring.voltlink.core.vehicles.GenericObd2Profile
+import com.simonkaring.voltlink.core.vehicles.BuiltInProfileConfiguration
 import com.simonkaring.voltlink.core.vehicles.HyundaiKiaEgmpProfile
 import com.simonkaring.voltlink.core.vehicles.MercedesEqa250Profile
 import com.simonkaring.voltlink.core.vehicles.MercedesEqaObdbProfile
@@ -58,6 +59,7 @@ import kotlinx.serialization.json.long
 import kotlin.math.roundToLong
 import uniffi.voltlink_core.DemoScenarioKind
 import uniffi.voltlink_core.DemoSimulationState
+import uniffi.voltlink_core.VehicleProfileKind
 import uniffi.voltlink_core.communityCleanedResponse
 import uniffi.voltlink_core.communityIsFailureResponse
 import uniffi.voltlink_core.demoSimulateStep
@@ -1063,6 +1065,41 @@ class CoreParityTest {
             assertEquals("$name: count", expected.size, actual.size)
             for ((index, pair) in expected.zip(actual).withIndex()) {
                 assertValueClose("$name[$index]", pair.first, pair.second)
+            }
+        }
+    }
+
+    @Test
+    fun vehicleProfileMetadataMatchesNativeBaselineFixture() {
+        val cases = cases("vehicle_profile_metadata.json")
+        val metricByName = TelemetryMetric.entries.associateBy { it.name.replace("_", "").lowercase() }
+        assertEquals(6, cases.size)
+        for (case in cases) {
+            val name = case.str("profile")
+            val kind = VehicleProfileKind.valueOf(name.uppercase())
+            val profile = profileByName(name)
+            val config = BuiltInProfileConfiguration.get(kind)
+            val initialization = case.getValue("initialization_commands").jsonArray.map { it.jsonPrimitive.content }
+            val polling = case.getValue("polling_commands").jsonArray.map { it.jsonPrimitive.content }
+            val metricNames = case.getValue("supported_metrics").jsonArray.map { it.jsonPrimitive.content }
+            val expectedMetrics = metricNames.mapNotNull { metricByName[it.lowercase()] }
+            assertEquals("$name unknown expected metric", metricNames.size, expectedMetrics.size)
+            assertEquals("$name initialization", initialization, profile.initializationCommands)
+            assertEquals("$name polling", polling, profile.pollingCommands)
+            assertEquals("$name metrics", expectedMetrics.toSet(), profile.supportedMetrics)
+            assertEquals("$name dropped metric", metricNames.size, profile.supportedMetrics.size)
+            assertEquals("$name Rust metric baseline", metricNames, config.supportedMetrics)
+            assertEquals("$name usable capacity", case.dbl("battery_usable_capacity_kwh"), profile.batteryUsableCapacityKWh, 0.0)
+            assertEquals("$name gross capacity", case.optionalDbl("battery_gross_capacity_kwh"), config.batteryGrossCapacityKwh)
+            assertEquals("$name range", case.optionalDbl("estimated_full_range_km"), profile.estimatedFullRangeKm)
+            assertEquals("$name retention", case.getValue("retain_unverified_polling_commands").jsonPrimitive.boolean, profile.retainUnverifiedPollingCommands)
+            val modules = case.getValue("diagnostic_modules").jsonArray.map { it.jsonObject }
+            assertEquals("$name modules", modules.size, profile.diagnosticModules.size)
+            assertEquals("$name Rust modules", modules.size, config.diagnosticModules.size)
+            for ((expected, actual) in modules.zip(profile.diagnosticModules)) {
+                assertEquals(expected.str("name"), actual.name)
+                assertEquals(expected.str("request_header"), actual.requestHeader)
+                assertEquals(expected.str("response_header"), actual.responseHeader)
             }
         }
     }

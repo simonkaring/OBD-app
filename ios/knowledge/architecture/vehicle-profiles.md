@@ -31,6 +31,15 @@ sources:
 example SOC, pack current, and a charging-status bit). The default
 implementation wraps the single-result `parseResponse`.
 
+The six compiled-in decoder kinds share their initialization/polling command
+order, supported metric IDs, battery capacity/range, diagnostic module headers,
+and raw-capture retention flag from `voltlink-core`'s UniFFI profile
+configuration. Each app snapshots that configuration once; decoding, BLE
+execution, and calibration remain native. The raw EQA profile deliberately
+keeps unverified polling DIDs for capture, while OBDb and other profiles use
+the normal calibration filter. Generic EV keeps the generic SAE decoder with
+its native EV identity; ABRP definitions remain data-driven and dynamic.
+
 # Registry and catalog
 
 - `VehicleProfileID` (`Core/Vehicles/VehicleProfileRegistry.swift`) is the

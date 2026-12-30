@@ -1700,6 +1700,49 @@ final class CoreParityTests: XCTestCase {
         }
     }
 
+    func testBuiltInProfileMetadataMatchesNativeBaselineFixture() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/vehicle_profile_metadata.json")
+        let cases = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        let profiles: [String: (VehicleProfileKind, VehicleProfile)] = [
+            "generic_obd2": (.genericObd2, GenericOBD2Profile()),
+            "mercedes_eqa250": (.mercedesEqa250, MercedesEQA250Profile()),
+            "mercedes_eqa_obdb": (.mercedesEqaObdb, MercedesEQAOBDbProfile()),
+            "volkswagen_meb": (.volkswagenMeb, VolkswagenMEBProfile()),
+            "hyundai_kia_egmp": (.hyundaiKiaEgmp, HyundaiKiaEGMPProfile()),
+            "nissan_leaf_ze1": (.nissanLeafZe1, NissanLeafZE1Profile()),
+        ]
+        XCTAssertEqual(cases.count, profiles.count)
+        for expected in cases {
+            let name = try XCTUnwrap(expected["profile"] as? String)
+            let (kind, profile) = try XCTUnwrap(profiles[name])
+            let config = RustCore.builtInConfiguration(kind)
+            let initialization = try XCTUnwrap(expected["initialization_commands"] as? [String])
+            let polling = try XCTUnwrap(expected["polling_commands"] as? [String])
+            let metricNames = try XCTUnwrap(expected["supported_metrics"] as? [String])
+            let expectedMetrics = metricNames.compactMap(TelemetryMetric.init(rawValue:))
+            XCTAssertEqual(expectedMetrics.count, metricNames.count, "\(name): unknown expected metric")
+            XCTAssertEqual(profile.initializationCommands, initialization, "\(name): initialization")
+            XCTAssertEqual(profile.pollingCommands, polling, "\(name): polling")
+            XCTAssertEqual(profile.supportedMetrics, Set(expectedMetrics), "\(name): metrics")
+            XCTAssertEqual(profile.supportedMetrics.count, metricNames.count, "\(name): dropped metric")
+            XCTAssertEqual(profile.batteryUsableCapacityKWh, expected["battery_usable_capacity_kwh"] as? Double, "\(name): usable capacity")
+            XCTAssertEqual(profile.estimatedFullRangeKm, expected["estimated_full_range_km"] as? Double, "\(name): range")
+            XCTAssertEqual(profile.retainUnverifiedPollingCommands, expected["retain_unverified_polling_commands"] as? Bool, "\(name): retention")
+            XCTAssertEqual(config.batteryGrossCapacityKwh, expected["battery_gross_capacity_kwh"] as? Double, "\(name): gross capacity")
+            let modules = try XCTUnwrap(expected["diagnostic_modules"] as? [[String: String]])
+            XCTAssertEqual(profile.diagnosticModules.count, modules.count, "\(name): module count")
+            for (actual, expectedModule) in zip(profile.diagnosticModules, modules) {
+                XCTAssertEqual(actual.name, expectedModule["name"])
+                XCTAssertEqual(actual.requestHeader, expectedModule["request_header"])
+                XCTAssertEqual(actual.responseHeader, expectedModule["response_header"])
+            }
+            XCTAssertEqual(config.supportedMetrics, metricNames, "\(name): Rust metric baseline")
+        }
+    }
+
     func testChargingSessionRules() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
