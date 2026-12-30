@@ -1066,4 +1066,90 @@ class CoreParityTest {
             }
         }
     }
+
+    @Test
+    fun chargingSessionRules() {
+        val root = fixture("charging_session.json")
+        for (case in root.getValue("active").jsonArray.map { it.jsonObject }) {
+            val actual = ChargingSessionMath.isActivelyCharging(
+                isCharging = case.getValue("is_charging").jsonPrimitive.boolean,
+                hasFreshSpeed = case.getValue("has_fresh_speed").jsonPrimitive.boolean,
+                speedKmH = case.dbl("speed_kmh"),
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("confirmation").jsonArray.map { it.jsonObject }) {
+            val actual = ChargingSessionMath.confirmationReady(
+                isDemo = case.getValue("is_demo").jsonPrimitive.boolean,
+                firstSeenMillis = case.getValue("first_seen_ms").jsonPrimitive.long,
+                nowMillis = case.getValue("now_ms").jsonPrimitive.long,
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("energy_increment").jsonArray.map { it.jsonObject }) {
+            val actual = ChargingSessionMath.energyIncrementKWh(
+                powerKW = case.dbl("power_kw"),
+                intervalSeconds = case.dbl("interval_seconds"),
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.double, actual, 1e-9)
+        }
+        for (case in root.getValue("curve_sample").jsonArray.map { it.jsonObject }) {
+            val lastAt = case.get("last_at_ms")?.takeIf { it !is JsonNull }?.jsonPrimitive?.long
+            val actual = ChargingSessionMath.curveSampleDue(
+                lastSocPct = case.optionalDbl("last_soc_pct"),
+                lastAtMillis = lastAt,
+                socPct = case.dbl("soc_pct"),
+                nowMillis = case.getValue("now_ms").jsonPrimitive.long,
+                minIntervalSeconds = case.dbl("min_interval_seconds"),
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("trivial").jsonArray.map { it.jsonObject }) {
+            val actual = ChargingSessionMath.isTrivial(
+                durationSeconds = case.dbl("duration_seconds"),
+                energyKWh = case.dbl("energy_kwh"),
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("battery_temp").jsonArray.map { it.jsonObject }) {
+            val actual = ChargingSessionMath.batteryTempPlausible(
+                case.optionalDbl("value") ?: Double.NaN,
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("range").jsonArray.map { it.jsonObject }) {
+            val actual = ChargingSessionMath.rangePlausible(case.optionalDbl("value"))
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        assertEquals(720, ChargingSessionMath.maxCurveSamples)
+    }
+
+    @Test
+    fun tripSessionRules() {
+        val root = fixture("trip_session.json")
+        for (case in root.getValue("auto_start").jsonArray.map { it.jsonObject }) {
+            val actual = TripMath.shouldAutoStart(
+                hasFreshSpeed = case.getValue("has_fresh_speed").jsonPrimitive.boolean,
+                speedKmH = case.dbl("speed_kmh"),
+                hasPowerData = case.getValue("has_power_data").jsonPrimitive.boolean,
+                requiresPowerForAutoStart = case.getValue("requires_power_for_auto_start").jsonPrimitive.boolean,
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("stationary").jsonArray.map { it.jsonObject }) {
+            val actual = TripMath.isStationary(
+                isCharging = case.getValue("is_charging").jsonPrimitive.boolean,
+                hasFreshSpeed = case.getValue("has_fresh_speed").jsonPrimitive.boolean,
+                speedKmH = case.dbl("speed_kmh"),
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.boolean, actual)
+        }
+        for (case in root.getValue("countdown").jsonArray.map { it.jsonObject }) {
+            val actual = TripMath.stationarySecondsRemaining(
+                delaySeconds = case.getValue("delay_seconds").jsonPrimitive.long,
+                elapsedSeconds = case.getValue("elapsed_seconds").jsonPrimitive.long,
+            )
+            assertEquals("app: ${case.name()}", case.getValue("expected").jsonPrimitive.long, actual)
+        }
+    }
 }

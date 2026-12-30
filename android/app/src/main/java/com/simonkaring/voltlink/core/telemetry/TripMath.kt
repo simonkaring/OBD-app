@@ -1,11 +1,15 @@
 package com.simonkaring.voltlink.core.telemetry
 
+import uniffi.voltlink_core.tripIsStationary
 import uniffi.voltlink_core.tripMathAdvance
+import uniffi.voltlink_core.tripShouldAutoStart
+import uniffi.voltlink_core.tripStationarySecondsRemaining
 
 /**
  * Distance and energy integration for the trip recorder, kept pure so the arithmetic and its
  * freshness rules can be tested without a database, a clock or a coroutine scope. The
- * arithmetic lives in the shared Rust core so iOS and Android advance trips identically.
+ * arithmetic and the auto-start/auto-stop rules live in the shared Rust core so iOS and
+ * Android advance trips identically.
  */
 object TripMath {
     data class Progress(
@@ -53,4 +57,25 @@ object TripMath {
             energyComplete = progress.energyComplete,
         )
     }
+
+    /** True when an idle tracker should open a trip from this snapshot. */
+    fun shouldAutoStart(
+        hasFreshSpeed: Boolean,
+        speedKmH: Double,
+        hasPowerData: Boolean,
+        requiresPowerForAutoStart: Boolean,
+    ): Boolean = tripShouldAutoStart(
+        hasFreshSpeed,
+        speedKmH,
+        hasPowerData,
+        requiresPowerForAutoStart,
+    )
+
+    /** True when a recording trip should arm or keep the stationary countdown. */
+    fun isStationary(isCharging: Boolean, hasFreshSpeed: Boolean, speedKmH: Double): Boolean =
+        tripIsStationary(isCharging, hasFreshSpeed, speedKmH)
+
+    /** Seconds left on the auto-stop countdown, floored at zero. */
+    fun stationarySecondsRemaining(delaySeconds: Long, elapsedSeconds: Long): Long =
+        tripStationarySecondsRemaining(delaySeconds, elapsedSeconds)
 }

@@ -333,14 +333,16 @@ public final class TripTrackingManager {
         }
 
         let elapsed = Int(Date().timeIntervalSince(stationaryStartDate!))
-        self.stationarySecondsRemaining = max(0, autoStopDelaySeconds - elapsed)
+        self.stationarySecondsRemaining = RustCore.tripCountdownRemaining(
+            delaySeconds: autoStopDelaySeconds, elapsedSeconds: elapsed)
 
         if stationaryTimer == nil {
             stationaryTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self = self, let start = self.stationaryStartDate, self.isRecordingTrip, self.isAutoTripEnabled else { return }
                     let currentElapsed = Int(Date().timeIntervalSince(start))
-                    let remaining = max(0, self.autoStopDelaySeconds - currentElapsed)
+                    let remaining = RustCore.tripCountdownRemaining(
+                        delaySeconds: self.autoStopDelaySeconds, elapsedSeconds: currentElapsed)
                     self.stationarySecondsRemaining = remaining
 
                     if currentElapsed >= self.autoStopDelaySeconds {
@@ -369,7 +371,11 @@ public final class TripTrackingManager {
                 // mid-drive, and the manager publishes an empty snapshot when that happens.
                 // An armed countdown keeps running (the car was last seen stationary), but
                 // an unarmed one is not started, so a Bluetooth drop cannot end a drive.
-                if telemetry.isCharging || (telemetry.hasFreshSpeed && telemetry.speedKmH < 1.0) {
+                if RustCore.tripStationary(
+                    isCharging: telemetry.isCharging,
+                    hasFreshSpeed: telemetry.hasFreshSpeed,
+                    speedKmh: telemetry.speedKmH
+                ) {
                     startStationaryCountdownIfNeeded()
                 } else if telemetry.hasFreshSpeed {
                     resetStationaryTimer()
@@ -378,7 +384,12 @@ public final class TripTrackingManager {
         } else if isAutoTripEnabled {
             resetStationaryTimer()
 
-            if telemetry.hasFreshSpeed && telemetry.speedKmH >= 5.0 && (hasPowerData || !requiresPowerForAutoStart) {
+            if RustCore.tripAutoStart(
+                hasFreshSpeed: telemetry.hasFreshSpeed,
+                speedKmh: telemetry.speedKmH,
+                hasPowerData: hasPowerData,
+                requiresPowerForAutoStart: requiresPowerForAutoStart
+            ) {
                 startTrip(startSoc: telemetry.stateOfChargePct, vehicleName: vehicleName)
                 recordSnapshot(telemetry, hasPowerData: hasPowerData)
             }

@@ -8,18 +8,21 @@ use voltlink_core::{
     DistanceSystem, EcuPayload, FreezeFrameOrderedValue, FreezeFrameSignalKind, PowerScale,
     TelemetryCheck, TemperatureScale, TripExportData, TripExportSample, TripHistoryEntry,
     VehicleCatalogModel, abrp_evaluate, assemble_isotp_payloads, charging_average_power_kw,
-    charging_export_csv, charging_export_filename, charging_observed_taper_slope,
-    charging_power_update, charging_projected_power_kw, charging_seconds_to_target,
-    clean_elm_response, community_cleaned_response, community_contribution_json,
-    community_current_schema_version, community_is_failure_response,
-    community_maximum_response_length, community_suggested_filename, demo_simulate_step,
-    freeze_frame_command, freeze_frame_decode, freeze_frame_display, freeze_frame_label,
-    freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid, freeze_frame_unit,
-    hex_bytes, hex_bytes_after, service_reminder_should_remind, telemetry_is_plausible,
-    trip_export_csv, trip_export_filename, trip_export_gpx, trip_history_summarize,
-    trip_math_advance, units_distance_symbol, units_distance_value, units_efficiency_symbol,
-    units_efficiency_value, units_power_symbol, units_power_value, units_speed_symbol,
-    units_speed_value, units_temperature_symbol, units_temperature_value,
+    charging_battery_temp_plausible, charging_confirmation_ready, charging_curve_max_samples,
+    charging_curve_sample_due, charging_energy_increment_kwh, charging_export_csv,
+    charging_export_filename, charging_is_actively_charging, charging_observed_taper_slope,
+    charging_power_update, charging_projected_power_kw, charging_range_plausible,
+    charging_seconds_to_target, charging_session_is_trivial, clean_elm_response,
+    community_cleaned_response, community_contribution_json, community_current_schema_version,
+    community_is_failure_response, community_maximum_response_length, community_suggested_filename,
+    demo_simulate_step, freeze_frame_command, freeze_frame_decode, freeze_frame_display,
+    freeze_frame_label, freeze_frame_ordered_values, freeze_frame_parse, freeze_frame_pid,
+    freeze_frame_unit, hex_bytes, hex_bytes_after, service_reminder_should_remind,
+    telemetry_is_plausible, trip_export_csv, trip_export_filename, trip_export_gpx,
+    trip_history_summarize, trip_is_stationary, trip_math_advance, trip_should_auto_start,
+    trip_stationary_seconds_remaining, units_distance_symbol, units_distance_value,
+    units_efficiency_symbol, units_efficiency_value, units_power_symbol, units_power_value,
+    units_speed_symbol, units_speed_value, units_temperature_symbol, units_temperature_value,
     vehicle_catalog_default_model, vehicle_catalog_eqa_obdb_model, vehicle_catalog_family_years,
     vehicle_catalog_generic_ev_model, vehicle_catalog_matches_query,
     vehicle_catalog_model_families, vehicle_catalog_model_years, vehicle_catalog_parse,
@@ -1935,6 +1938,224 @@ fn history_summaries() {
             Some(expected.average_power_kw),
             1e-9,
             &case.name,
+        );
+    }
+}
+
+// --- Charging session rules (core/fixtures/charging_session.json) ---
+
+#[derive(Deserialize)]
+struct ActiveChargingCase {
+    name: String,
+    is_charging: bool,
+    has_fresh_speed: bool,
+    speed_kmh: f64,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct ConfirmationCase {
+    name: String,
+    is_demo: bool,
+    first_seen_ms: i64,
+    now_ms: i64,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct EnergyIncrementCase {
+    name: String,
+    power_kw: f64,
+    interval_seconds: f64,
+    expected: f64,
+}
+
+#[derive(Deserialize)]
+struct CurveSampleCase {
+    name: String,
+    last_soc_pct: Option<f64>,
+    last_at_ms: Option<i64>,
+    soc_pct: f64,
+    now_ms: i64,
+    min_interval_seconds: f64,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct TrivialSessionCase {
+    name: String,
+    duration_seconds: f64,
+    energy_kwh: f64,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct PlausibleValueCase {
+    name: String,
+    value: Option<f64>,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct ChargingSessionRulesFixture {
+    active: Vec<ActiveChargingCase>,
+    confirmation: Vec<ConfirmationCase>,
+    energy_increment: Vec<EnergyIncrementCase>,
+    curve_sample: Vec<CurveSampleCase>,
+    trivial: Vec<TrivialSessionCase>,
+    battery_temp: Vec<PlausibleValueCase>,
+    range: Vec<PlausibleValueCase>,
+}
+
+#[test]
+fn charging_session() {
+    let path = format!(
+        "{}/../fixtures/charging_session.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: ChargingSessionRulesFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for case in fixture.active {
+        assert_eq!(
+            charging_is_actively_charging(case.is_charging, case.has_fresh_speed, case.speed_kmh),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.confirmation {
+        assert_eq!(
+            charging_confirmation_ready(case.is_demo, case.first_seen_ms, case.now_ms),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.energy_increment {
+        assert_close(
+            Some(charging_energy_increment_kwh(
+                case.power_kw,
+                case.interval_seconds,
+            )),
+            Some(case.expected),
+            1e-9,
+            &case.name,
+        );
+    }
+    for case in fixture.curve_sample {
+        assert_eq!(
+            charging_curve_sample_due(
+                case.last_soc_pct,
+                case.last_at_ms,
+                case.soc_pct,
+                case.now_ms,
+                case.min_interval_seconds,
+            ),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.trivial {
+        assert_eq!(
+            charging_session_is_trivial(case.duration_seconds, case.energy_kwh),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.battery_temp {
+        assert_eq!(
+            charging_battery_temp_plausible(case.value.unwrap_or(f64::NAN)),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.range {
+        assert_eq!(
+            charging_range_plausible(case.value),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    assert_eq!(charging_curve_max_samples(), 720);
+}
+
+// --- Trip session rules (core/fixtures/trip_session.json) ---
+
+#[derive(Deserialize)]
+struct AutoStartCase {
+    name: String,
+    has_fresh_speed: bool,
+    speed_kmh: f64,
+    has_power_data: bool,
+    requires_power_for_auto_start: bool,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct StationaryCase {
+    name: String,
+    is_charging: bool,
+    has_fresh_speed: bool,
+    speed_kmh: f64,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct CountdownCase {
+    name: String,
+    delay_seconds: i64,
+    elapsed_seconds: i64,
+    expected: i64,
+}
+
+#[derive(Deserialize)]
+struct TripSessionFixture {
+    auto_start: Vec<AutoStartCase>,
+    stationary: Vec<StationaryCase>,
+    countdown: Vec<CountdownCase>,
+}
+
+#[test]
+fn trip_session() {
+    let path = format!(
+        "{}/../fixtures/trip_session.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let fixture: TripSessionFixture =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for case in fixture.auto_start {
+        assert_eq!(
+            trip_should_auto_start(
+                case.has_fresh_speed,
+                case.speed_kmh,
+                case.has_power_data,
+                case.requires_power_for_auto_start,
+            ),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.stationary {
+        assert_eq!(
+            trip_is_stationary(case.is_charging, case.has_fresh_speed, case.speed_kmh),
+            case.expected,
+            "{}",
+            case.name
+        );
+    }
+    for case in fixture.countdown {
+        assert_eq!(
+            trip_stationary_seconds_remaining(case.delay_seconds, case.elapsed_seconds),
+            case.expected,
+            "{}",
+            case.name
         );
     }
 }

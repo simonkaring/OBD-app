@@ -1699,4 +1699,97 @@ final class CoreParityTests: XCTestCase {
             }
         }
     }
+
+    func testChargingSessionRules() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/charging_session.json")
+        let root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+
+        for test in try XCTUnwrap(root["active"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.activeCharging(
+                isCharging: test["is_charging"] as? Bool ?? false,
+                hasFreshSpeed: test["has_fresh_speed"] as? Bool ?? false,
+                speedKmh: test["speed_kmh"] as? Double ?? 0)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["confirmation"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.chargeStartConfirmed(
+                isDemo: test["is_demo"] as? Bool ?? false,
+                firstSeenMs: (test["first_seen_ms"] as? NSNumber)?.int64Value ?? 0,
+                nowMs: (test["now_ms"] as? NSNumber)?.int64Value ?? 0)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["energy_increment"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.chargingEnergyIncrement(
+                powerKW: test["power_kw"] as? Double ?? 0,
+                intervalSeconds: test["interval_seconds"] as? Double ?? 0)
+            XCTAssertEqual(actual, test["expected"] as? Double ?? 0, accuracy: 1e-9, name)
+        }
+        for test in try XCTUnwrap(root["curve_sample"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.curveSampleDue(
+                lastSOC: test["last_soc_pct"] as? Double,
+                lastAtMs: (test["last_at_ms"] as? NSNumber)?.int64Value,
+                soc: test["soc_pct"] as? Double ?? 0,
+                nowMs: (test["now_ms"] as? NSNumber)?.int64Value ?? 0,
+                minIntervalSeconds: test["min_interval_seconds"] as? Double ?? 0)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["trivial"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.sessionIsTrivial(
+                durationSeconds: test["duration_seconds"] as? Double ?? 0,
+                energyKWh: test["energy_kwh"] as? Double ?? 0)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["battery_temp"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.batteryTempPlausible(test["value"] as? Double ?? .nan)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["range"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.rangePlausible(test["value"] as? Double)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        XCTAssertEqual(RustCore.maxChargingCurveSamples, 720)
+    }
+
+    func testTripSessionRules() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../core/fixtures/trip_session.json")
+        let root = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+
+        for test in try XCTUnwrap(root["auto_start"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.tripAutoStart(
+                hasFreshSpeed: test["has_fresh_speed"] as? Bool ?? false,
+                speedKmh: test["speed_kmh"] as? Double ?? 0,
+                hasPowerData: test["has_power_data"] as? Bool ?? false,
+                requiresPowerForAutoStart: test["requires_power_for_auto_start"] as? Bool ?? false)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["stationary"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.tripStationary(
+                isCharging: test["is_charging"] as? Bool ?? false,
+                hasFreshSpeed: test["has_fresh_speed"] as? Bool ?? false,
+                speedKmh: test["speed_kmh"] as? Double ?? 0)
+            XCTAssertEqual(actual, test["expected"] as? Bool, name)
+        }
+        for test in try XCTUnwrap(root["countdown"] as? [[String: Any]]) {
+            let name = test["name"] as? String ?? ""
+            let actual = RustCore.tripCountdownRemaining(
+                delaySeconds: (test["delay_seconds"] as? NSNumber)?.intValue ?? 0,
+                elapsedSeconds: (test["elapsed_seconds"] as? NSNumber)?.intValue ?? 0)
+            XCTAssertEqual(actual, (test["expected"] as? NSNumber)?.intValue, name)
+        }
+    }
 }

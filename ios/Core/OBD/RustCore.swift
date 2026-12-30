@@ -205,6 +205,73 @@ enum RustCore {
         chargingAveragePowerKw(energyKwh: energyKWh, elapsedSeconds: elapsedSeconds)
     }
 
+    static let maxChargingCurveSamples = Int(chargingCurveMaxSamples())
+
+    static func activeCharging(isCharging: Bool, hasFreshSpeed: Bool, speedKmh: Double) -> Bool {
+        chargingIsActivelyCharging(
+            isCharging: isCharging,
+            hasFreshSpeed: hasFreshSpeed,
+            speedKmh: speedKmh)
+    }
+
+    static func chargeStartConfirmed(isDemo: Bool, firstSeenMs: Int64, nowMs: Int64) -> Bool {
+        chargingConfirmationReady(isDemo: isDemo, firstSeenMs: firstSeenMs, nowMs: nowMs)
+    }
+
+    static func chargingEnergyIncrement(powerKW: Double, intervalSeconds: Double) -> Double {
+        chargingEnergyIncrementKwh(powerKw: powerKW, intervalSeconds: intervalSeconds)
+    }
+
+    static func curveSampleDue(
+        lastSOC: Double?,
+        lastAtMs: Int64?,
+        soc: Double,
+        nowMs: Int64,
+        minIntervalSeconds: Double
+    ) -> Bool {
+        chargingCurveSampleDue(
+            lastSocPct: lastSOC,
+            lastAtMs: lastAtMs,
+            socPct: soc,
+            nowMs: nowMs,
+            minIntervalSeconds: minIntervalSeconds)
+    }
+
+    static func sessionIsTrivial(durationSeconds: Double, energyKWh: Double) -> Bool {
+        chargingSessionIsTrivial(durationSeconds: durationSeconds, energyKwh: energyKWh)
+    }
+
+    static func batteryTempPlausible(_ value: Double) -> Bool {
+        chargingBatteryTempPlausible(value: value)
+    }
+
+    static func rangePlausible(_ value: Double?) -> Bool {
+        chargingRangePlausible(value: value)
+    }
+
+    static func tripAutoStart(
+        hasFreshSpeed: Bool,
+        speedKmh: Double,
+        hasPowerData: Bool,
+        requiresPowerForAutoStart: Bool
+    ) -> Bool {
+        tripShouldAutoStart(
+            hasFreshSpeed: hasFreshSpeed,
+            speedKmh: speedKmh,
+            hasPowerData: hasPowerData,
+            requiresPowerForAutoStart: requiresPowerForAutoStart)
+    }
+
+    static func tripStationary(isCharging: Bool, hasFreshSpeed: Bool, speedKmh: Double) -> Bool {
+        tripIsStationary(isCharging: isCharging, hasFreshSpeed: hasFreshSpeed, speedKmh: speedKmh)
+    }
+
+    static func tripCountdownRemaining(delaySeconds: Int, elapsedSeconds: Int) -> Int {
+        Int(
+            tripStationarySecondsRemaining(
+                delaySeconds: Int64(delaySeconds), elapsedSeconds: Int64(elapsedSeconds)))
+    }
+
     static func demoSimulationStep(
         state: DemoSimulationState,
         scenario: DemoScenarioKind,

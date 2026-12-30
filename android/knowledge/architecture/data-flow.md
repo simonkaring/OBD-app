@@ -91,9 +91,9 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
 - `TripTracker.stop` clears the live trip before the asynchronous save, so a new start or
   auto-start is not blocked while history is still writing.
 - `TripTracker` integrates distance and energy through `core/telemetry/TripMath`, which
-  ignores a reading whose freshness stamp is older than 15 s. A dropped speed PID therefore
-  closes the recording through the stationary countdown instead of counting kilometres while
-  the car is parked.
+  ignores a reading whose freshness stamp is older than 15 s. The auto-start, stationary and
+  countdown rules also live in the Rust core (`trip_session`): an unarmed countdown does not
+  start on a stale speed reading, while an armed one keeps running and closes the trip.
 - Trip rows are written when the recording stops; while it runs, a save every 30 s appends
   only the samples recorded since the previous one (`HistoryStore.saveTripProgress`). Past
   four hours the in-memory route is thinned by half so the export keeps the whole drive, and

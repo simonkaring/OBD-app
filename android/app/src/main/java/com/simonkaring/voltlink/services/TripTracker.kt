@@ -142,9 +142,9 @@ class TripTracker(
         if (state.isRecording) {
             record(snapshot, hasPowerData)
             if (state.isAutoTripEnabled) {
-                // No fresh speed means the car is not demonstrably moving: close the recording
-                // instead of letting a dropped speed PID keep the trip open forever.
-                if (!snapshot.hasFreshSpeed || snapshot.speedKmH < 1.0 || snapshot.isCharging) {
+                // A missing speed reading is not "parked": an unarmed countdown must not
+                // start on a Bluetooth drop, or a dropped speed PID would end the drive.
+                if (TripMath.isStationary(snapshot.isCharging, snapshot.hasFreshSpeed, snapshot.speedKmH)) {
                     startStationaryCountdown(snapshot)
                 } else {
                     resetStationary()
@@ -152,7 +152,7 @@ class TripTracker(
             }
         } else if (state.isAutoTripEnabled) {
             resetStationary()
-            if (snapshot.hasFreshSpeed && snapshot.speedKmH >= 5.0) {
+            if (TripMath.shouldAutoStart(snapshot.hasFreshSpeed, snapshot.speedKmH, hasPowerData, false)) {
                 start(snapshot.stateOfChargePct, vehicleName)
                 record(snapshot, hasPowerData)
             }
@@ -166,7 +166,10 @@ class TripTracker(
             while (isActive) {
                 val since = stationarySince ?: break
                 val elapsed = Duration.between(since, Instant.now()).seconds
-                val remaining = (autoStopDelaySeconds - elapsed).toInt().coerceAtLeast(0)
+                val remaining = TripMath.stationarySecondsRemaining(
+                    autoStopDelaySeconds.toLong(),
+                    elapsed,
+                ).toInt()
                 _state.value = _state.value.copy(stationarySecondsRemaining = remaining)
                 if (elapsed >= autoStopDelaySeconds) {
                     // Read SoC at fire time; the value captured at countdown start is stale.

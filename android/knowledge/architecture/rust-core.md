@@ -52,6 +52,8 @@ Every mismatch becomes a fixture before either side is fixed.
 | Community contribution filename, failure filter, response cleaning and JSON (`CommunityPidContribution`) | Cutover |
 | Demo driving simulation tick (`MockDrivingSimulation`) | Cutover |
 | Vehicle catalog parsing, defaults, year expansion, families, query matching, decoder options and ABRP alternatives (`VehicleCatalog`) | Cutover |
+| Charging session rules: active-charging test, start confirmation, energy increment, curve sampling, trivial-session filter and plausible temperature/range fields (`ChargingSessionMath`, `ChargingTracker`) | Cutover |
+| Trip session rules: auto-start check, stationary test and countdown remaining (`TripMath`, `TripTracker`) | Cutover |
 | DTC decoding: Mode 03/07 codes, UDS `0x19` fault-memory records, failure and status text (`DtcDecoding`, `UdsDiagnostics`) | Cutover |
 | Vehicle profile response decoding (`GenericObd2Profile`, `MercedesEqa250Profile`, `MercedesEqaObdbProfile`, `VolkswagenMebProfile`, `HyundaiKiaEgmpProfile`, `NissanLeafZe1Profile`) | Cutover |
 | Charging period summary (`ChargingHistoryInsights`) | Cutover |

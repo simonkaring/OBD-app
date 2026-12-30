@@ -1,0 +1,193 @@
+{
+  "active": [
+    {
+      "name": "charging while parked is active",
+      "is_charging": true,
+      "has_fresh_speed": true,
+      "speed_kmh": 0,
+      "expected": true
+    },
+    {
+      "name": "charging while moving is not active",
+      "is_charging": true,
+      "has_fresh_speed": true,
+      "speed_kmh": 10,
+      "expected": false
+    },
+    {
+      "name": "charging with stale speed stays active",
+      "is_charging": true,
+      "has_fresh_speed": false,
+      "speed_kmh": 100,
+      "expected": true
+    },
+    {
+      "name": "not charging is never active",
+      "is_charging": false,
+      "has_fresh_speed": true,
+      "speed_kmh": 0,
+      "expected": false
+    }
+  ],
+  "confirmation": [
+    {
+      "name": "one second before confirmation",
+      "is_demo": false,
+      "first_seen_ms": 0,
+      "now_ms": 59999,
+      "expected": false
+    },
+    {
+      "name": "exactly at confirmation",
+      "is_demo": false,
+      "first_seen_ms": 0,
+      "now_ms": 60000,
+      "expected": true
+    },
+    {
+      "name": "demo confirms immediately",
+      "is_demo": true,
+      "first_seen_ms": 0,
+      "now_ms": 0,
+      "expected": true
+    }
+  ],
+  "energy_increment": [
+    {
+      "name": "ten kW for one minute",
+      "power_kw": 10,
+      "interval_seconds": 60,
+      "expected": 0.16666666666666666
+    },
+    {
+      "name": "exact five-minute interval is a dropout",
+      "power_kw": 50,
+      "interval_seconds": 300,
+      "expected": 0
+    },
+    {
+      "name": "zero interval adds nothing",
+      "power_kw": 50,
+      "interval_seconds": 0,
+      "expected": 0
+    },
+    {
+      "name": "negative power adds nothing",
+      "power_kw": -50,
+      "interval_seconds": 60,
+      "expected": 0
+    }
+  ],
+  "curve_sample": [
+    {
+      "name": "first sample is always due",
+      "last_soc_pct": null,
+      "last_at_ms": null,
+      "soc_pct": 40,
+      "now_ms": 0,
+      "min_interval_seconds": 60,
+      "expected": true
+    },
+    {
+      "name": "one percent SOC change is due before the time interval",
+      "last_soc_pct": 40,
+      "last_at_ms": 0,
+      "soc_pct": 41,
+      "now_ms": 20000,
+      "min_interval_seconds": 60,
+      "expected": true
+    },
+    {
+      "name": "unchanged SOC waits for the time interval",
+      "last_soc_pct": 40,
+      "last_at_ms": 0,
+      "soc_pct": 40.5,
+      "now_ms": 59000,
+      "min_interval_seconds": 60,
+      "expected": false
+    },
+    {
+      "name": "unchanged SOC is due at the time interval",
+      "last_soc_pct": 40,
+      "last_at_ms": 0,
+      "soc_pct": 40.5,
+      "now_ms": 60000,
+      "min_interval_seconds": 60,
+      "expected": true
+    },
+    {
+      "name": "zero SOC has no curve point",
+      "last_soc_pct": null,
+      "last_at_ms": null,
+      "soc_pct": 0,
+      "now_ms": 1000,
+      "min_interval_seconds": 60,
+      "expected": false
+    }
+  ],
+  "trivial": [
+    {
+      "name": "short and almost empty is trivial",
+      "duration_seconds": 59,
+      "energy_kwh": 0.4,
+      "expected": true
+    },
+    {
+      "name": "one minute is long enough to keep",
+      "duration_seconds": 60,
+      "energy_kwh": 0.4,
+      "expected": false
+    },
+    {
+      "name": "half a kWh is enough to keep",
+      "duration_seconds": 20,
+      "energy_kwh": 0.5,
+      "expected": false
+    },
+    {
+      "name": "long empty session is kept",
+      "duration_seconds": 600,
+      "energy_kwh": 0,
+      "expected": false
+    }
+  ],
+  "battery_temp": [
+    {
+      "name": "minus fifty is out of range",
+      "value": -50,
+      "expected": false
+    },
+    {
+      "name": "minus forty-nine is plausible",
+      "value": -49,
+      "expected": true
+    },
+    {
+      "name": "room temperature is plausible",
+      "value": 25,
+      "expected": true
+    },
+    {
+      "name": "one hundred is out of range",
+      "value": 100,
+      "expected": false
+    }
+  ],
+  "range": [
+    {
+      "name": "missing range is not plausible",
+      "value": null,
+      "expected": false
+    },
+    {
+      "name": "zero range is not plausible",
+      "value": 0,
+      "expected": false
+    },
+    {
+      "name": "positive range is plausible",
+      "value": 320,
+      "expected": true
+    }
+  ]
+}

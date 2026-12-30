@@ -74,7 +74,11 @@ class ChargingTracker(
     /** Feeds a telemetry snapshot; starts, updates and closes sessions as charging changes. */
     fun onTelemetry(snapshot: TelemetrySnapshot, targetPercent: Double) {
         val now = snapshot.timestamp
-        val charging = snapshot.isCharging && snapshot.speedKmH < 1.0
+        val charging = ChargingSessionMath.isActivelyCharging(
+            snapshot.isCharging,
+            snapshot.hasFreshSpeed,
+            snapshot.speedKmH,
+        )
         val session = _state.value.current
 
         if (charging) {
@@ -84,8 +88,12 @@ class ChargingTracker(
                     pendingChargeStart = now to snapshot.stateOfChargePct
                 }
                 val pending = pendingChargeStart
-                val confirmation = if (isDemoMode) 0L else START_CONFIRMATION_SECONDS
-                if (pending != null && Duration.between(pending.first, now).seconds >= confirmation) {
+                if (pending != null && ChargingSessionMath.confirmationReady(
+                        isDemoMode,
+                        pending.first.toEpochMilli(),
+                        now.toEpochMilli(),
+                    )
+                ) {
                     startSession(snapshot, startedAt = pending.first, startSocPct = pending.second, now = now)
                     pendingChargeStart = null
                 }
@@ -159,15 +167,19 @@ class ChargingTracker(
         val power = snapshot.chargePowerKW.coerceAtLeast(0.0)
         lastUpdate?.let { last ->
             val seconds = Duration.between(last, now).toMillis() / 1000.0
-            if (seconds in 0.0..300.0) chargedKWh += power * seconds / 3600.0
+            chargedKWh += ChargingSessionMath.energyIncrementKWh(power, seconds)
         }
         lastUpdate = now
 
         val newSamples = session.samples.toMutableList()
-        val shouldSample = lastSampleAt == null ||
-            Duration.between(lastSampleAt, now).seconds >= 30 ||
-            (newSamples.lastOrNull()?.let { kotlin.math.abs(it.socPct - snapshot.stateOfChargePct) >= 1.0 } ?: true)
-        if (shouldSample && newSamples.size < MAX_CURVE_SAMPLES) {
+        val shouldSample = ChargingSessionMath.curveSampleDue(
+            lastSocPct = newSamples.lastOrNull()?.socPct,
+            lastAtMillis = lastSampleAt?.toEpochMilli(),
+            socPct = snapshot.stateOfChargePct,
+            nowMillis = now.toEpochMilli(),
+            minIntervalSeconds = 30.0,
+        )
+        if (shouldSample && newSamples.size < ChargingSessionMath.maxCurveSamples) {
             lastSampleAt = now
             newSamples += ChargingSample(now, snapshot.stateOfChargePct, power)
         }
@@ -209,15 +221,17 @@ class ChargingTracker(
     /** A session this short that delivered almost nothing cannot be a real charge. */
     private fun isTrivial(session: ChargingSessionRecord): Boolean {
         val end = session.endTime ?: return false
-        return Duration.between(session.startTime, end).seconds < MINIMUM_RETAINED_SESSION_DURATION_SECONDS &&
-            session.totalKWhDelivered < MINIMUM_RETAINED_SESSION_ENERGY_KWH
+        return ChargingSessionMath.isTrivial(
+            Duration.between(session.startTime, end).toMillis() / 1000.0,
+            session.totalKWhDelivered,
+        )
     }
 
     private fun plausibleBatteryTemp(value: Double): Boolean =
-        value.isFinite() && value > -50.0 && value < 100.0
+        ChargingSessionMath.batteryTempPlausible(value)
 
     private fun plausibleRange(value: Double?): Boolean =
-        value != null && value.isFinite() && value > 0.0
+        ChargingSessionMath.rangePlausible(value)
 
     private fun discardSession() {
         _state.value = _state.value.copy(current = null, isCharging = false, secondsToTarget = null)

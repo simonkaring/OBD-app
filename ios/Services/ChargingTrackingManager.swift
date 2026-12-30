@@ -154,8 +154,13 @@ public final class ChargingTrackingManager: ObservableObject {
     /// A session this short that delivered almost nothing cannot be a real charge.
     private static func isTrivial(_ session: ChargingSessionModel) -> Bool {
         guard let endTime = session.endTime else { return false }
-        return endTime.timeIntervalSince(session.startTime) < minimumRetainedSessionDuration
-            && session.totalKWhDelivered < minimumRetainedSessionEnergyKWh
+        return RustCore.sessionIsTrivial(
+            durationSeconds: endTime.timeIntervalSince(session.startTime),
+            energyKWh: session.totalKWhDelivered)
+    }
+
+    private static func milliseconds(_ date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
     private func discardTrivialSession(_ session: ChargingSessionModel) -> Bool {
@@ -270,7 +275,10 @@ public final class ChargingTrackingManager: ObservableObject {
     public func processTelemetrySnapshot(_ telemetry: TelemetrySnapshot, displayedSoc: Double? = nil, now: Date = .now) {
         // The vehicle manager resolves explicit status and speed validity once for all consumers.
         let chargingPower = max(0, telemetry.chargePowerKW)
-        let isActivelyCharging = telemetry.isCharging && (!telemetry.hasFreshSpeed || telemetry.speedKmH < 1.0)
+        let isActivelyCharging = RustCore.activeCharging(
+            isCharging: telemetry.isCharging,
+            hasFreshSpeed: telemetry.hasFreshSpeed,
+            speedKmh: telemetry.speedKmH)
 
         if isRecordingSession {
             if isActivelyCharging {
@@ -301,8 +309,12 @@ public final class ChargingTrackingManager: ObservableObject {
             pendingChargeStart = (now, telemetry.stateOfChargePct)
         }
         guard let pending = pendingChargeStart else { return }
-        let confirmation = isDemoMode ? 0 : Self.startConfirmationSeconds
-        guard now.timeIntervalSince(pending.time) >= confirmation else { return }
+        guard
+            RustCore.chargeStartConfirmed(
+                isDemo: isDemoMode,
+                firstSeenMs: Self.milliseconds(pending.time),
+                nowMs: Self.milliseconds(now))
+        else { return }
 
         nonChargingSnapshotCount = 0
         startSession(startSoc: pending.soc, startedAt: pending.time)
@@ -312,22 +324,19 @@ public final class ChargingTrackingManager: ObservableObject {
 
     public func recordSnapshot(_ telemetry: TelemetrySnapshot, chargingPower: Double, displayedSoc: Double? = nil, at now: Date = .now) {
         guard let session = currentSession, session.endTime == nil else { return }
-        let dtHours: Double
         if let last = lastSnapshotTime {
-            let interval = now.timeIntervalSince(last)
-            dtHours = (interval > 0 && interval < 300) ? (interval / 3600.0) : 0.0
-        } else {
-            dtHours = 0.0
+            let increment = RustCore.chargingEnergyIncrement(
+                powerKW: chargingPower,
+                intervalSeconds: now.timeIntervalSince(last))
+            if increment > 0 {
+                session.totalKWhDelivered += increment
+                liveEnergyKWh = session.totalKWhDelivered
+            }
         }
         lastSnapshotTime = now
 
         if chargingPower > session.peakPowerKW {
             session.peakPowerKW = chargingPower
-        }
-
-        if dtHours > 0 && chargingPower > 0 {
-            session.totalKWhDelivered += chargingPower * dtHours
-            liveEnergyKWh = session.totalKWhDelivered
         }
 
         if telemetry.stateOfChargePct > 0 {
@@ -363,13 +372,16 @@ public final class ChargingTrackingManager: ObservableObject {
     /// Adds at most one point per percent of SOC or minute, whichever comes first, so a
     /// long session stores a readable curve without one row per poll cycle.
     private func appendCurveSample(socPct: Double, powerKW: Double, at date: Date) {
-        guard let session = currentSession, session.endTime == nil, socPct.isFinite, socPct > 0 else { return }
-        guard session.curveSamples.count < Self.maxCurveSamples else { return }
-        if let last = lastCurveSample {
-            let socChanged = abs(socPct - last.socPct) >= 1
-            let timeElapsed = date.timeIntervalSince(last.timestamp) >= 60
-            guard socChanged || timeElapsed else { return }
-        }
+        guard let session = currentSession, session.endTime == nil else { return }
+        guard session.curveSamples.count < RustCore.maxChargingCurveSamples else { return }
+        guard
+            RustCore.curveSampleDue(
+                lastSOC: lastCurveSample?.socPct,
+                lastAtMs: lastCurveSample.map { Self.milliseconds($0.timestamp) },
+                soc: socPct,
+                nowMs: Self.milliseconds(date),
+                minIntervalSeconds: 60)
+        else { return }
         let sample = ChargingSampleModel(timestamp: date, socPct: socPct, powerKW: max(0, powerKW))
         if session.samples == nil {
             session.samples = [sample]

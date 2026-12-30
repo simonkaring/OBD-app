@@ -3,6 +3,7 @@
 
 mod abrp_expr;
 mod charging_power_estimator;
+mod charging_session;
 mod charging_session_math;
 mod charging_time_estimator;
 mod community_contribution;
@@ -16,6 +17,7 @@ mod telemetry_plausibility;
 mod trip_export;
 mod trip_history_insights;
 mod trip_math;
+mod trip_session;
 mod units;
 mod vehicle_catalog;
 mod vehicle_profiles;
@@ -146,6 +148,70 @@ pub fn freeze_frame_ordered_values(
 #[uniffi::export]
 pub fn charging_average_power_kw(energy_kwh: f64, elapsed_seconds: f64) -> Option<f64> {
     charging_session_math::average_power_kw(energy_kwh, elapsed_seconds)
+}
+
+/// True when a charging reading is active (charging and not moving, or stale speed).
+#[uniffi::export]
+pub fn charging_is_actively_charging(
+    is_charging: bool,
+    has_fresh_speed: bool,
+    speed_kmh: f64,
+) -> bool {
+    charging_session::is_actively_charging(is_charging, has_fresh_speed, speed_kmh)
+}
+
+/// True when a candidate charging session has been observed long enough to record.
+#[uniffi::export]
+pub fn charging_confirmation_ready(is_demo: bool, first_seen_ms: i64, now_ms: i64) -> bool {
+    charging_session::confirmation_ready(is_demo, first_seen_ms, now_ms)
+}
+
+/// Energy added by one polling interval, in kilowatt-hours.
+#[uniffi::export]
+pub fn charging_energy_increment_kwh(power_kw: f64, interval_seconds: f64) -> f64 {
+    charging_session::energy_increment_kwh(power_kw, interval_seconds)
+}
+
+/// True when the charge curve should take a sample at this state of charge and time.
+#[uniffi::export]
+pub fn charging_curve_sample_due(
+    last_soc_pct: Option<f64>,
+    last_at_ms: Option<i64>,
+    soc_pct: f64,
+    now_ms: i64,
+    min_interval_seconds: f64,
+) -> bool {
+    charging_session::curve_sample_due(
+        last_soc_pct,
+        last_at_ms,
+        soc_pct,
+        now_ms,
+        min_interval_seconds,
+    )
+}
+
+/// True when a session is too short and delivered too little energy to keep.
+#[uniffi::export]
+pub fn charging_session_is_trivial(duration_seconds: f64, energy_kwh: f64) -> bool {
+    charging_session::is_trivial(duration_seconds, energy_kwh)
+}
+
+/// True when a battery temperature reading is inside the plausible pack range.
+#[uniffi::export]
+pub fn charging_battery_temp_plausible(value: f64) -> bool {
+    charging_session::battery_temp_plausible(value)
+}
+
+/// True when an optional range reading is present, finite and positive.
+#[uniffi::export]
+pub fn charging_range_plausible(value: Option<f64>) -> bool {
+    charging_session::range_plausible(value)
+}
+
+/// Maximum curve points kept for one charging session.
+#[uniffi::export]
+pub fn charging_curve_max_samples() -> u32 {
+    charging_session::MAX_CURVE_SAMPLES
 }
 
 /// Whether a service-distance reading should raise a reminder now.
@@ -553,6 +619,34 @@ pub fn vehicle_catalog_profile_options(
 #[uniffi::export]
 pub fn vehicle_catalog_profile_alternatives(profile_id: String) -> Vec<String> {
     vehicle_catalog::profile_alternatives(&profile_id)
+}
+
+/// True when an idle trip tracker should start a trip from this snapshot.
+#[uniffi::export]
+pub fn trip_should_auto_start(
+    has_fresh_speed: bool,
+    speed_kmh: f64,
+    has_power_data: bool,
+    requires_power_for_auto_start: bool,
+) -> bool {
+    trip_session::should_auto_start(
+        has_fresh_speed,
+        speed_kmh,
+        has_power_data,
+        requires_power_for_auto_start,
+    )
+}
+
+/// True when a recording trip should arm or keep the stationary countdown.
+#[uniffi::export]
+pub fn trip_is_stationary(is_charging: bool, has_fresh_speed: bool, speed_kmh: f64) -> bool {
+    trip_session::is_stationary(is_charging, has_fresh_speed, speed_kmh)
+}
+
+/// Seconds left on the auto-stop countdown, floored at zero.
+#[uniffi::export]
+pub fn trip_stationary_seconds_remaining(delay_seconds: i64, elapsed_seconds: i64) -> i64 {
+    trip_session::stationary_seconds_remaining(delay_seconds, elapsed_seconds)
 }
 
 /// Adds one interval of travel and energy to a trip in progress.

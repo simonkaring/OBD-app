@@ -1,0 +1,94 @@
+{
+  "auto_start": [
+    {
+      "name": "fresh speed at five starts a trip",
+      "has_fresh_speed": true,
+      "speed_kmh": 5,
+      "has_power_data": true,
+      "requires_power_for_auto_start": true,
+      "expected": true
+    },
+    {
+      "name": "stale speed never starts a trip",
+      "has_fresh_speed": false,
+      "speed_kmh": 30,
+      "has_power_data": true,
+      "requires_power_for_auto_start": true,
+      "expected": false
+    },
+    {
+      "name": "speed below five does not start a trip",
+      "has_fresh_speed": true,
+      "speed_kmh": 4.9,
+      "has_power_data": true,
+      "requires_power_for_auto_start": true,
+      "expected": false
+    },
+    {
+      "name": "missing power blocks auto-start when required",
+      "has_fresh_speed": true,
+      "speed_kmh": 30,
+      "has_power_data": false,
+      "requires_power_for_auto_start": true,
+      "expected": false
+    },
+    {
+      "name": "missing power is fine when not required",
+      "has_fresh_speed": true,
+      "speed_kmh": 30,
+      "has_power_data": false,
+      "requires_power_for_auto_start": false,
+      "expected": true
+    }
+  ],
+  "stationary": [
+    {
+      "name": "fresh standing still is stationary",
+      "is_charging": false,
+      "has_fresh_speed": true,
+      "speed_kmh": 0,
+      "expected": true
+    },
+    {
+      "name": "fresh speed is not stationary",
+      "is_charging": false,
+      "has_fresh_speed": true,
+      "speed_kmh": 1,
+      "expected": false
+    },
+    {
+      "name": "charging counts as stationary",
+      "is_charging": true,
+      "has_fresh_speed": true,
+      "speed_kmh": 30,
+      "expected": true
+    },
+    {
+      "name": "missing speed is not stationary",
+      "is_charging": false,
+      "has_fresh_speed": false,
+      "speed_kmh": 0,
+      "expected": false
+    }
+  ],
+  "countdown": [
+    {
+      "name": "thirty seconds into a two-minute delay",
+      "delay_seconds": 120,
+      "elapsed_seconds": 30,
+      "expected": 90
+    },
+    {
+      "name": "at the delay",
+      "delay_seconds": 120,
+      "elapsed_seconds": 120,
+      "expected": 0
+    },
+    {
+      "name": "past the delay floors at zero",
+      "delay_seconds": 120,
+      "elapsed_seconds": 200,
+      "expected": 0
+    }
+  ]
+}

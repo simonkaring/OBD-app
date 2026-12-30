@@ -129,6 +129,12 @@ State of health was previously live-only, so degradation could never be seen.
 
 # Detection and estimation
 
+- The session rules live in the shared Rust core (`charging_session`, see
+  `rust-core.md`): the active-charging test, the 60 s start confirmation, energy
+  per polling interval, curve sampling, the trivial-session filter and the plausible
+  battery-temperature/range bounds. `ChargingTrackingManager` keeps the timers,
+  persistence and SwiftData model; `CoreParityTests` runs the shared
+  `charging_session` fixtures.
 - Charging requires the car to be stationary and energy to flow into the pack:
   pack current below `-0.5 A`, or measured/SOC-estimated charge power above
   `0.5 kW`.
