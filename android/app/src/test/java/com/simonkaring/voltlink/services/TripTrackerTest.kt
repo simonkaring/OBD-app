@@ -118,6 +118,32 @@ class TripTrackerTest {
     }
 
     @Test
+    fun armedAutoStopCountdownSurvivesLostSpeedReading() = testScope.runTest {
+        tracker.setAutoTrips(true)
+        tracker.autoStopDelaySeconds = 30
+        tracker.start(startSoc = 90.0, vehicleName = "EQA 250")
+
+        val parked = TelemetrySnapshot(
+            speedKmH = 0.0,
+            speedUpdatedAt = Instant.now(),
+            stateOfChargePct = 90.0,
+        )
+        tracker.process(parked, vehicleName = "EQA 250")
+        testScheduler.runCurrent()
+        assertNotNull(tracker.state.value.stationarySecondsRemaining)
+
+        // Ignition off also cuts adapter power; the car was already seen parked, so the
+        // countdown should still be allowed to close the trip.
+        tracker.process(TelemetrySnapshot(), vehicleName = "EQA 250")
+        testScheduler.runCurrent()
+        assertNotNull(tracker.state.value.stationarySecondsRemaining)
+        assertTrue(tracker.state.value.isRecording)
+
+        tracker.stop(endSoc = 90.0)
+        testScheduler.advanceUntilIdle()
+    }
+
+    @Test
     fun demoModeDoesNotPersistToStore() = testScope.runTest {
         tracker.setDemoMode(true)
         tracker.start(startSoc = 80.0, vehicleName = "Demo EQA")

@@ -1,5 +1,6 @@
 package com.simonkaring.voltlink.services
 
+import com.simonkaring.voltlink.core.telemetry.ChargingSessionMath
 import com.simonkaring.voltlink.core.telemetry.TelemetrySnapshot
 import com.simonkaring.voltlink.data.ChargingSessionRecord
 import com.simonkaring.voltlink.data.ChargingSessionStore
@@ -99,6 +100,6 @@ class ChargingTrackerTest {
 
         val session = tracker.state.value.current
         assertNotNull(session)
-        assertEquals(ChargingTracker.MAX_CURVE_SAMPLES, session!!.samples.size)
+        assertEquals(ChargingSessionMath.maxCurveSamples, session!!.samples.size)
     }
 }

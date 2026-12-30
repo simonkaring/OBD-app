@@ -146,7 +146,7 @@ class TripTracker(
                 // start on a Bluetooth drop, or a dropped speed PID would end the drive.
                 if (TripMath.isStationary(snapshot.isCharging, snapshot.hasFreshSpeed, snapshot.speedKmH)) {
                     startStationaryCountdown(snapshot)
-                } else {
+                } else if (snapshot.hasFreshSpeed) {
                     resetStationary()
                 }
             }

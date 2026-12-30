@@ -239,14 +239,4 @@ class ChargingTracker(
         lastChargingAt = null
         pendingChargeStart = null
     }
-
-    companion object {
-        /** Charging must be observed this long before a session starts (same as iOS). */
-        const val START_CONFIRMATION_SECONDS = 60L
-        /** A shorter session that delivered almost no energy is a detection artifact. */
-        const val MINIMUM_RETAINED_SESSION_DURATION_SECONDS = 60L
-        const val MINIMUM_RETAINED_SESSION_ENERGY_KWH = 0.5
-        /** Curve points stop growing at 12 hours of one-per-minute samples. */
-        const val MAX_CURVE_SAMPLES = 720
-    }
 }

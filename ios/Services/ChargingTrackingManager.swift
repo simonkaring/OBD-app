@@ -20,14 +20,6 @@ public final class ChargingTrackingManager: ObservableObject {
 
     /// Consecutive non-charging snapshots required before an active session is closed.
     static let endSessionSnapshotThreshold = 3
-    /// Charging must be observed for this long before a session is recorded, so a regen
-    /// pulse or a wheel-speed sample that still reads 0 km/h cannot open one. The start is
-    /// backdated to the first observation, keeping the recorded duration and curve honest.
-    static let startConfirmationSeconds: TimeInterval = 60
-    /// A session shorter than this that also delivered almost no energy is discarded
-    /// instead of persisted: it was a detection artifact, not a charge.
-    static let minimumRetainedSessionDuration: TimeInterval = 60
-    static let minimumRetainedSessionEnergyKWh: Double = 0.5
 
     private var cancellables = Set<AnyCancellable>()
     private var lastSnapshotTime: Date?
@@ -40,7 +32,6 @@ public final class ChargingTrackingManager: ObservableObject {
     private var lastCurveSample: (timestamp: Date, socPct: Double)?
     /// Prevents the target-reached alert from repeating for every poll after the crossing.
     private var hasNotifiedChargeTarget = false
-    static let maxCurveSamples = 720
 
     public init(locationManager: TripLocationManager = TripLocationManager()) {
         self.locationManager = locationManager

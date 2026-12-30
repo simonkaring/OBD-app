@@ -595,11 +595,11 @@ final class TripAndTelemetryTests: XCTestCase {
         tracker.processTelemetrySnapshot(snap, now: started)
         XCTAssertFalse(tracker.isRecordingSession, "One charging snapshot is not enough")
         tracker.processTelemetrySnapshot(
-            snap, now: started.addingTimeInterval(ChargingTrackingManager.startConfirmationSeconds - 1))
+            snap, now: started.addingTimeInterval(59))
         XCTAssertFalse(tracker.isRecordingSession)
 
         tracker.processTelemetrySnapshot(
-            snap, now: started.addingTimeInterval(ChargingTrackingManager.startConfirmationSeconds))
+            snap, now: started.addingTimeInterval(60))
         XCTAssertTrue(tracker.isRecordingSession)
         XCTAssertNotNil(tracker.currentSession)
         XCTAssertEqual(tracker.currentSession?.startSocPct, 20.0)
