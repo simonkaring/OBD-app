@@ -11,8 +11,8 @@ public final class DTCLocalDatabase: @unchecked Sendable {
     private var definitions: [String: [String: String]] = [:]
     /// Mercedes-Benz module fault numbers that no public OBD-II code table covers.
     private var moduleDefinitions: [String: DTCCode] = [:]
-    /// Overlay installed by `importPack`, keyed by base code.
-    private var importedDefinitions: [String: DTCCode] = [:]
+    /// Imported overlays keyed by normalized manufacturer, then base code.
+    private var importedDefinitions: [String: [String: DTCCode]] = [:]
 
     private struct ImportedDatabase: Decodable {
         let definitions: [String: [String: String]]
@@ -81,7 +81,7 @@ public final class DTCLocalDatabase: @unchecked Sendable {
         let failure = UDSDiagnostics.failureTypeDescription(failureType)
         let statuses = UDSDiagnostics.statusDescriptions(status)
 
-        if let definition = moduleDefinitions[base] ?? importedDefinitions[base] {
+        if let definition = moduleDefinitions[base] {
             return DTCCode(
                 code: record,
                 title: definition.title,
@@ -114,9 +114,7 @@ public final class DTCLocalDatabase: @unchecked Sendable {
             statusDescriptions: statuses)
     }
 
-    /// Installs a user-supplied code pack. Existing definitions for the same base code are
-    /// replaced, which is how a car-specific description can be added without shipping
-    /// licensed manufacturer data.
+    /// Installs a user-supplied code pack scoped to its declared manufacturer.
     @discardableResult
     public func importPack(from url: URL) throws -> Int {
         let scoped = url.startAccessingSecurityScopedResource()
@@ -132,8 +130,9 @@ public final class DTCLocalDatabase: @unchecked Sendable {
 
         lock.lock()
         defer { lock.unlock() }
+        let brand = Self.normalizedManufacturer(pack.manufacturer)
         for code in pack.codes {
-            importedDefinitions[code.code.uppercased()] = code
+            importedDefinitions[brand, default: [:]][code.code.uppercased()] = code
         }
         return pack.codes.count
     }
@@ -142,17 +141,13 @@ public final class DTCLocalDatabase: @unchecked Sendable {
         let upperCode = code.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
         let category = Self.category(for: upperCode)
 
-        let brand = manufacturer?.uppercased().trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let aliases = [
-            "MERCEDES-BENZ": "MERCEDES", "MERCEDES BENZ": "MERCEDES",
-            "CHEVROLET": "CHEVY", "VW": "VOLKSWAGEN", "GENERAL MOTORS": "GM",
-        ]
-        let manufacturerDefinition = brand == "GENERIC" ? nil : definitions[aliases[brand] ?? brand]?[upperCode]
+        let brand = Self.normalizedManufacturer(manufacturer)
+        let manufacturerDefinition = brand == "GENERIC" ? nil : definitions[brand]?[upperCode]
         // Standard definitions take precedence over brand tables that also repeat SAE codes.
         if let found = database[upperCode] {
             return found
         }
-        if let imported = importedDefinitions[upperCode] {
+        if let imported = importedDefinitions[brand]?[upperCode] ?? importedDefinitions["GENERIC"]?[upperCode] {
             return imported
         }
         if let description = definitions["GENERIC"]?[upperCode] ?? manufacturerDefinition {
@@ -171,6 +166,15 @@ public final class DTCLocalDatabase: @unchecked Sendable {
             symptoms: [],
             possibleFixes: ["Perform system scan using professional diagnostic tool"]
         )
+    }
+
+    private static func normalizedManufacturer(_ manufacturer: String?) -> String {
+        let brand = manufacturer?.uppercased().trimmingCharacters(in: .whitespacesAndNewlines) ?? "GENERIC"
+        let aliases = [
+            "MERCEDES-BENZ": "MERCEDES", "MERCEDES BENZ": "MERCEDES",
+            "CHEVROLET": "CHEVY", "VW": "VOLKSWAGEN", "GENERAL MOTORS": "GM",
+        ]
+        return aliases[brand] ?? brand
     }
 
     private static func category(for code: String) -> String {

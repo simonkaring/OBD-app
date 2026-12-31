@@ -93,6 +93,10 @@ BLE adapter -> ISO-TP parser -> vehicle profile -> VehicleDataManager -> SwiftUI
    instead of dropping to in-memory history. Models must stay CloudKit-shaped:
    every attribute needs a declaration default or optionality, and every
    relationship must be optional with an inverse (`CloudSyncSchemaTests`).
+   Active trip and charge IDs are also checkpointed in device-local
+   `UserDefaults`. Launch recovery closes only those rows at the last stored
+   reading. Interrupted trips are marked energy-incomplete, and their consumption
+   is omitted from the widget.
 8. Side effects that persist across launches also hang off the telemetry stream:
    - `BatteryHealthRecorder` stores at most one state-of-health sample per
      vehicle per day (see [Charging and sessions](/architecture/charging.md)).
@@ -131,7 +135,11 @@ and contributes no codes, so silence is never reported as "no faults". Mode 02
 frames stay on emission codes because a module fault has none. Users can add
 their own descriptions with a JSON code pack
 (`DTCLocalDatabase.importPack(from:)`), which overlays the bundled lookup for
-that base code without redistributing manufacturer data.
+that base code without redistributing manufacturer data. Imported pack
+definitions are scoped to their declared manufacturer (with explicit generic
+packs available as cross-brand fallback). A successful Mode 04 clear removes
+emission codes but keeps UDS module fault-memory records, which Mode 04 does
+not clear.
 
 # Freshness and availability
 
@@ -151,6 +159,7 @@ that base code without redistributing manufacturer data.
 Real trips use GPS distance with fresh vehicle speed as a fallback when GPS is
 unavailable. The recorder avoids counting the same interval again when GPS
 resumes. Demo trips always use simulated speed.
+GPS fixes must be no more than 15 seconds old and cannot be future-dated.
 
 `TripDetailView` reduces stored `TelemetryPointModel` samples for rendering and
 never mutates or deletes recorded telemetry. `displaySamples(_:limit:extremaOf:)`

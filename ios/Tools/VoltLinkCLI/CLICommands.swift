@@ -287,6 +287,7 @@ struct DTCCommand {
             _ = try await client.sendRaw("AT Z")
             _ = try await client.sendRaw("AT E0")
             _ = try await client.sendRaw("AT SP 0")  // Auto protocol for Mode 03
+            _ = try await client.sendRaw("AT H1")  // Keep each responding ECU in its own bucket.
 
             if shouldClear {
                 print("Clearing Diagnostic Trouble Codes (Mode 04)...")
@@ -301,18 +302,17 @@ struct DTCCommand {
                 let raw07 = try await client.sendRaw("07")
                 print("Mode 07 Response: \(raw07.trimmingCharacters(in: .whitespacesAndNewlines))")
 
-                let parser = ISO15765Parser()
-                let p03 = parser.assembleISOTPPayload(raw03)
-                let p07 = parser.assembleISOTPPayload(raw07)
-
-                var dtcs: [String] = []
-                dtcs.append(contentsOf: parseDTCBytes(p03, servicePrefix: "43"))
-                dtcs.append(contentsOf: parseDTCBytes(p07, servicePrefix: "47"))
+                let stored = DTCScannerService.validatedCodes(raw03, serviceByte: 0x43)
+                let pending = DTCScannerService.validatedCodes(raw07, serviceByte: 0x47)
+                let dtcs = Set((stored ?? []) + (pending ?? [])).sorted()
 
                 print("\n=====================================================")
-                if dtcs.isEmpty {
+                if stored == nil || pending == nil {
+                    print("Scan incomplete: could not read all stored and pending fault codes.")
+                }
+                if dtcs.isEmpty && stored != nil && pending != nil {
                     print("✅ No Diagnostic Trouble Codes reported.")
-                } else {
+                } else if !dtcs.isEmpty {
                     print("⚠️ Found \(dtcs.count) Trouble Code(s):")
                     for code in dtcs {
                         let desc = database.lookup(code: code).description
@@ -326,42 +326,6 @@ struct DTCCommand {
         } catch {
             print("❌ DTC Scanner error: \(error.localizedDescription)")
         }
-    }
-
-    private static func parseDTCBytes(_ payload: String, servicePrefix: String) -> [String] {
-        guard payload.hasPrefix(servicePrefix) else { return [] }
-        var clean = String(payload.dropFirst(servicePrefix.count))
-        // If there's a count byte (e.g. 43 01 ...), check
-        if clean.count % 4 != 0 && clean.count >= 2 {
-            clean = String(clean.dropFirst(2))
-        }
-
-        var dtcs: [String] = []
-        var index = clean.startIndex
-        while clean.distance(from: index, to: clean.endIndex) >= 4 {
-            let nextIndex = clean.index(index, offsetBy: 4)
-            let pair = String(clean[index..<nextIndex])
-            if pair != "0000", let code = decodeDTC(hexPair: pair) {
-                dtcs.append(code)
-            }
-            index = nextIndex
-        }
-        return dtcs
-    }
-
-    private static func decodeDTC(hexPair: String) -> String? {
-        guard hexPair.count == 4, let val = UInt16(hexPair, radix: 16) else { return nil }
-        let typeNibble = (val >> 14) & 0x03
-        let typeString: String
-        switch typeNibble {
-        case 0: typeString = "P"
-        case 1: typeString = "C"
-        case 2: typeString = "B"
-        case 3: typeString = "U"
-        default: typeString = "P"
-        }
-        let remainder = val & 0x3FFF
-        return String(format: "%@%04X", typeString, remainder)
     }
 }
 

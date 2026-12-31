@@ -90,6 +90,8 @@
     { "name": "negative mode 03", "raw": "7F 03 12\r>", "expected": true },
     { "name": "negative mode 07 compact", "raw": "7F0711\r>", "expected": true },
     { "name": "negative mode 04", "raw": "7F 04 22\r>", "expected": true },
+    { "name": "negative mode 04 with CAN header", "raw": "7E8 03 7F 04 22\r>", "expected": true },
+    { "name": "fault bytes inside a positive reply", "raw": "43 01 7F 03\r>", "expected": false },
     { "name": "normal response", "raw": "43 00\r>", "expected": false }
   ],
   "uds_codes": [

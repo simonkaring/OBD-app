@@ -50,10 +50,16 @@ fun CloudBackupCard(store: HistoryStore) {
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            service.rememberFolder(uri)
+            val result = service.rememberFolder(uri)
             enabled = service.enabled
             folderLabel = service.folderLabel()
-            status = context.getString(R.string.backup_folder_saved)
+            status = result.fold(
+                onSuccess = { context.getString(R.string.backup_folder_saved) },
+                onFailure = { context.getString(R.string.backup_failed, it.message ?: "") },
+            )
+        } else {
+            enabled = service.enabled
+            folderLabel = service.folderLabel()
         }
     }
 
@@ -69,9 +75,20 @@ fun CloudBackupCard(store: HistoryStore) {
         Switch(
             checked = enabled,
             onCheckedChange = { value ->
-                enabled = value
-                service.enabled = value
-                if (value && service.folder == null) folderPicker.launch(null)
+                if (value && service.folder == null) {
+                    folderPicker.launch(null)
+                } else if (value) {
+                    service.enabled = true
+                    enabled = true
+                } else {
+                    val result = service.forgetFolder()
+                    if (result.isSuccess) service.enabled = false
+                    enabled = service.enabled
+                    folderLabel = service.folderLabel()
+                    status = result.exceptionOrNull()?.let {
+                        context.getString(R.string.backup_failed, it.message ?: "")
+                    }
+                }
             },
         )
     }
@@ -82,6 +99,7 @@ fun CloudBackupCard(store: HistoryStore) {
             color = Theme.textSecondary,
             fontSize = 10.sp,
         )
+        status?.let { Text(it, color = Theme.textSecondary, fontSize = 11.sp) }
         return
     }
 

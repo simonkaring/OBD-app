@@ -193,7 +193,7 @@ public struct TripHistoryView: View {
                             VStack(alignment: .leading) {
                                 Text("Energy Used")
                                     .font(.caption).foregroundStyle(Theme.textSecondary)
-                                Text(units.energy(kilowattHours: active.totalKWhUsed))
+                                Text(active.energyComplete ? units.energy(kilowattHours: active.totalKWhUsed) : "—")
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(Theme.textPrimary)
                             }
@@ -213,6 +213,7 @@ public struct TripHistoryView: View {
                 }
             }
 
+            let monthlyInsights = self.monthlyInsights
             if monthlyInsights.tripCount > 0 {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -227,10 +228,14 @@ public struct TripHistoryView: View {
 
                     HStack(spacing: 0) {
                         insightColumn(title: "Distance", value: units.distance(kilometers: monthlyInsights.distanceKm))
-                        insightColumn(title: "Energy", value: units.energy(kilowattHours: monthlyInsights.energyKWh, decimals: 1))
-                        insightColumn(
-                            title: "Efficiency",
-                            value: units.efficiency(kilowattHoursPer100Kilometers: monthlyInsights.efficiencyKWhPer100Km))
+                        if monthlyInsights.energyComplete {
+                            insightColumn(title: "Energy", value: units.energy(kilowattHours: monthlyInsights.energyKWh, decimals: 1))
+                            insightColumn(
+                                title: "Efficiency",
+                                value: units.efficiency(kilowattHoursPer100Kilometers: monthlyInsights.efficiencyKWhPer100Km))
+                        } else {
+                            Text("Incomplete energy data").font(.caption).foregroundStyle(Theme.textSecondary)
+                        }
                         if monthlyInsights.hasCost {
                             insightColumn(
                                 title: "Cost",
@@ -273,14 +278,16 @@ public struct TripHistoryView: View {
                                         .foregroundStyle(Theme.electricCyan)
                                 }
                                 HStack {
-                                    Text("Efficiency: \(units.efficiency(kilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km))")
-                                        .font(.caption)
-                                        .foregroundStyle(Theme.textSecondary)
-                                    Spacer()
-                                    Text(units.energy(kilowattHours: trip.totalKWhUsed, decimals: 1))
-                                        .font(.caption)
-                                        .foregroundStyle(Theme.textSecondary)
+                                    if trip.energyComplete {
+                                        Text("Efficiency: \(units.efficiency(kilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km))")
+                                        Spacer()
+                                        Text(units.energy(kilowattHours: trip.totalKWhUsed, decimals: 1))
+                                    } else {
+                                        Text("Incomplete energy data")
+                                    }
                                 }
+                                .font(.caption)
+                                .foregroundStyle(Theme.textSecondary)
                             }
                         }
                         .listRowBackground(Theme.cardBackground)
@@ -416,6 +423,7 @@ public struct TripHistoryView: View {
                                 HStack {
                                     Text(session.startTime.formatted(date: .abbreviated, time: .shortened))
                                         .font(.subheadline.weight(.bold))
+                                    if session.interrupted { Text("Interrupted").font(.caption) }
                                     Spacer()
                                     Text("+" + units.energy(kilowattHours: session.totalKWhDelivered))
                                         .font(.headline)

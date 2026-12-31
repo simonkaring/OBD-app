@@ -13,14 +13,19 @@ public struct TripHistoryInsights: Sendable, Equatable {
     public let efficiencyKWhPer100Km: Double
     public let cost: Double
     public let hasCost: Bool
+    public let energyComplete: Bool
 
-    public init(tripCount: Int, distanceKm: Double, energyKWh: Double, efficiencyKWhPer100Km: Double, cost: Double, hasCost: Bool) {
+    public init(
+        tripCount: Int, distanceKm: Double, energyKWh: Double, efficiencyKWhPer100Km: Double, cost: Double, hasCost: Bool,
+        energyComplete: Bool = false
+    ) {
         self.tripCount = tripCount
         self.distanceKm = distanceKm
         self.energyKWh = energyKWh
         self.efficiencyKWhPer100Km = efficiencyKWhPer100Km
         self.cost = cost
         self.hasCost = hasCost
+        self.energyComplete = energyComplete
     }
 
     public static let empty = TripHistoryInsights(
@@ -35,6 +40,7 @@ public struct TripHistoryInsights: Sendable, Equatable {
             TripHistoryEntry(
                 startTimeMs: milliseconds(trip.startTime),
                 completed: trip.endTime != nil,
+                energyComplete: trip.energyComplete,
                 distanceKm: trip.distanceKm,
                 totalKwhUsed: trip.totalKWhUsed,
                 totalKwhRecovered: trip.totalKWhRecovered)
@@ -47,7 +53,8 @@ public struct TripHistoryInsights: Sendable, Equatable {
             energyKWh: summary.energyKwh,
             efficiencyKWhPer100Km: summary.efficiencyKwhPer100Km,
             cost: summary.cost,
-            hasCost: summary.hasCost)
+            hasCost: summary.hasCost,
+            energyComplete: summary.energyComplete)
     }
 
     /// Start of the current calendar month, used as the default reporting period.

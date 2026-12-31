@@ -25,6 +25,50 @@ class HistoryBackupTest {
         assertEquals(HistoryBackup.SIZE_ERROR, error?.message)
     }
 
+    @Test
+    fun productionBatcherStreamsPastFormerWholeFileLimitInBoundedParts() {
+        var partCount = 0
+        var totalBytes = 0L
+        var totalSamples = 0
+        val record = BackupTrip("large-trip", startTimeMs = 1L)
+        val batcher = HistoryBackupBatcher(1L) { part ->
+            val output = java.io.ByteArrayOutputStream()
+            part.writeTo(output)
+            assertTrue(output.size() <= HistoryBackupBatcher.PART_TARGET_BYTES)
+            totalBytes += output.size()
+            totalSamples += part.trips.sumOf { it.samples.size }
+            partCount++
+        }
+        repeat(400_000) { index ->
+            batcher.addTripSample(record, BackupTripSample(timestampMs = index.toLong()))
+        }
+        batcher.flush()
+        assertTrue(partCount > 1)
+        assertTrue(totalBytes > HistoryBackup.MAX_TEXT_BYTES)
+        assertEquals(400_000, totalSamples)
+    }
+
+    @Test
+    fun legacyTripWithoutEnergyCompletenessDefaultsToComplete() {
+        val legacy = HistoryBackup.fromJson(
+            """{"version":1,"trips":[{"id":"old","startTimeMs":1}]}""",
+        )
+        assertEquals(true, legacy.trips.single().toRecord().energyComplete)
+    }
+
+    @Test
+    fun equalProviderTimestampsUseNewestBackupNameFirst() {
+        val ordered = listOf(
+            BackupFileOrder(10L, "voltlink-backup-a"),
+            BackupFileOrder(10L, "voltlink-backup-c"),
+            BackupFileOrder(9L, "voltlink-backup-z"),
+        ).sorted()
+        assertEquals(
+            listOf("voltlink-backup-c", "voltlink-backup-a", "voltlink-backup-z"),
+            ordered.map { it.name },
+        )
+    }
+
     private val start = Instant.parse("2026-10-24T07:30:00Z")
 
     @Test
@@ -49,6 +93,7 @@ class HistoryBackupTest {
         maxPowerKW = 120.0,
         maxRegenKW = -35.0,
         vehicleName = "Mercedes-Benz EQA 250",
+        energyComplete = false,
         samples = listOf(
             TripSample(start, latitude = 52.52, longitude = 13.405, speedKmH = 50.0, powerKW = 20.0, socPct = 78.0),
             TripSample(start.plusSeconds(1), latitude = 52.53, longitude = 13.41, speedKmH = 55.0, powerKW = 22.0, socPct = 77.9),
@@ -89,6 +134,7 @@ class HistoryBackupTest {
         assertEquals("t1", restoredTrip.id)
         assertEquals(42.5, restoredTrip.distanceKm, 1e-9)
         assertEquals(-35.0, restoredTrip.maxRegenKW, 1e-9)
+        assertEquals(false, restoredTrip.energyComplete)
         assertEquals(2, restoredTrip.samples.size)
         assertEquals(52.52, restoredTrip.samples.first().latitude, 1e-9)
 

@@ -75,6 +75,24 @@ final class UDSDiagnosticTroubleCodeTests: XCTestCase {
         XCTAssertNil(scanner.moduleScanNotice)
     }
 
+    func testMode04ClearKeepsModuleFaultMemory() {
+        let connection = ModuleConnection()
+        connection.responses["03"] = "43 01 0A 80\r>"
+        connection.responses["07"] = "47 00\r>"
+        connection.responses["1902FF"] = "59 02 09 0D E6 11 2F\r>"
+        connection.responses["04"] = "44\r>"
+        let scanner = DTCScannerService()
+        scanner.scanDTCs(
+            connection: connection,
+            modules: [DiagnosticModule(name: "Battery", requestHeader: "7E5", responseHeader: "7ED")])
+
+        var clearResult: Bool?
+        scanner.clearDTCs(connection: connection) { clearResult = $0 }
+
+        XCTAssertEqual(clearResult, true)
+        XCTAssertEqual(scanner.scannedCodes.map(\.code), ["P0DE6-11"])
+    }
+
     func testSameCodeFromTwoModulesStaysDistinct() {
         let connection = ModuleConnection()
         connection.responses["03"] = "43 00 00 00 00 00\r>"
@@ -145,11 +163,16 @@ final class UDSDiagnosticTroubleCodeTests: XCTestCase {
 
         XCTAssertEqual(try database.importPack(data: Data(pack.utf8)), 1)
 
-        let imported = database.lookupUDS(saeCode: "p9abc", failureType: 0x00, status: 0x0F, module: "DC charger")
+        let imported = database.lookupUDS(
+            saeCode: "p9abc", failureType: 0x00, status: 0x0F, module: "DC charger", manufacturer: "Mercedes-Benz")
         XCTAssertEqual(imported.code, "P9ABC-00")
         XCTAssertEqual(imported.title, "Imported module fault")
         XCTAssertEqual(imported.possibleFixes, ["Arrange service"])
         XCTAssertEqual(imported.statusDescriptions, ["Test failed", "Failed this operation cycle", "Pending", "Confirmed"])
+
+        let otherManufacturer = database.lookupUDS(
+            saeCode: "P9ABC", failureType: 0, module: "DC charger", manufacturer: "Ford")
+        XCTAssertEqual(otherManufacturer.title, "Manufacturer fault P9ABC-00")
     }
 
     func testCodePackSchemaIsChecked() {

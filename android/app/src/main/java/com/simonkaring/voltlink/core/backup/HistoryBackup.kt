@@ -9,12 +9,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToStream
 import java.io.OutputStream
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
 
 /**
- * One portable JSON document holding everything the history screens can show: trips with their
- * route samples, charging sessions with their curves, and battery-health readings.
+ * A portable JSON document holding a bounded part of the history screens' data.
  *
  * Times are epoch milliseconds and every value stays SI, so a backup written on one device can
  * be restored on another without unit conversion. This is the Android counterpart of the iOS
@@ -60,6 +60,21 @@ data class HistoryBackup(
             encodeDefaults = true
         }
 
+        internal fun encodedBytes(item: BackupTrip): Int =
+            CODEC.encodeToString(BackupTrip.serializer(), item).toByteArray(StandardCharsets.UTF_8).size
+
+        internal fun encodedBytes(item: BackupTripSample): Int =
+            CODEC.encodeToString(BackupTripSample.serializer(), item).toByteArray(StandardCharsets.UTF_8).size
+
+        internal fun encodedBytes(item: BackupChargingSession): Int =
+            CODEC.encodeToString(BackupChargingSession.serializer(), item).toByteArray(StandardCharsets.UTF_8).size
+
+        internal fun encodedBytes(item: BackupChargingSample): Int =
+            CODEC.encodeToString(BackupChargingSample.serializer(), item).toByteArray(StandardCharsets.UTF_8).size
+
+        internal fun encodedBytes(item: BackupBatteryHealth): Int =
+            CODEC.encodeToString(BackupBatteryHealth.serializer(), item).toByteArray(StandardCharsets.UTF_8).size
+
         fun fromJson(text: String): HistoryBackup {
             val backup = CODEC.decodeFromString(serializer(), text)
             require(backup.version in 1..CURRENT_VERSION) {
@@ -87,6 +102,7 @@ data class HistoryBackup(
                     maxPowerKW = trip.maxPowerKW,
                     maxRegenKW = trip.maxRegenKW,
                     vehicleName = trip.vehicleName,
+                    energyComplete = trip.energyComplete,
                     samples = trip.samples.map { it.toBackup() },
                 )
             },
@@ -118,6 +134,108 @@ data class HistoryBackup(
     }
 }
 
+/** Bounded, linear row accumulator. A trip/session may span parts without splitting a sample. */
+class HistoryBackupBatcher(
+    private val exportedAtMs: Long,
+    private val targetBytes: Int = PART_TARGET_BYTES,
+    private val writePart: (HistoryBackup) -> Unit,
+) {
+    companion object {
+        const val PART_TARGET_BYTES = 4 * 1024 * 1024
+        private const val PART_SIZE_ERROR = "A single backup record exceeds the 4 MiB part limit."
+        private const val JSON_OVERHEAD_BYTES = 512
+    }
+
+    private data class TripRows(val record: BackupTrip, val samples: MutableList<BackupTripSample> = mutableListOf())
+    private data class SessionRows(
+        val record: BackupChargingSession,
+        val samples: MutableList<BackupChargingSample> = mutableListOf(),
+    )
+
+    private val trips = linkedMapOf<String, TripRows>()
+    private val sessions = linkedMapOf<String, SessionRows>()
+    private val batteryHealth = mutableListOf<BackupBatteryHealth>()
+    private var estimatedBytes = JSON_OVERHEAD_BYTES
+
+    init {
+        require(targetBytes in JSON_OVERHEAD_BYTES..HistoryBackup.MAX_TEXT_BYTES)
+    }
+
+    fun addTripSample(record: BackupTrip, sample: BackupTripSample) {
+        addTrip(record)
+        val bytes = HistoryBackup.encodedBytes(sample) + 1
+        if (estimatedBytes + bytes > targetBytes) {
+            flush()
+            addTrip(record)
+        }
+        trips.getValue(record.id).samples += sample
+        estimatedBytes += bytes
+    }
+
+    fun addChargingSample(record: BackupChargingSession, sample: BackupChargingSample) {
+        addChargingSession(record)
+        val bytes = HistoryBackup.encodedBytes(sample) + 1
+        if (estimatedBytes + bytes > targetBytes) {
+            flush()
+            addChargingSession(record)
+        }
+        sessions.getValue(record.id).samples += sample
+        estimatedBytes += bytes
+    }
+
+    fun addBatteryHealth(record: BackupBatteryHealth) {
+        val bytes = HistoryBackup.encodedBytes(record) + 1
+        if (estimatedBytes + bytes > targetBytes) flush()
+        batteryHealth += record
+        estimatedBytes += bytes
+    }
+
+    fun addTrip(record: BackupTrip) {
+        if (record.id in trips) return
+        val bytes = HistoryBackup.encodedBytes(record) + 1
+        if (estimatedBytes + bytes > targetBytes) flush()
+        require(estimatedBytes + bytes <= targetBytes) { PART_SIZE_ERROR }
+        trips[record.id] = TripRows(record)
+        estimatedBytes += bytes
+    }
+
+    fun addChargingSession(record: BackupChargingSession) {
+        if (record.id in sessions) return
+        val bytes = HistoryBackup.encodedBytes(record) + 1
+        if (estimatedBytes + bytes > targetBytes) flush()
+        require(estimatedBytes + bytes <= targetBytes) { PART_SIZE_ERROR }
+        sessions[record.id] = SessionRows(record)
+        estimatedBytes += bytes
+    }
+
+    fun flush() {
+        if (trips.isEmpty() && sessions.isEmpty() && batteryHealth.isEmpty()) return
+        val part = HistoryBackup(
+            exportedAtMs = exportedAtMs,
+            trips = trips.values.map { it.record.copy(samples = it.samples) },
+            chargingSessions = sessions.values.map { it.record.copy(samples = it.samples) },
+            batteryHealth = batteryHealth.toList(),
+        )
+        part.writeTo(CountingLimitOutputStream(targetBytes))
+        writePart(part)
+        trips.clear()
+        sessions.clear()
+        batteryHealth.clear()
+        estimatedBytes = JSON_OVERHEAD_BYTES
+    }
+
+    private class CountingLimitOutputStream(private val limit: Int) : OutputStream() {
+        private var count = 0
+        override fun write(value: Int) {
+            check(++count <= limit) { PART_SIZE_ERROR }
+        }
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            count += length
+            check(count <= limit) { PART_SIZE_ERROR }
+        }
+    }
+}
+
 @Serializable
 data class BackupTrip(
     val id: String,
@@ -132,6 +250,7 @@ data class BackupTrip(
     val maxPowerKW: Double = 0.0,
     val maxRegenKW: Double = 0.0,
     val vehicleName: String = "Vehicle",
+    val energyComplete: Boolean? = null,
     val samples: List<BackupTripSample> = emptyList(),
 ) {
     fun toRecord(): TripRecord = TripRecord(
@@ -147,6 +266,7 @@ data class BackupTrip(
         maxPowerKW = maxPowerKW,
         maxRegenKW = maxRegenKW,
         vehicleName = vehicleName,
+        energyComplete = energyComplete ?: true,
     )
 
     fun toSamples(): List<TripSample> = samples.map {

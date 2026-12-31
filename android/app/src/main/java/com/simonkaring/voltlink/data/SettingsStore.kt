@@ -76,15 +76,13 @@ class SettingsStore(context: Context) {
     private val _serviceRemindersEnabled = MutableStateFlow(prefs.getBoolean(KEY_SERVICE_REMINDER, false))
     val serviceRemindersEnabled: StateFlow<Boolean> = _serviceRemindersEnabled.asStateFlow()
 
+    private val _autoTrips = MutableStateFlow(prefs.getBoolean(KEY_AUTO_TRIPS, true))
+    val autoTrips: StateFlow<Boolean> = _autoTrips.asStateFlow()
+
     private val _dashboardLayout = MutableStateFlow(
         DashboardLayout.decode(prefs.getString(KEY_DASHBOARD_LAYOUT, null)),
     )
     val dashboardLayout: StateFlow<DashboardLayout> = _dashboardLayout.asStateFlow()
-
-    private val _carTileLayout = MutableStateFlow(
-        CarTileLayout.decode(prefs.getString(KEY_CAR_LAYOUT, null)),
-    )
-    val carTileLayout: StateFlow<CarTileLayout> = _carTileLayout.asStateFlow()
 
     var lastAdapterAddress: String?
         get() = prefs.getString(KEY_LAST_ADAPTER, null)
@@ -157,14 +155,14 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_SERVICE_REMINDER, enabled).apply()
     }
 
+    fun setAutoTrips(enabled: Boolean) {
+        _autoTrips.value = enabled
+        prefs.edit().putBoolean(KEY_AUTO_TRIPS, enabled).apply()
+    }
+
     fun setDashboardLayout(layout: DashboardLayout) {
         _dashboardLayout.value = layout
         prefs.edit().putString(KEY_DASHBOARD_LAYOUT, layout.encode()).apply()
-    }
-
-    fun setCarTileLayout(layout: CarTileLayout) {
-        _carTileLayout.value = layout
-        prefs.edit().putString(KEY_CAR_LAYOUT, layout.encode()).apply()
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(stored: String?, default: T): T =
@@ -185,8 +183,8 @@ class SettingsStore(context: Context) {
         private const val KEY_ALERT_ADAPTER = "alert_adapter_disconnected"
         private const val KEY_ALERT_FAULTS = "alert_fault_codes"
         private const val KEY_SERVICE_REMINDER = "service_reminder_enabled"
+        private const val KEY_AUTO_TRIPS = "auto_trips_enabled"
         private const val KEY_DASHBOARD_LAYOUT = "dashboard_layout"
-        private const val KEY_CAR_LAYOUT = "car_tile_layout"
         private const val KEY_LAST_ADAPTER = "last_adapter"
     }
 }

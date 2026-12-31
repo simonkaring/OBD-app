@@ -10,7 +10,6 @@ public final class TripTrackingManager {
     public private(set) var currentTrip: TripModel?
     public private(set) var isRecordingTrip: Bool = false
     public private(set) var averageConsumption: Double?
-    private var hasCompleteEnergyData = true
     public private(set) var demoTrips: [TripModel] = []
     public private(set) var persistenceError: String?
     public private(set) var isDemoMode = false
@@ -97,7 +96,6 @@ public final class TripTrackingManager {
         self.currentTrip = trip
         self.isRecordingTrip = true
         self.averageConsumption = nil
-        self.hasCompleteEnergyData = true
         self.lastSampleTime = nil
         self.lastGPSDistanceMeters = 0
         self.gpsWasUnavailable = false
@@ -106,6 +104,7 @@ public final class TripTrackingManager {
         resetStationaryTimer()
         if !isDemoMode { locationManager.startTracking() }
         context?.insert(trip)
+        if context != nil { UserDefaults.standard.set(trip.id.uuidString, forKey: Self.checkpointKey) }
         save()
         Haptics.impact()
     }
@@ -127,6 +126,7 @@ public final class TripTrackingManager {
         if isDemoMode { demoTrips.insert(trip, at: 0) }
 
         self.currentTrip = nil
+        if context != nil { UserDefaults.standard.removeObject(forKey: Self.checkpointKey) }
         self.isRecordingTrip = false
         self.averageConsumption = nil
         self.lastSampleTime = nil
@@ -220,6 +220,9 @@ public final class TripTrackingManager {
             context?.rollback()
             return
         }
+        if UserDefaults.standard.string(forKey: Self.checkpointKey) == tripID.uuidString {
+            UserDefaults.standard.removeObject(forKey: Self.checkpointKey)
+        }
         NotificationCenter.default.post(name: Notification.Name("DeleteTripNotification"), object: tripID)
     }
 
@@ -238,7 +241,11 @@ public final class TripTrackingManager {
                 for trip in allTrips {
                     context.delete(trip)
                 }
-                if !save() { context.rollback() }
+                if save() {
+                    UserDefaults.standard.removeObject(forKey: Self.checkpointKey)
+                } else {
+                    context.rollback()
+                }
             } catch {
                 persistenceError = "Could not load trips for deletion: \(error.localizedDescription)"
             }
@@ -250,8 +257,30 @@ public final class TripTrackingManager {
     /// never automatic, so a short stop (e.g. a fuel/charging break) doesn't silently vanish.
     public func canMerge(_ newer: TripModel, into older: TripModel) -> Bool {
         guard let olderEnd = older.endTime, newer.endTime != nil, newer.id != older.id else { return false }
+        guard newer.vehicleName == older.vehicleName else { return false }
         let gap = newer.startTime.timeIntervalSince(olderEnd)
         return gap >= 0 && gap <= Self.mergeWindow
+    }
+
+    private static let checkpointKey = "localActiveTripCheckpointID"
+
+    /// Recover only this installation's checkpoint, never arbitrary open CloudKit rows.
+    func recoverInterruptedTrip() {
+        guard let rawID = UserDefaults.standard.string(forKey: Self.checkpointKey),
+            let id = UUID(uuidString: rawID), let context
+        else { return }
+        let rows: [TripModel]
+        do {
+            rows = try context.fetch(FetchDescriptor<TripModel>(predicate: #Predicate { $0.id == id }))
+        } catch {
+            persistenceError = "Could not recover trip: \(error.localizedDescription)"
+            return
+        }
+        guard let trip = rows.first, trip.endTime == nil else { return }
+        trip.endTime = max(trip.samplePoints.map(\.timestamp).max() ?? trip.startTime, trip.startTime)
+        trip.energyComplete = false
+        trip.averageSpeedKmH = trip.computedAverageSpeedKmH
+        if save() { UserDefaults.standard.removeObject(forKey: Self.checkpointKey) }
     }
 
     public func merge(_ newer: TripModel, into older: TripModel) {
@@ -287,6 +316,7 @@ public final class TripTrackingManager {
             }
             older.distanceKm += newer.distanceKm
             older.totalKWhUsed += newer.totalKWhUsed
+            older.energyComplete = older.energyComplete && newer.energyComplete
             if let olderRecovered = older.totalKWhRecovered, let newerRecovered = newer.totalKWhRecovered {
                 older.totalKWhRecovered = olderRecovered + newerRecovered
             } else {
@@ -411,7 +441,7 @@ public final class TripTrackingManager {
                 distanceKm: trip.distanceKm,
                 kWhUsed: trip.totalKWhUsed,
                 kWhRecovered: trip.totalKWhRecovered ?? 0,
-                energyComplete: hasCompleteEnergyData,
+                energyComplete: trip.energyComplete,
                 intervalSeconds: interval,
                 speedKmH: telemetry.speedKmH,
                 powerKW: telemetry.powerKW,
@@ -419,15 +449,16 @@ public final class TripTrackingManager {
                 hasFreshPower: telemetry.hasFreshPower,
                 hasPowerData: hasPowerData,
                 isCharging: telemetry.isCharging)
-            hasCompleteEnergyData = progress.energyComplete
+            trip.energyComplete = progress.energyComplete
             fallbackDistanceKm = progress.distanceKm
             if isDemoMode { trip.distanceKm = progress.distanceKm }
             trip.totalKWhUsed = progress.kWhUsed
             trip.totalKWhRecovered = progress.kWhRecovered
         }
         lastSampleTime = now
+        let location = isDemoMode ? nil : locationManager.freshLocation(at: now)
         if !isDemoMode {
-            if hasFreshGPS(at: now) {
+            if location != nil {
                 let gpsDistance = locationManager.totalDistanceMeters
                 if gpsWasUnavailable {
                     // The first recovered GPS total spans the same gap already estimated from
@@ -443,7 +474,7 @@ public final class TripTrackingManager {
                 if let fallbackDistanceKm { trip.distanceKm = fallbackDistanceKm }
             }
         }
-        averageConsumption = hasCompleteEnergyData && hasPowerData && trip.distanceKm > 0.1 ? trip.efficiencyKWhPer100Km : nil
+        averageConsumption = trip.energyComplete && hasPowerData && trip.distanceKm > 0.1 ? trip.efficiencyKWhPer100Km : nil
         trip.endSocPct = telemetry.stateOfChargePct
         trip.maxPowerKW = max(trip.maxPowerKW, telemetry.powerKW)
         trip.maxRegenKW = min(trip.maxRegenKW, telemetry.powerKW)
@@ -458,7 +489,7 @@ public final class TripTrackingManager {
         // SwiftData schema change), so (0, 0) stays the "no fix" sentinel — but only write
         // it when there genuinely is no usable fix, and let `hasValidCoordinate` /
         // `routeSamples` filter those points out of the map.
-        let coordinate = isDemoMode ? nil : locationManager.currentLocation?.coordinate
+        let coordinate = location?.coordinate
         let hasFix =
             coordinate.map { (-90...90).contains($0.latitude) && (-180...180).contains($0.longitude) && !($0.latitude == 0 && $0.longitude == 0) } ?? false
         let lat = hasFix ? coordinate!.latitude : 0.0
@@ -479,11 +510,6 @@ public final class TripTrackingManager {
             trip.samples?.append(sample)
         }
         trimStoredSamples(on: trip)
-    }
-
-    private func hasFreshGPS(at date: Date) -> Bool {
-        guard let location = locationManager.currentLocation else { return false }
-        return abs(date.timeIntervalSince(location.timestamp)) <= 15
     }
 
     /// Keeps a very long recording bounded. Totals were integrated as the points arrived,

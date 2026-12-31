@@ -28,8 +28,11 @@ class TripTrackerTest {
         val savedTrips = mutableListOf<Pair<TripRecord, List<TripSample>>>()
         var failWrites = false
         var progressDelayMs = 0L
+        var writeDelayMs = 0L
+        var deleteCalls = 0
 
         override suspend fun saveTrip(trip: TripRecord, samples: List<TripSample>) {
+            kotlinx.coroutines.delay(writeDelayMs)
             check(!failWrites) { "disk full" }
             savedTrips.removeAll { it.first.id == trip.id }
             savedTrips += trip to samples
@@ -49,6 +52,7 @@ class TripTrackerTest {
         }
 
         override suspend fun deleteTrip(id: String) {
+            deleteCalls++
             savedTrips.removeAll { it.first.id == id }
             _trips.value = _trips.value.filterNot { it.id == id }
         }
@@ -103,6 +107,11 @@ class TripTrackerTest {
         recorder.stop(75.0)
         testScheduler.runCurrent()
         assertNotNull(recorder.state.value.error)
+        val failedTripId = fakeStore.savedTrips.single().first.id
+        recorder.deleteTrip(failedTripId)
+        recorder.clearAll()
+        testScheduler.runCurrent()
+        assertEquals(0, fakeStore.deleteCalls)
         fakeStore.failWrites = false
         recorder.retrySaving()
         testScheduler.runCurrent()
@@ -209,5 +218,36 @@ class TripTrackerTest {
 
         assertFalse(tracker.state.value.isRecording)
         assertTrue(fakeStore.savedTrips.isEmpty())
+    }
+
+    @Test
+    fun deleteIsIgnoredForActiveAndPendingTripWrites() = testScope.runTest {
+        val recorder = TripTracker(testScope, fakeStore)
+        recorder.start(80.0, "EQA")
+        val activeId = recorder.state.value.current!!.id
+        recorder.deleteTrip(activeId)
+        assertEquals(0, fakeStore.deleteCalls)
+
+        fakeStore.writeDelayMs = 1_000
+        recorder.stop(79.0)
+        assertTrue(fakeStore.savedTrips.isEmpty())
+        recorder.deleteTrip(activeId)
+        testScheduler.runCurrent()
+        assertEquals(0, fakeStore.deleteCalls)
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, fakeStore.deleteCalls)
+    }
+
+    @Test
+    fun tripStoresIncompleteEnergyFlag() = testScope.runTest {
+        var now = Instant.parse("2026-10-25T10:00:00Z")
+        val recorder = TripTracker(testScope, fakeStore) { now }
+        recorder.start(80.0, "EQA")
+        recorder.process(TelemetrySnapshot(speedKmH = 20.0), "EQA", hasPowerData = false)
+        now = now.plusSeconds(10)
+        recorder.process(TelemetrySnapshot(speedKmH = 20.0), "EQA", hasPowerData = false)
+        recorder.stop(79.0)
+        testScheduler.advanceUntilIdle()
+        assertFalse(fakeStore.savedTrips.single().first.energyComplete)
     }
 }

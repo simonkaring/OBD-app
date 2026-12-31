@@ -129,6 +129,8 @@ public final class AppEnvironment: ObservableObject {
         // trips/sessions show up in the UI without a second context to reconcile.
         tTracker.modelContext = self.modelContainer.mainContext
         cTracker.modelContext = self.modelContainer.mainContext
+        tTracker.recoverInterruptedTrip()
+        cTracker.recoverInterruptedSession()
         refreshLastTripSummary()
         tTracker.onTripFinished = { [weak self, weak vData, weak tTracker] in
             guard let self, let vData, let tTracker else { return }
@@ -202,7 +204,8 @@ public final class AppEnvironment: ObservableObject {
 
         // Only warn about a dropped adapter while a trip is actually being recorded;
         // disconnects while idle are expected and already shown by the banner.
-        vData.onUnexpectedDisconnect = { [weak tTracker] in
+        vData.onUnexpectedDisconnect = { [weak tTracker, weak cTracker] in
+            cTracker?.connectionDidDisconnect()
             guard tTracker?.currentTrip != nil else { return }
             #if os(iOS)
             NotificationService.shared.notifyAdapterDisconnected()
@@ -265,7 +268,7 @@ public final class AppEnvironment: ObservableObject {
         return LastTripSummary(
             distanceKm: trip.distanceKm > 0 ? trip.distanceKm : 0,
             duration: elapsed.isFinite ? elapsed : 0,
-            consumptionKWhPer100Km: plausibleConsumption(trip))
+            consumptionKWhPer100Km: trip.energyComplete ? plausibleConsumption(trip) : nil)
     }
 
     /// Zero energy means the trip had no power data, not a free drive: never show 0.

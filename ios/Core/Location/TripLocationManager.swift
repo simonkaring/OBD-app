@@ -115,6 +115,16 @@ public final class TripLocationManager: NSObject, ObservableObject, CLLocationMa
             && abs(location.timestamp.timeIntervalSinceNow) <= Self.maximumLocationAge
     }
 
+    static func isFresh(_ timestamp: Date, at now: Date) -> Bool {
+        let age = now.timeIntervalSince(timestamp)
+        return age >= 0 && age <= maximumLocationAge
+    }
+
+    func freshLocation(at now: Date) -> CLLocation? {
+        guard let currentLocation, Self.isFresh(currentLocation.timestamp, at: now) else { return nil }
+        return currentLocation
+    }
+
     private func updateBackgroundLocationSettings() {
         #if os(iOS)
         let allowsBackground = authorizationStatus == .authorizedAlways && tripTrackingRequested

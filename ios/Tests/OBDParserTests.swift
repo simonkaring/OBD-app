@@ -218,12 +218,10 @@ final class OBDParserTests: XCTestCase {
     }
 
     func testDTCScannerMergesCodesFromAllRespondingECUs() {
-        let scanner = DTCScannerService()
         // 7E8 replies "no codes"; 7E9 reports DTC 0A80 — the merge must not let 7E8's
         // empty reply hide 7E9's code.
         let raw = "7E8 02 43 00\r\n7E9 04 43 01 0A 80\r\n>"
-        let codes = scanner.parseDTCResponse(raw, serviceByte: 0x43)
-        XCTAssertEqual(codes.map(\.code), ["P0A80"])
+        XCTAssertEqual(DTCScannerService.validatedCodes(raw, serviceByte: 0x43), ["P0A80"])
     }
 
     /// A Consecutive Frame arriving with the wrong sequence nibble now invalidates that
@@ -517,29 +515,29 @@ final class OBDParserTests: XCTestCase {
     }
 
     func testDTCScannerSingleFrameDecodesCorrectCode() {
-        let scanner = DTCScannerService()
         // 43 (Mode 03 response) 01 (count = 1) 0A 80 (DTC bytes) 00 00 (padding)
         let raw = "43 01 0A 80 00 00\r\n>"
-        let codes = scanner.parseDTCResponse(raw, serviceByte: 0x43)
-        XCTAssertEqual(codes.map(\.code), ["P0A80"])
+        XCTAssertEqual(DTCScannerService.validatedCodes(raw, serviceByte: 0x43), ["P0A80"])
     }
 
     func testDTCScannerNoCodesReturnsEmpty() {
-        let scanner = DTCScannerService()
         let raw = "43 00 00 00 00 00\r\n>"
-        let codes = scanner.parseDTCResponse(raw, serviceByte: 0x43)
-        XCTAssertTrue(codes.isEmpty)
+        XCTAssertEqual(DTCScannerService.validatedCodes(raw, serviceByte: 0x43), [])
     }
 
     func testDTCScannerMultiFrameDecodesAllCodes() {
-        let scanner = DTCScannerService()
         // First Frame: 43 04 01 43 01 33  (service=43, count=4, DTC1=0143, DTC2 starts 01/33...)
         // Consecutive Frame continues the byte stream: 02 47 03 01 00 00 00
         // 6 FF bytes + 7 CF bytes = 13 (0x0D), not 14.
         let raw = "7E8 10 0D 43 04 01 43 01 33\r\n7E8 21 02 47 03 01 00 00 00\r\n>"
-        let codes = scanner.parseDTCResponse(raw, serviceByte: 0x43)
-        XCTAssertEqual(codes.count, 4)
-        XCTAssertEqual(codes.map(\.code), ["P0143", "P0133", "P0247", "P0301"])
+        XCTAssertEqual(DTCScannerService.validatedCodes(raw, serviceByte: 0x43), ["P0143", "P0133", "P0247", "P0301"])
+    }
+
+    func testValidatedCodesDistinguishFailureFromCleanScan() {
+        XCTAssertNil(DTCScannerService.validatedCodes("NO DATA\r>", serviceByte: 0x43))
+        XCTAssertNil(DTCScannerService.validatedCodes("47 01\r>", serviceByte: 0x47))
+        XCTAssertEqual(DTCScannerService.validatedCodes("43 00\r>", serviceByte: 0x43), [])
+        XCTAssertEqual(DTCScannerService.validatedCodes("43 01 7F 03\r>", serviceByte: 0x43), ["C3F03"])
     }
 
     /// The raw Mode 04 reply carries the `>` prompt and CAN header, so the odd-length hex
@@ -643,10 +641,8 @@ final class OBDParserTests: XCTestCase {
     }
 
     func testDTCScannerModePendingCodes() {
-        let scanner = DTCScannerService()
         let raw = "47 01 0A 80\r\n>"
-        let codes = scanner.parseDTCResponse(raw, serviceByte: 0x47)
-        XCTAssertEqual(codes.map(\.code), ["P0A80"])
+        XCTAssertEqual(DTCScannerService.validatedCodes(raw, serviceByte: 0x47), ["P0A80"])
     }
 
     // MARK: - ABRP community profiles

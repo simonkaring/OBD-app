@@ -67,12 +67,12 @@ class ChargingTracker(
     private var lastSampleAt: Instant? = null
     private var lastChargingAt: Instant? = null
     private var chargedKWh = 0.0
-    private var targetReachedNotified = false
     /** First charging observation while waiting for the confirmation window. */
     private var pendingChargeStart: Pair<Instant, Double>? = null
     private var lastSaveAt: Instant? = null
     private val writes = Mutex()
     private val unsaved = mutableMapOf<String, ChargingSessionRecord>()
+    private val pendingWrites = mutableMapOf<String, Int>()
 
     fun updateCapacity(kWh: Double) {
         if (kWh > 0) capacityKWh = kWh
@@ -114,17 +114,12 @@ class ChargingTracker(
                 capacityKWh = capacityKWh,
                 observedCurve = _state.value.current?.samples.orEmpty().map { ChargingCurveSample(it.socPct, it.powerKW) },
             )
-            val reached = snapshot.stateOfChargePct >= targetPercent - 0.01
+            val reached = _state.value.current != null && snapshot.stateOfChargePct >= targetPercent - 0.01
             _state.value = _state.value.copy(
                 isCharging = true,
                 secondsToTarget = seconds,
                 targetPercent = targetPercent,
-                lastCompletedTargetReached = if (reached && !targetReachedNotified) {
-                    targetReachedNotified = true
-                    true
-                } else {
-                    _state.value.lastCompletedTargetReached
-                },
+                lastCompletedTargetReached = reached || _state.value.lastCompletedTargetReached,
             )
         } else {
             pendingChargeStart = null
@@ -148,12 +143,19 @@ class ChargingTracker(
     }
 
     fun deleteSession(id: String) {
-        scope.launch { store.deleteChargingSession(id) }
+        if (_state.value.current?.id == id || id in pendingWrites || unsaved.containsKey(id)) return
+        scope.launch {
+            writes.withLock {
+                if (_state.value.current?.id != id && id !in pendingWrites && !unsaved.containsKey(id)) {
+                    store.deleteChargingSession(id)
+                }
+            }
+        }
     }
 
     private fun startSession(snapshot: TelemetrySnapshot, startedAt: Instant, startSocPct: Double, now: Instant) {
         chargedKWh = 0.0
-        targetReachedNotified = false
+        _state.value = _state.value.copy(lastCompletedTargetReached = false)
         lastSampleAt = null
         // Integration starts at the backdated first observation so the confirmation window's
         // energy is included in the first update.
@@ -268,6 +270,7 @@ class ChargingTracker(
     }
 
     private fun saveSession(session: ChargingSessionRecord, finished: Boolean) {
+        pendingWrites[session.id] = (pendingWrites[session.id] ?: 0) + 1
         scope.launch {
             writes.withLock {
                 try {
@@ -278,11 +281,18 @@ class ChargingTracker(
                     if (finished) unsaved[session.id] = session
                     _state.value = _state.value.copy(error = "Charging history could not be saved: ${e.message}")
                     return@launch
+                } finally {
+                    finishPendingWrite(session.id)
                 }
                 unsaved.remove(session.id)
                 if (unsaved.isEmpty()) _state.value = _state.value.copy(error = null)
                 if (finished) onSessionFinished?.invoke(session)
             }
         }
+    }
+
+    private fun finishPendingWrite(id: String) {
+        val remaining = (pendingWrites[id] ?: 1) - 1
+        if (remaining == 0) pendingWrites.remove(id) else pendingWrites[id] = remaining
     }
 }

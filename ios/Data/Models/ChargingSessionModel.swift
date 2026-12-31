@@ -6,6 +6,8 @@ public final class ChargingSessionModel {
     public var id: UUID = UUID()
     public var startTime: Date = Date()
     public var endTime: Date?
+    public var interrupted: Bool = false
+    public var lastReadingAt: Date?
     public var startSocPct: Double = 0
     public var endSocPct: Double = 0
     public var totalKWhDelivered: Double = 0

@@ -94,13 +94,20 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
   points. Confirmed charges save under the same ID every 30 seconds, with an end time
   at the last measured reading. A disconnect closes the session. After process loss
   the last successful save appears in history, and a new charge records separately.
+- Target-reached alerts are emitted only after the charging confirmation window and once
+  per confirmed session. Charging history deletes are refused while a session is active,
+  being saved or retained for retry.
 - `TripTracker.stop` clears the live trip before the asynchronous save, so a new start or
-  auto-start is not blocked while history is still writing. Failed final writes stay in
-  memory for retry on the trip or charging screen until the process exits.
+  auto-start is not blocked while history is still writing. Deletes are refused while the
+  selected trip is active, checkpointing or awaiting a retry, so a queued write cannot restore
+  a row the user just removed. Failed final writes stay in memory for retry on the trip or
+  charging screen until the process exits.
 - `TripTracker` integrates distance and energy through `core/telemetry/TripMath`, which
   ignores a reading whose freshness stamp is older than 15 s. The auto-start, stationary and
   countdown rules also live in the Rust core (`trip_session`): an unarmed countdown does not
-  start on a stale speed reading, while an armed one keeps running and closes the trip.
+  start on a stale speed reading, while an armed one keeps running and closes the trip. The
+  auto-trip preference is loaded from Settings before telemetry observation begins; trips with
+  incomplete power coverage retain that flag and do not display energy-derived efficiency.
 - Trip rows are written when the recording stops; while it runs, a save every 30 s appends
   only the samples recorded since the previous one (`HistoryStore.saveTripProgress`). Past
   four hours the in-memory route is thinned by half so the export keeps the whole drive, and
@@ -122,9 +129,14 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
 - Recorded history stays on the device: the manifest sets
   `android:allowBackup="false"`, so Android Auto Backup cannot copy the SQLite database
   and its GPS samples off-device. The only way history leaves is the opt-in folder
-  mirror, which writes a timestamped `HistoryBackup` JSON, deletes a half-written
-  document before reporting the failure, restores from the newest file that parses, and
-  enforces the same 32 MiB limit on write and restore. Restore checks existing rows
+  mirror, which streams a consistent database snapshot into 4 MiB `HistoryBackup` JSON
+  parts and publishes a completion marker only after the whole set is written. Partial
+  sets are deleted on failure and ignored on restore. The newest complete set is validated
+  before one incremental SQLite transaction applies its parts; any read or row failure
+  rolls the whole restore back. Legacy single-file and earlier split backups remain
+  readable. Providers without modification times use the filename timestamp, with the
+  filename as a tie-break. Replacing or disabling the destination releases its folder
+  grant, and grant failures are shown in Settings. Restore checks existing rows
   inside a single database transaction, inserts only missing records, and refreshes
   the history lists once after the transaction succeeds.
 

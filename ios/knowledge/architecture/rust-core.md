@@ -24,6 +24,14 @@ Call Rust through `RustCore` (`Core/OBD/RustCore.swift`): the generated free fun
 share names with members such as `ISO15765Parser.hexBytes`, which would shadow them, and
 use UniFFI's own value types.
 
+## Trip energy
+
+SwiftData stores `TripModel.energyComplete` from the trip integrator. Existing
+recordings default to true because older stores did not record gaps. A completed
+trip with missing power still counts toward monthly distance and trip count.
+Rust marks that month's energy incomplete and the Log hides energy, efficiency
+and estimated cost. The shared `trip_history_insights.json` cases cover this rule.
+
 ## Rollout
 
 Modules move one at a time:

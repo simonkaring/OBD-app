@@ -352,6 +352,7 @@ struct ChargingPowerSnapshot {
 
 #[derive(Deserialize)]
 struct TripHistoryEntryCase {
+    energy_complete: Option<bool>,
     start_time_ms: i64,
     completed: bool,
     distance_km: f64,
@@ -361,6 +362,7 @@ struct TripHistoryEntryCase {
 
 #[derive(Deserialize)]
 struct TripHistoryExpected {
+    energy_complete: Option<bool>,
     trip_count: u32,
     distance_km: f64,
     energy_kwh: f64,
@@ -387,6 +389,7 @@ fn trip_history_insights() {
             .map(|trip| TripHistoryEntry {
                 start_time_ms: trip.start_time_ms,
                 completed: trip.completed,
+                energy_complete: trip.energy_complete.unwrap_or(true),
                 distance_km: trip.distance_km,
                 total_kwh_used: trip.total_kwh_used,
                 total_kwh_recovered: trip.total_kwh_recovered,
@@ -394,6 +397,14 @@ fn trip_history_insights() {
             .collect();
         let actual = trip_history_summarize(trips, case.since_ms, case.price_per_kwh);
         assert_eq!(actual.trip_count, case.expected.trip_count, "{}", case.name);
+        assert_eq!(
+            actual.energy_complete,
+            case.expected
+                .energy_complete
+                .unwrap_or(case.expected.trip_count > 0),
+            "{}",
+            case.name
+        );
         assert_eq!(actual.has_cost, case.expected.has_cost, "{}", case.name);
         assert_close(
             Some(actual.distance_km),

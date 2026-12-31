@@ -43,6 +43,10 @@ sources:
    curve (`ChargingSampleModel`, schema V2). `liveEnergyKWh` mirrors the active
    session's total so the Charging tab's average power uses the same integration
    that the Log persists, rather than a second kWh counter.
+   The installation stores the active session ID locally as a recovery
+   checkpoint. On launch it closes only that exact row, leaving unrelated open
+   CloudKit records from other devices untouched. An adapter disconnect closes
+   the active session with its last valid raw SOC.
 
 # Curve capture
 

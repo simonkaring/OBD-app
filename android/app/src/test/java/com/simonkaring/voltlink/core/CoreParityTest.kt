@@ -421,6 +421,7 @@ class CoreParityTest {
             startSocPct = 80.0,
             totalKWhUsed = case.dbl("total_kwh_used"),
             totalKWhRecovered = case.optionalDbl("total_kwh_recovered"),
+            energyComplete = case["energy_complete"]?.jsonPrimitive?.boolean ?: true,
         )
     }
 
@@ -436,6 +437,7 @@ class CoreParityTest {
             val expected = case.getValue("expected").jsonObject
             val label = "app: ${case.name()}"
             assertEquals(label, expected.getValue("trip_count").jsonPrimitive.int, actual.tripCount)
+            assertEquals(label, expected["energy_complete"]?.jsonPrimitive?.boolean ?: (actual.tripCount > 0), actual.energyComplete)
             assertEquals(label, expected.getValue("has_cost").jsonPrimitive.boolean, actual.hasCost)
             assertEquals(label, expected.dbl("distance_km"), actual.distanceKm, 1e-9)
             assertEquals(label, expected.dbl("energy_kwh"), actual.energyKWh, 1e-9)

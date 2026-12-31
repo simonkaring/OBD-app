@@ -102,6 +102,68 @@ final class TripPersistenceTests: XCTestCase {
         tracker.clearAllTrips()
         XCTAssertFalse(tracker.locationManager.tripTrackingRequested)
     }
+
+    @MainActor
+    func testInterruptedRecoveryClosesOnlyThisDeviceCheckpoints() throws {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let tripTracker = TripTrackingManager()
+        tripTracker.modelContext = context
+        tripTracker.startTrip(startSoc: 72, vehicleName: "Local vehicle")
+        let localTrip = try XCTUnwrap(tripTracker.currentTrip)
+        let lastTripPoint = localTrip.startTime.addingTimeInterval(30)
+        localTrip.samples = [TelemetryPointModel(timestamp: lastTripPoint)]
+        let otherDeviceTrip = TripModel(startSocPct: 60, vehicleName: "Other vehicle")
+        context.insert(otherDeviceTrip)
+
+        let chargeTracker = ChargingTrackingManager()
+        chargeTracker.modelContext = context
+        chargeTracker.startSession(startSoc: 31)
+        let localSession = try XCTUnwrap(chargeTracker.currentSession)
+        localSession.lastReadingAt = localSession.startTime.addingTimeInterval(120)
+        let otherDeviceSession = ChargingSessionModel(startSocPct: 44)
+        context.insert(otherDeviceSession)
+        try context.save()
+
+        let recoveredTrips = TripTrackingManager()
+        recoveredTrips.modelContext = context
+        recoveredTrips.recoverInterruptedTrip()
+        let recoveredCharges = ChargingTrackingManager()
+        recoveredCharges.modelContext = context
+        recoveredCharges.recoverInterruptedSession()
+
+        XCTAssertEqual(localTrip.endTime, lastTripPoint)
+        XCTAssertFalse(localTrip.energyComplete)
+        XCTAssertEqual(localSession.endTime, localSession.lastReadingAt)
+        XCTAssertTrue(localSession.interrupted)
+        XCTAssertNil(otherDeviceTrip.endTime)
+        XCTAssertNil(otherDeviceSession.endTime)
+    }
+
+    @MainActor
+    func testDisconnectClosesChargingAtLastValidSOC() throws {
+        let env = AppEnvironment(modelContainer: container)
+        let tracker = env.chargingTracker
+        tracker.startSession(startSoc: 38, startedAt: .now.addingTimeInterval(-120))
+        var snapshot = TelemetrySnapshot()
+        snapshot.stateOfChargePct = 41
+        snapshot.socUpdatedAt = .now
+        snapshot.isCharging = true
+        snapshot.chargePowerKW = 8
+        let lastReading = Date()
+        tracker.processTelemetrySnapshot(snapshot, now: lastReading)
+        snapshot.isCharging = false
+        snapshot.stateOfChargePct = 0
+        snapshot.socUpdatedAt = nil
+        tracker.processTelemetrySnapshot(snapshot)
+
+        env.vehicleData.obdConnectionStateDidChange(.disconnected)
+
+        XCTAssertNil(tracker.currentSession)
+        let saved = try XCTUnwrap(ModelContext(container).fetch(FetchDescriptor<ChargingSessionModel>()).first)
+        XCTAssertEqual(saved.endSocPct, 41)
+        XCTAssertEqual(saved.endTime, lastReading)
+    }
     private var storeDirectory: URL!
     private var container: ModelContainer!
 

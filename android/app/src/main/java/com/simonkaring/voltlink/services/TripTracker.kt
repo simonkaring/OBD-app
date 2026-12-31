@@ -49,7 +49,6 @@ class TripTracker(
     private var samples = mutableListOf<TripSample>()
     private var stationaryJob: Job? = null
     private var stationarySince: Instant? = null
-    private var hasCompleteEnergyData = true
     private var speedTotal = 0.0
     private var speedCount = 0
 
@@ -61,6 +60,7 @@ class TripTracker(
 
     private var progressSave: Job? = null
     private val unsaved = mutableMapOf<String, TripRecord>()
+    private val pendingFinishedWrites = mutableSetOf<String>()
 
     val history: StateFlow<List<TripRecord>> get() = store.trips
 
@@ -96,7 +96,6 @@ class TripTracker(
         lastSampleTime = null
         lastStoredSampleAt = null
         lastSaveAt = trip.startTime
-        hasCompleteEnergyData = true
         speedTotal = 0.0
         speedCount = 0
         resetStationary()
@@ -124,11 +123,12 @@ class TripTracker(
     }
 
     private fun saveFinished(trip: TripRecord) {
+        if (!pendingFinishedWrites.add(trip.id)) return
         val checkpoint = progressSave
         scope.launch {
             // A delayed checkpoint must never replace a completed trip.
-            checkpoint?.join()
             try {
+                checkpoint?.join()
                 store.saveTrip(trip)
                 unsaved.remove(trip.id)
                 if (unsaved.isEmpty()) _state.value = _state.value.copy(error = null)
@@ -137,6 +137,8 @@ class TripTracker(
             } catch (e: Exception) {
                 unsaved[trip.id] = trip
                 _state.value = _state.value.copy(error = "Trip history could not be saved: ${e.message}")
+            } finally {
+                pendingFinishedWrites.remove(trip.id)
             }
         }
     }
@@ -146,11 +148,16 @@ class TripTracker(
         if (!isDemoMode) _state.value.current?.let { persist(it, clock()) }
     }
 
-    fun deleteTrip(id: String) {
+    fun deleteTrip(id: String): Boolean {
+        if (_state.value.current?.id == id || id in pendingFinishedWrites || id in unsaved) return false
         scope.launch { store.deleteTrip(id) }
+        return true
     }
 
     fun clearAll() {
+        if (_state.value.current != null || progressSave?.isActive == true ||
+            pendingFinishedWrites.isNotEmpty() || unsaved.isNotEmpty()
+        ) return
         scope.launch { store.clearAllTrips() }
     }
 
@@ -217,13 +224,13 @@ class TripTracker(
         lastSampleTime = now
 
         val progress = if (interval == null) {
-            TripMath.Progress(trip.distanceKm, trip.totalKWhUsed, trip.totalKWhRecovered ?: 0.0, hasCompleteEnergyData)
+            TripMath.Progress(trip.distanceKm, trip.totalKWhUsed, trip.totalKWhRecovered ?: 0.0, trip.energyComplete)
         } else {
             TripMath.advance(
                 distanceKm = trip.distanceKm,
                 kWhUsed = trip.totalKWhUsed,
                 kWhRecovered = trip.totalKWhRecovered ?: 0.0,
-                energyComplete = hasCompleteEnergyData,
+                energyComplete = trip.energyComplete,
                 intervalSeconds = interval,
                 speedKmH = snapshot.speedKmH,
                 powerKW = snapshot.powerKW,
@@ -233,7 +240,6 @@ class TripTracker(
                 isCharging = snapshot.isCharging,
             )
         }
-        hasCompleteEnergyData = progress.energyComplete
 
         val sampleDue = lastStoredSampleAt == null || Duration.between(lastStoredSampleAt, now).seconds >= 1
         if (sampleDue && snapshot.speedKmH.isFinite()) {
@@ -249,8 +255,9 @@ class TripTracker(
             maxPowerKW = maxOf(trip.maxPowerKW, snapshot.powerKW),
             maxRegenKW = minOf(trip.maxRegenKW, snapshot.powerKW),
             averageSpeedKmH = avgSpeed,
+            energyComplete = progress.energyComplete,
         )
-        val consumption = if (hasCompleteEnergyData && hasPowerData && updated.distanceKm > 0.1) {
+        val consumption = if (updated.energyComplete && hasPowerData && updated.distanceKm > 0.1) {
             updated.efficiencyKWhPer100Km
         } else {
             null

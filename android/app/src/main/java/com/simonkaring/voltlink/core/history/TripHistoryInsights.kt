@@ -21,6 +21,7 @@ data class TripHistoryInsights(
     val efficiencyKWhPer100Km: Double = 0.0,
     val cost: Double = 0.0,
     val hasCost: Boolean = false,
+    val energyComplete: Boolean = false,
 ) {
     companion object {
         val empty = TripHistoryInsights()
@@ -39,6 +40,7 @@ data class TripHistoryInsights(
                 TripHistoryEntry(
                     startTimeMs = trip.startTime.toEpochMilli(),
                     completed = trip.endTime != null,
+                    energyComplete = trip.energyComplete,
                     distanceKm = trip.distanceKm,
                     totalKwhUsed = trip.totalKWhUsed,
                     totalKwhRecovered = trip.totalKWhRecovered,
@@ -52,6 +54,7 @@ data class TripHistoryInsights(
                 efficiencyKWhPer100Km = summary.efficiencyKwhPer100Km,
                 cost = summary.cost,
                 hasCost = summary.hasCost,
+                energyComplete = summary.energyComplete,
             )
         }
 

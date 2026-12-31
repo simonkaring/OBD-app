@@ -835,24 +835,20 @@ public final class VehicleDataManager: OBDConnectionDelegate {
 
     public func obdConnectionStateDidChange(_ state: BLEConnectionState) {
         self.connectionState = state
-        if case .ready = state {
+        switch state {
+        case .ready:
             initializeProfile()
-        } else if case .disconnected = state {
+        case .disconnected, .error:
             stopPolling()
             unroutableCommands.removeAll()
             adapterNotice = nil
+            // Finish recording before empty snapshots reach the charge-stop threshold.
+            onUnexpectedDisconnect?()
             publishTelemetry(TelemetrySnapshot())
             chargingEstimator.reset()
             resetTelemetryValidity()
-            onUnexpectedDisconnect?()
-        } else if case .error = state {
-            stopPolling()
-            unroutableCommands.removeAll()
-            adapterNotice = nil
-            publishTelemetry(TelemetrySnapshot())
-            chargingEstimator.reset()
-            resetTelemetryValidity()
-            onUnexpectedDisconnect?()
+        default:
+            break
         }
     }
 

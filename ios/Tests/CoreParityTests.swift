@@ -566,6 +566,7 @@ final class CoreParityTests: XCTestCase {
     }
 
     private struct TripHistoryTripFixture: Decodable {
+        let energyComplete: Bool?
         let startTimeMs: Int64
         let completed: Bool
         let distanceKm: Double
@@ -574,6 +575,7 @@ final class CoreParityTests: XCTestCase {
 
         enum CodingKeys: String, CodingKey {
             case completed
+            case energyComplete = "energy_complete"
             case startTimeMs = "start_time_ms"
             case distanceKm = "distance_km"
             case totalKwhUsed = "total_kwh_used"
@@ -582,6 +584,7 @@ final class CoreParityTests: XCTestCase {
     }
 
     private struct TripHistoryExpectedFixture: Decodable {
+        let energyComplete: Bool?
         let tripCount: Int
         let distanceKm: Double
         let energyKwh: Double
@@ -592,6 +595,7 @@ final class CoreParityTests: XCTestCase {
         enum CodingKeys: String, CodingKey {
             case cost
             case tripCount = "trip_count"
+            case energyComplete = "energy_complete"
             case distanceKm = "distance_km"
             case energyKwh = "energy_kwh"
             case efficiencyKwhPer100Km = "efficiency_kwh_per_100_km"
@@ -621,6 +625,7 @@ final class CoreParityTests: XCTestCase {
                 let trip = TripModel(startTime: start, distanceKm: input.distanceKm, startSocPct: 80)
                 trip.endTime = input.completed ? start.addingTimeInterval(600) : nil
                 trip.totalKWhUsed = input.totalKwhUsed
+                trip.energyComplete = input.energyComplete ?? true
                 trip.totalKWhRecovered = input.totalKwhRecovered
                 return trip
             }
@@ -629,6 +634,7 @@ final class CoreParityTests: XCTestCase {
                 trips: models, since: since, pricePerKWh: test.pricePerKwh)
             let expected = test.expected
             XCTAssertEqual(actual.tripCount, expected.tripCount, test.name)
+            XCTAssertEqual(actual.energyComplete, expected.energyComplete ?? (expected.tripCount > 0), test.name)
             XCTAssertEqual(actual.hasCost, expected.hasCost, test.name)
             XCTAssertEqual(actual.distanceKm, expected.distanceKm, accuracy: 1e-9, test.name)
             XCTAssertEqual(actual.energyKWh, expected.energyKwh, accuracy: 1e-9, test.name)

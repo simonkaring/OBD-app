@@ -18,6 +18,14 @@ bindings (package `uniffi.voltlink_core`) and a host library for JVM unit tests,
 load it through JNA (`jna.library.path`). Prerequisites: Rust, the Android targets and
 `cargo install cargo-ndk`. Release builds keep JNA and the bindings in R8.
 
+## Trip energy
+
+SQLite schema 3 stores `TripRecord.energyComplete` from the trip integrator.
+Older rows default to true because earlier versions did not record gaps. A
+completed trip with missing power still counts toward monthly distance and trip
+count. Rust marks that month's energy incomplete and the Log hides energy,
+efficiency and estimated cost. See `trip_history_insights.json` for examples.
+
 ## Rollout
 
 Modules move one at a time:

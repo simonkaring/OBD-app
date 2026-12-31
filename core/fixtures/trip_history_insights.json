@@ -1,5 +1,23 @@
 [
   {
+    "name": "a power gap keeps all distance but suppresses period energy and cost",
+    "since_ms": 1000,
+    "price_per_kwh": 0.4,
+    "trips": [
+      {"start_time_ms": 1000, "completed": true, "distance_km": 10, "total_kwh_used": 2, "total_kwh_recovered": 0},
+      {"start_time_ms": 2000, "completed": true, "energy_complete": false, "distance_km": 90, "total_kwh_used": 1, "total_kwh_recovered": 0}
+    ],
+    "expected": {
+      "trip_count": 2,
+      "distance_km": 100,
+      "energy_complete": false,
+      "energy_kwh": 0,
+      "efficiency_kwh_per_100_km": 0,
+      "cost": 0,
+      "has_cost": false
+    }
+  },
+  {
     "expected": {
       "cost": 2.92,
       "distance_km": 40,

@@ -45,7 +45,7 @@ struct StartTripIntent: AppIntent {
                 return "A trip is already being recorded."
             }
             environment.tripTracker.startTrip(
-                startSoc: environment.vehicleData.displayedTelemetry.stateOfChargePct,
+                startSoc: environment.vehicleData.latestTelemetry.stateOfChargePct,
                 vehicleName: environment.vehicleData.vehicleName
             )
             return "Trip recording started."
@@ -66,7 +66,7 @@ struct StopTripIntent: AppIntent {
                 return "No trip is being recorded."
             }
             let saved = environment.tripTracker.stopTrip(
-                endSoc: environment.vehicleData.displayedTelemetry.stateOfChargePct)
+                endSoc: environment.vehicleData.latestTelemetry.stateOfChargePct)
             return saved ? "Trip saved." : "The trip could not be saved."
         }
         return .result(dialog: IntentDialog(stringLiteral: message))

@@ -25,8 +25,11 @@ class ChargingTrackerTest {
 
         val saved = mutableListOf<ChargingSessionRecord>()
         var failWrites = false
+        var writeDelayMs = 0L
+        var deleteCalls = 0
 
         override suspend fun saveChargingSession(session: ChargingSessionRecord, refreshHistory: Boolean) {
+            kotlinx.coroutines.delay(writeDelayMs)
             check(!failWrites) { "disk full" }
             saved.removeAll { it.id == session.id }
             saved += session
@@ -34,6 +37,7 @@ class ChargingTrackerTest {
         }
 
         override suspend fun deleteChargingSession(id: String) {
+            deleteCalls++
             _sessions.value = _sessions.value.filterNot { it.id == id }
         }
     }
@@ -70,13 +74,16 @@ class ChargingTrackerTest {
         assertEquals(0, notifications)
         tracker.onTelemetry(snapshot(start.plusSeconds(75), true), 80.0)
         store.failWrites = true
+        store.writeDelayMs = 1_000
         tracker.onDisconnected()
-        testScheduler.runCurrent()
+        tracker.deleteSession(restored.id)
+        assertEquals(0, store.deleteCalls)
+        testScheduler.advanceUntilIdle()
         assertNotNull(tracker.state.value.error)
         assertEquals(0, notifications)
         store.failWrites = false
         tracker.retrySaving()
-        testScheduler.runCurrent()
+        testScheduler.advanceUntilIdle()
         assertNull(tracker.state.value.error)
         assertEquals(1, notifications)
         assertEquals(start.plusSeconds(75), store.saved.single().endTime)
@@ -145,5 +152,40 @@ class ChargingTrackerTest {
 
         assertNotNull(demoTracker.state.value.current)
         assertEquals(0, locationCalls)
+    }
+
+    @Test
+    fun `active and failed sessions cannot be deleted while writes are possible`() = testScope.runTest {
+        tracker.onTelemetry(snapshot(start, true), 80.0)
+        tracker.onTelemetry(snapshot(start.plusSeconds(60), true), 80.0)
+        val activeId = tracker.state.value.current!!.id
+        tracker.deleteSession(activeId)
+        assertEquals(0, store.deleteCalls)
+
+        store.failWrites = true
+        tracker.onDisconnected()
+        testScheduler.runCurrent()
+        assertNotNull(tracker.state.value.error)
+        tracker.deleteSession(activeId)
+        testScheduler.runCurrent()
+        assertEquals(0, store.deleteCalls)
+    }
+
+    @Test
+    fun `target notification flag waits for a confirmed session and resets per session`() = testScope.runTest {
+        tracker.onTelemetry(snapshot(start, true, soc = 81.0), 80.0)
+        assertTrue(!tracker.state.value.lastCompletedTargetReached)
+        tracker.onTelemetry(snapshot(start.plusSeconds(60), true, soc = 81.0), 80.0)
+        assertTrue(tracker.state.value.lastCompletedTargetReached)
+        val sessionId = tracker.state.value.current!!.id
+        tracker.onTelemetry(snapshot(start.plusSeconds(70), false, soc = 81.0), 80.0)
+        tracker.onTelemetry(snapshot(start.plusSeconds(75), true, soc = 82.0), 80.0)
+        assertEquals(sessionId, tracker.state.value.current!!.id)
+        assertTrue(tracker.state.value.lastCompletedTargetReached)
+
+        tracker.onTelemetry(snapshot(start.plusSeconds(165), false, soc = 82.0), 80.0)
+        tracker.onTelemetry(snapshot(start.plusSeconds(200), true, soc = 70.0), 80.0)
+        tracker.onTelemetry(snapshot(start.plusSeconds(260), true, soc = 70.0), 80.0)
+        assertTrue(!tracker.state.value.lastCompletedTargetReached)
     }
 }

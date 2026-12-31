@@ -130,11 +130,9 @@ fun SettingsScreen(
     var showCatalog by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var showMetricStatus by remember { mutableStateOf(false) }
-    var showCarLayout by remember { mutableStateOf(false) }
     val selectedModelName by settings.selectedModelName.collectAsStateWithLifecycle()
     val selectedModelId by settings.selectedModelId.collectAsStateWithLifecycle()
     val liveMetrics by manager.liveMetrics.collectAsStateWithLifecycle()
-    val carLayout by settings.carTileLayout.collectAsStateWithLifecycle()
 
     BackHandler(enabled = category != null) { category = null }
 
@@ -520,27 +518,6 @@ fun SettingsScreen(
 
                 SettingsCategory.INTEGRATIONS -> {
                     item {
-                        SettingsCard(stringResource(R.string.settings_android_auto)) {
-                            Text(
-                                stringResource(R.string.settings_car_rows, carLayout.tiles.joinToString(", ") { it.title }),
-                                color = Theme.textSecondary,
-                                fontSize = 11.sp,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = { showCarLayout = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = Theme.subtleFill),
-                            ) {
-                                Text(
-                                    stringResource(R.string.settings_edit_car_layout),
-                                    color = Theme.textPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-
-                    item {
                         SettingsCard(stringResource(R.string.settings_widget)) {
                             Text(
                                 stringResource(R.string.settings_widget_hint),
@@ -707,14 +684,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showCarLayout) {
-        CarTileEditorSheet(
-            layout = carLayout,
-            supportedMetrics = manager.selectedProfile.supportedMetrics,
-            onChange = { settings.setCarTileLayout(it) },
-            onDismiss = { showCarLayout = false },
-        )
-    }
 }
 
 @Composable

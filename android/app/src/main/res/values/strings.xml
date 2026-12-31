@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="trips_incomplete_energy">Incomplete energy data</string>
     <string name="app_name">VoltLink</string>
 
     <string name="widget_name">VoltLink telemetry</string>
@@ -62,17 +63,6 @@
     <string name="metric_status_obdb_notice">OBDb community profile: experimental definitions. Compare readings with your car. Charging assumes negative pack current means charging and needs fresh stationary wheel speed. Coolant temperature is not battery-cell temperature. Adapted from OBDb/Mercedes-Benz-EQA under CC BY-SA 4.0.</string>
     <string name="metric_status_footer">"Live" means this metric arrived in the most recent poll cycle. A metric drops back to "No data" after repeated failed polls for its command.</string>
 
-    <!-- Android Auto layout. -->
-    <string name="car_layout_title">Android Auto layout</string>
-    <string name="car_layout_usage">%1$d of %2$d dials used</string>
-    <string name="car_layout_add_row">Add a dial</string>
-    <string name="car_layout_full">The car grid is full. Remove a dial to add another.</string>
-    <string name="car_layout_remove_row">Remove dial</string>
-    <string name="car_layout_empty">Pick the dials the car shows in Settings on your phone.</string>
-    <string name="car_row_health">Diagnostics</string>
-    <string name="car_row_not_scanned">Not scanned</string>
-    <string name="car_row_no_codes">No stored codes</string>
-    <string name="car_row_stored_codes">%1$d stored codes</string>
     <string name="car_status_regen">Regen</string>
     <string name="car_status_draw">Draw</string>
     <string name="car_status_idle">Idle</string>
@@ -172,7 +162,7 @@
     <string name="settings_category_alerts">Alerts</string>
     <string name="settings_category_alerts_subtitle">Vehicle notifications</string>
     <string name="settings_category_integrations">Integrations</string>
-    <string name="settings_category_integrations_subtitle">Android Auto layout and home screen widget</string>
+    <string name="settings_category_integrations_subtitle">Home screen widget</string>
     <string name="settings_category_data">Data</string>
     <string name="settings_category_data_subtitle">Cloud backup and restore</string>
     <string name="settings_category_advanced">Advanced</string>
@@ -233,9 +223,6 @@
     <string name="settings_alerts_faults_subtitle">After a scan finds trouble codes.</string>
     <string name="settings_alerts_hint">Permission is requested the first time one of these is enabled. Notifications never include raw vehicle data.</string>
     <string name="settings_backup">Backup</string>
-    <string name="settings_android_auto">Android Auto</string>
-    <string name="settings_car_rows">Dials shown on the car pane, in order: %1$s</string>
-    <string name="settings_edit_car_layout">Edit car layout</string>
     <string name="settings_widget">Home screen widget</string>
     <string name="settings_widget_hint">State of charge, power and speed on the home screen, refreshed from the live snapshot.</string>
     <string name="settings_add_widget">Add widget</string>
@@ -260,7 +247,7 @@
     <string name="backup_no_folder">No folder chosen yet</string>
     <string name="backup_choose_folder">Choose folder</string>
     <string name="backup_change_folder">Change folder</string>
-    <string name="backup_success">Backed up %1$d trips and %2$d charging sessions to %3$s.</string>
+    <string name="backup_success">Backed up %1$d trips and %2$d charging sessions. Completion marker: %3$s.</string>
     <string name="backup_failed">Backup failed: %1$s</string>
     <string name="backup_working">Working…</string>
     <string name="backup_now">Back up now</string>
@@ -269,7 +256,7 @@
     <string name="backup_restore_failed">Restore failed: %1$s</string>
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_none">No backup written yet</string>
-    <string name="backup_footer">Files are named voltlink-backup-&lt;date&gt;.json. Restore merges the newest file and never deletes local rows.</string>
+    <string name="backup_footer">Keep all backup parts and the completion marker together. Restore adds missing records from the newest complete backup. Turning off backup releases folder access and keeps the files.</string>
 
     <!-- Vehicle catalog. -->
     <string name="catalog_title">Choose vehicle</string>

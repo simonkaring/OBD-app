@@ -18,6 +18,12 @@ import java.time.Instant
 import java.util.UUID
 
 class HistoryStoreDatabaseTest {
+    private suspend fun HistoryStore.backupSnapshot(): HistoryBackup {
+        val parts = mutableListOf<HistoryBackup>()
+        writeBackupParts(1L) { parts += it }
+        return parts.single()
+    }
+
     @Test
     fun invalidSampleRollsBackWholeRestore() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -26,8 +32,11 @@ class HistoryStoreDatabaseTest {
         try {
             // SQLite stores NaN as NULL, violating the sample's NOT NULL constraint.
             val invalid = BackupTripSample(1L, speedKmH = Double.NaN)
-            val backup = HistoryBackup(trips = listOf(BackupTrip("first", 0L), BackupTrip("second", 1L, samples = listOf(invalid))))
-            assertTrue(runCatching { store.restore(backup) }.isFailure)
+            val parts = sequenceOf(
+                HistoryBackup(trips = listOf(BackupTrip("first", 0L))),
+                HistoryBackup(trips = listOf(BackupTrip("second", 1L, samples = listOf(invalid)))),
+            )
+            assertTrue(runCatching { store.restoreParts(parts) }.isFailure)
             assertTrue(store.backupSnapshot().isEmpty)
         } finally {
             context.deleteDatabase(dbName)
@@ -66,7 +75,7 @@ class HistoryStoreDatabaseTest {
         val store = HistoryStore(DatabaseContext(context, dbName), CoroutineScope(Dispatchers.Unconfined))
         try {
             val start = Instant.parse("2026-10-24T07:30:00Z")
-            val original = TripRecord(id = "existing", startTime = start, distanceKm = 12.0)
+            val original = TripRecord(id = "existing", startTime = start, distanceKm = 12.0, energyComplete = false)
             store.saveTrip(original, listOf(TripSample(start, speedKmH = 10.0)))
             val backup = HistoryBackup(
                 trips = listOf(
@@ -86,6 +95,7 @@ class HistoryStoreDatabaseTest {
             val rows = store.backupSnapshot().trips.associateBy { it.id }
             assertEquals(2, rows.size)
             assertEquals(12.0, rows.getValue("existing").distanceKm, 0.0)
+            assertEquals(false, rows.getValue("existing").energyComplete)
             assertEquals(listOf(20.0, 30.0), rows.getValue("new").samples.map { it.speedKmH })
             assertEquals(10.0, rows.getValue("existing").samples.single().speedKmH, 0.0)
         } finally {

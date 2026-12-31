@@ -32,6 +32,7 @@ public final class ChargingTrackingManager: ObservableObject {
     private var lastCurveSample: (timestamp: Date, socPct: Double)?
     /// Prevents the target-reached alert from repeating for every poll after the crossing.
     private var hasNotifiedChargeTarget = false
+    private var lastValidSoc = 0.0
 
     public init(locationManager: TripLocationManager = TripLocationManager()) {
         self.locationManager = locationManager
@@ -41,8 +42,9 @@ public final class ChargingTrackingManager: ObservableObject {
         startSoc: Double = 0.0, locationName: String = "Charging Station", startedAt: Date = .now
     ) {
         guard currentSession == nil else { return }
-        let lat = isDemoMode ? nil : locationManager.currentLocation?.coordinate.latitude
-        let lon = isDemoMode ? nil : locationManager.currentLocation?.coordinate.longitude
+        let coordinate = isDemoMode ? nil : locationManager.freshLocation(at: .now)?.coordinate
+        let lat = coordinate?.latitude
+        let lon = coordinate?.longitude
 
         let validCoord: (lat: Double, lon: Double)? = {
             if let lat = lat, let lon = lon, (-90...90).contains(lat), (-180...180).contains(lon), !(lat == 0 && lon == 0) {
@@ -64,11 +66,13 @@ public final class ChargingTrackingManager: ObservableObject {
         // included in the first snapshot.
         self.lastSnapshotTime = startedAt
         self.lastSaveTime = Date()
+        self.lastValidSoc = startSoc
         self.hasNotifiedChargeTarget = false
         self.nonChargingSnapshotCount = 0
         self.liveEnergyKWh = 0
 
         context?.insert(session)
+        if context != nil { UserDefaults.standard.set(session.id.uuidString, forKey: Self.checkpointKey) }
         save()
         Haptics.impact()
         appendCurveSample(socPct: session.startSocPct, powerKW: 0, at: session.startTime)
@@ -162,6 +166,7 @@ public final class ChargingTrackingManager: ObservableObject {
     }
 
     private func finishSessionState() {
+        if context != nil { UserDefaults.standard.removeObject(forKey: Self.checkpointKey) }
         self.currentSession = nil
         self.isRecordingSession = false
         self.lastSnapshotTime = nil
@@ -170,6 +175,38 @@ public final class ChargingTrackingManager: ObservableObject {
         self.nonChargingSnapshotCount = 0
         self.pendingChargeStart = nil
         self.liveEnergyKWh = 0
+    }
+
+    private static let checkpointKey = "localActiveChargingCheckpointID"
+
+    /// Recover only this installation's checkpoint, never arbitrary open CloudKit rows.
+    func recoverInterruptedSession() {
+        guard let rawID = UserDefaults.standard.string(forKey: Self.checkpointKey),
+            let id = UUID(uuidString: rawID), let context
+        else { return }
+        let rows: [ChargingSessionModel]
+        do {
+            rows = try context.fetch(FetchDescriptor<ChargingSessionModel>(predicate: #Predicate { $0.id == id }))
+        } catch {
+            persistenceError = "Could not recover charge: \(error.localizedDescription)"
+            return
+        }
+        guard let session = rows.first, session.endTime == nil else { return }
+        session.interrupted = true
+        let last = session.lastReadingAt ?? session.curveSamples.map(\.timestamp).max() ?? session.startTime
+        session.endTime = max(last, session.startTime)
+        if let average = ChargingSessionSummary.averagePowerKW(
+            energyKWh: session.totalKWhDelivered,
+            over: session.endTime!.timeIntervalSince(session.startTime))
+        {
+            session.averagePowerKW = average
+        }
+        if save() { UserDefaults.standard.removeObject(forKey: Self.checkpointKey) }
+    }
+
+    func connectionDidDisconnect() {
+        guard let session = currentSession else { return }
+        _ = stopSession(endSoc: lastValidSoc, at: session.lastReadingAt ?? session.startTime)
     }
 
     @discardableResult
@@ -237,6 +274,9 @@ public final class ChargingTrackingManager: ObservableObject {
             context?.rollback()
             return
         }
+        if UserDefaults.standard.string(forKey: Self.checkpointKey) == sessionID.uuidString {
+            UserDefaults.standard.removeObject(forKey: Self.checkpointKey)
+        }
         NotificationCenter.default.post(name: Notification.Name("DeleteChargingSessionNotification"), object: sessionID)
     }
 
@@ -255,7 +295,11 @@ public final class ChargingTrackingManager: ObservableObject {
                 for s in allSessions {
                     context.delete(s)
                 }
-                if !save() { context.rollback() }
+                if save() {
+                    UserDefaults.standard.removeObject(forKey: Self.checkpointKey)
+                } else {
+                    context.rollback()
+                }
             } catch {
                 persistenceError = "Could not load charging sessions for deletion: \(error.localizedDescription)"
             }
@@ -282,7 +326,7 @@ public final class ChargingTrackingManager: ObservableObject {
                 // one charge into several fragments. Require a sustained gap instead.
                 nonChargingSnapshotCount += 1
                 if nonChargingSnapshotCount >= Self.endSessionSnapshotThreshold {
-                    stopSession(endSoc: telemetry.stateOfChargePct, at: now)
+                    stopSession(endSoc: telemetry.socUpdatedAt == nil ? lastValidSoc : telemetry.stateOfChargePct, at: now)
                 }
             }
             return
@@ -315,6 +359,12 @@ public final class ChargingTrackingManager: ObservableObject {
 
     public func recordSnapshot(_ telemetry: TelemetrySnapshot, chargingPower: Double, displayedSoc: Double? = nil, at now: Date = .now) {
         guard let session = currentSession, session.endTime == nil else { return }
+        session.lastReadingAt = now
+        if let updatedAt = telemetry.socUpdatedAt, (0...15).contains(now.timeIntervalSince(updatedAt)),
+            (0...100).contains(telemetry.stateOfChargePct)
+        {
+            lastValidSoc = telemetry.stateOfChargePct
+        }
         if let last = lastSnapshotTime {
             let increment = RustCore.chargingEnergyIncrement(
                 powerKW: chargingPower,

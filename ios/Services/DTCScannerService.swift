@@ -295,7 +295,7 @@ public final class DTCScannerService: ObservableObject {
             }
             let succeeded = self.isoParser.assembleISOTPPayloads(raw).contains { $0.payload.hasPrefix("44") } && !Self.isNegativeOrEmpty(raw)
             if succeeded {
-                self.scannedCodes.removeAll()
+                self.scannedCodes.removeAll { $0.moduleName == nil }
             }
             completion(succeeded)
         }
@@ -303,22 +303,20 @@ public final class DTCScannerService: ObservableObject {
 
     /// Returns decoded codes, or nil if the adapter/ECU reported a failure (as opposed to a clean "0 codes").
     private func codes(from result: Result<String, Error>, serviceByte: UInt8) -> [DTCCode]? {
-        guard case .success(let hex) = result, !Self.isNegativeOrEmpty(hex) else { return nil }
-        guard RustCore.dtcBucketsOk(hex: hex, serviceByte: serviceByte) else { return nil }
-        return parseDTCResponse(hex, serviceByte: serviceByte, manufacturer: scanManufacturer)
+        guard case .success(let hex) = result else { return nil }
+        return Self.validatedCodes(hex, serviceByte: serviceByte)?.map {
+            db.lookup(code: $0, manufacturer: scanManufacturer)
+        }
+    }
+
+    /// An empty array is a confirmed clean reply; nil means the scan failed.
+    public static func validatedCodes(_ raw: String, serviceByte: UInt8) -> [String]? {
+        guard !isNegativeOrEmpty(raw), RustCore.dtcBucketsOk(hex: raw, serviceByte: serviceByte) else { return nil }
+        return RustCore.dtcCodes(hex: raw, serviceByte: serviceByte)
     }
 
     private static func isNegativeOrEmpty(_ raw: String) -> Bool {
         RustCore.dtcFailureResponse(raw)
-    }
-
-    /// `internal` (not `private`) so unit tests can exercise the decoder directly.
-    /// Rust decodes the shared Mode 03/07 payloads from every ECU bucket, deduped in
-    /// arrival order; the local database maps each SAE code to its description.
-    func parseDTCResponse(_ hex: String, serviceByte: UInt8, manufacturer: String? = nil) -> [DTCCode] {
-        RustCore.dtcCodes(hex: hex, serviceByte: serviceByte).map {
-            db.lookup(code: $0, manufacturer: manufacturer)
-        }
     }
 
 }

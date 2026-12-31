@@ -5,7 +5,7 @@
 > remains disabled; IoT has OBD-app precedent but VoltLink has not received Play approval.
 > See [COMPANION.md](COMPANION.md) for DHU and standalone-preview instructions.
 > Drive and Charging use native grids with thick, needle-free dial images; Vehicle uses a pane.
-> Older car-dashboard and configurable car-layout descriptions below refer to unregistered legacy code.
+> The configurable phone-side car-tile editor was removed; companion layouts are fixed by the debug service.
 
 Native Android companion to [VoltLink iOS](../ios/README.md). Same telemetry pipeline,
 same vehicle profiles, same dark glass design language — implemented with Kotlin, Jetpack
@@ -29,8 +29,7 @@ Compose and the Android Bluetooth LE stack, with no shared build tooling with `i
   vehicle catalog, and an Android 16 Live Update charging card.
 - **Trip GPS**: a foreground location recorder fills the route samples while a trip records,
   which enables the GPX export; the permission is requested from the Start Trip action only.
-- **Customizable UI**: dashboard widgets persist their metric, style, width and order, the
-  car dashboard has its own persisted dial layout, and Settings lists which profile metrics are
+- **Customizable UI**: dashboard widgets persist their metric, style, width and order, and Settings lists which profile metrics are
   live. Charging sessions plot speed over time with a scrubbable readout.
 - **Localized copy**: every user-visible string lives in `res/values/strings.xml`, so a
   translation only needs another `values-<lang>` folder.
@@ -133,7 +132,7 @@ Implemented in this pass:
 | HUD mode | Mirrored speed/power/SoC overlay |
 | Diagnostics | Mode 03/07 scan across ECUs, curated + Wal33D definitions, Mode 02 freeze frames, Mode 04 clearing, severity detail |
 | Persistence | SQLite (trips, trip samples, charging sessions, charging curves, battery health) |
-| Trip log | Auto/manual recording, energy + distance integration, efficiency, SOC delta, recorded trace chart, and a this-month summary (distance, net energy, weighted efficiency, cost from the electricity price) |
+| Trip log | Auto/manual recording, energy + distance integration, efficiency only when energy coverage is complete, SOC delta, recorded trace chart, and a this-month summary (distance, complete net energy, weighted efficiency and cost) |
 | Charging | Live session with elapsed time, average power, estimates to target and 100%, usable capacity, pack voltage/current/temperature; taper-aware time-to-target, monthly charging summary, session detail with charge curve, delete and battery-health trend. Sessions record a last-known position (filled into the CSV coordinate columns), battery temperature, vehicle range and AC/DC class |
 | Units & settings | km/mi, °C/°F, kW/hp, charge target, electricity price per kWh, profile picker, adapter pairing |
 | Alerts | Charging finished, charge target reached, fault codes, adapter loss, ongoing charging notification |
@@ -143,7 +142,7 @@ Implemented in this pass:
 | Service reminder | Last vehicle-reported distance to service with 500/1000/2000/5000 km thresholds and a weekly alert |
 | Vehicle catalog | `assets/vehicle_catalog.json` (69 brands, 599 models) browsed brand → model family → model year → variant, with an EV/All filter and one search field that matches brand, model, family or model year. The picked row selects its profile and remembers the model name for trips, the widget and reminders |
 | Android Auto | Debug-only IoT experiment: native Drive GridTemplate (six tiles), Charging GridTemplate (six tiles, leading with the same battery and range as Drive, with separate ETA and elapsed-session tiles) and a Vehicle ListTemplate listing every metric the selected profile advertises, all from shared companion state. Drive power/speed and charging power use thick, needle-free dial images with exact values in native text; the battery tiles use eight discrete level icons. Grid titles are single short words because the library has no title variant and the host ellipsizes longer labels. Release registration stays disabled pending review; the old phone-app `car/` package was removed rather than left compiling unused. |
-| Cloud backup | Opt-in mirror of trips, charging sessions and battery health to a folder picked with the system picker; restore merges the newest file by id and never deletes local rows |
+| Cloud backup | Opt-in mirror of trips, charging sessions and battery health to a chosen folder; restore merges the newest complete backup by ID and keeps local rows |
 | Live Update | Charging notification promoted (`setRequestPromotedOngoing`) with a `ProgressStyle` bar, target point and short critical SoC text on Android 16+ |
 | Trip GPS | Foreground location service (`foregroundServiceType="location"`) during recordings, stale/imprecise fixes rejected, coordinates written into the trip samples |
 
@@ -164,13 +163,9 @@ Deliberate differences:
 - An ABRP equation that is not arithmetic after substitution (e.g. `(A==6)||(A==8)`) yields no
   value, exactly like the iOS evaluator, so a definition relying on comparisons contributes
   nothing until the grammar grows.
-- Each folder backup is one file, limited to 32 MiB. Restore adds missing records from
-  the newest readable backup and keeps existing local rows.
-- The car pane draws the state-of-charge bar and the speed and power dials into one square
-  picture and turns every other tile into a row. A host shows a pane's image in a small fixed
-  square slot, grid and row images are icon-sized and sectioned templates are not allowed in
-  tabs, so that picture is the only large canvas; the host also silently stops at four rows, so the
-  trip row plus three tiles is all the telemetry tab shows.
+- Folder backups use 4 MiB JSON parts and a completion marker. Keep all files with the
+  same backup ID together. Restore also reads older single-file backups. Turning off
+  backup releases access to the folder and leaves its files in place.
 - The service reminder reads the `226504` service-distance metric, which only the EQA OBDb
   profile publishes; other profiles show the empty state.
 

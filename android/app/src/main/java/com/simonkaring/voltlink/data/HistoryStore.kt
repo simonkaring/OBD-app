@@ -6,8 +6,13 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
 import com.simonkaring.voltlink.core.backup.BackupBatteryHealth
+import com.simonkaring.voltlink.core.backup.BackupChargingSession
+import com.simonkaring.voltlink.core.backup.BackupChargingSample
 import com.simonkaring.voltlink.core.backup.BackupPlan
+import com.simonkaring.voltlink.core.backup.BackupTrip
+import com.simonkaring.voltlink.core.backup.BackupTripSample
 import com.simonkaring.voltlink.core.backup.HistoryBackup
+import com.simonkaring.voltlink.core.backup.HistoryBackupBatcher
 import com.simonkaring.voltlink.core.telemetry.ChargingTimeEstimator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +54,7 @@ data class TripRecord(
     val maxRegenKW: Double = 0.0,
     val vehicleName: String = "Vehicle",
     val samples: List<TripSample> = emptyList(),
+    val energyComplete: Boolean = true,
 ) {
     val efficiencyKWhPer100Km: Double
         get() = if (distanceKm <= 0.1) 0.0 else ((totalKWhUsed - (totalKWhRecovered ?: 0.0)) / distanceKm) * 100.0
@@ -113,14 +119,15 @@ data class BatteryHealthRecord(
 )
 
 /** SQLite schema mirroring the SwiftData V3 models used by the iOS app. */
-private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "voltlink.db", null, 2) {
+private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "voltlink.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE trips(
                 id TEXT PRIMARY KEY, start_time INTEGER NOT NULL, end_time INTEGER,
                 distance_km REAL NOT NULL, start_soc REAL NOT NULL, end_soc REAL NOT NULL,
                 kwh_used REAL NOT NULL, kwh_recovered REAL, avg_speed REAL NOT NULL,
-                max_power REAL NOT NULL, max_regen REAL NOT NULL, vehicle_name TEXT NOT NULL)""",
+                max_power REAL NOT NULL, max_regen REAL NOT NULL, vehicle_name TEXT NOT NULL,
+                energy_complete INTEGER NOT NULL DEFAULT 1)""",
         )
         db.execSQL(
             """CREATE TABLE trip_samples(
@@ -151,6 +158,9 @@ private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "vo
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE trips ADD COLUMN energy_complete INTEGER NOT NULL DEFAULT 1")
+        }
         if (oldVersion < 2) {
             // Additive columns: existing sessions keep their rows and simply have no location,
             // temperature, range or recorded AC/DC class.
@@ -267,6 +277,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
             put("start_soc", trip.startSocPct)
             put("end_soc", trip.endSocPct)
             put("kwh_used", trip.totalKWhUsed)
+            put("energy_complete", trip.energyComplete)
             put("kwh_recovered", trip.totalKWhRecovered)
             put("avg_speed", trip.averageSpeedKmH)
             put("max_power", trip.maxPowerKW)
@@ -344,51 +355,117 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
         samples
     }
 
-    /** Everything the history screens show, in the portable backup shape. */
-    suspend fun backupSnapshot(): HistoryBackup = withContext(Dispatchers.IO) {
+    /** Streams one bounded backup part at a time while holding a consistent database snapshot. */
+    suspend fun writeBackupParts(
+        exportedAtMs: Long,
+        writePart: (HistoryBackup) -> Unit,
+    ) = withContext(Dispatchers.IO) {
         val readable = db.readableDatabase
         readable.beginTransactionNonExclusive()
         try {
-            val curves = loadAllTripSamples()
-            val trips = loadTrips().map { trip -> trip.copy(samples = curves[trip.id].orEmpty()) }
-            val snapshot = HistoryBackup.capture(
-                trips, loadChargingSessions(), loadBatteryHealth(),
-            )
+            val batcher = HistoryBackupBatcher(exportedAtMs, writePart = writePart)
+            val headers = HistoryBackup.capture(loadTrips(), loadChargingSessions(includeSamples = false), loadBatteryHealth())
+            val trips = headers.trips.associateBy { it.id }.toMutableMap()
+            readable.rawQuery(
+                "SELECT trip_id, timestamp, latitude, longitude, speed, power, soc, battery_temp FROM trip_samples ORDER BY trip_id, timestamp",
+                null,
+            ).use { cursor ->
+                var trip: BackupTrip? = null
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0)
+                    if (trip?.id != id) trip = trips.remove(id)
+                    batcher.addTripSample(
+                        trip ?: continue,
+                        BackupTripSample(
+                            timestampMs = cursor.getLong(1),
+                            latitude = cursor.getDouble(2),
+                            longitude = cursor.getDouble(3),
+                            speedKmH = cursor.getDouble(4),
+                            powerKW = cursor.getDouble(5),
+                            socPct = cursor.getDouble(6),
+                            batteryTempC = cursor.getDouble(7),
+                        ),
+                    )
+                }
+            }
+            // Headers left in the maps are records without samples.
+            trips.values.forEach { batcher.addTrip(it) }
+            val sessions = headers.chargingSessions.associateBy { it.id }.toMutableMap()
+            readable.rawQuery(
+                "SELECT session_id, timestamp, soc, power FROM charging_samples ORDER BY session_id, timestamp",
+                null,
+            ).use { cursor ->
+                var session: BackupChargingSession? = null
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0)
+                    if (session?.id != id) session = sessions.remove(id)
+                    batcher.addChargingSample(
+                        session ?: continue,
+                        BackupChargingSample(cursor.getLong(1), cursor.getDouble(2), cursor.getDouble(3)),
+                    )
+                }
+            }
+            sessions.values.forEach { batcher.addChargingSession(it) }
+            headers.batteryHealth.forEach { batcher.addBatteryHealth(it) }
+            if (headers.isEmpty) writePart(HistoryBackup(exportedAtMs = exportedAtMs))
+            batcher.flush()
             readable.setTransactionSuccessful()
-            snapshot
         } finally {
             readable.endTransaction()
         }
     }
 
-    /** Read existing keys and apply the merge under the same SQLite write lock. */
-    suspend fun restore(backup: HistoryBackup): BackupPlan = withContext(Dispatchers.IO) {
+    /** Read and apply one part at a time under a single transaction; failures roll back every part. */
+    suspend fun restore(backup: HistoryBackup): BackupPlan = restoreParts(sequenceOf(backup))
+
+    suspend fun restoreParts(parts: Sequence<HistoryBackup>): BackupPlan = withContext(Dispatchers.IO) {
         val writable = db.writableDatabase
         val restored = writable.transaction {
             fun ids(table: String) = rawQuery("SELECT id FROM $table", null).use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
             }
-            val plan = BackupPlan.of(
-                backup, ids("trips"), ids("charging_sessions"),
-                loadBatteryHealth().mapTo(mutableSetOf()) {
-                    BackupBatteryHealth(it.timestamp.toEpochMilli(), it.sohPct, it.vehicleName).dayKey
-                },
+            val existingTripIds = ids("trips")
+            val existingSessionIds = ids("charging_sessions")
+            val existingHealthDayKeys = loadBatteryHealth().mapTo(mutableSetOf()) {
+                BackupBatteryHealth(it.timestamp.toEpochMilli(), it.sohPct, it.vehicleName).dayKey
+            }
+            val restoredTrips = linkedMapOf<String, BackupTrip>()
+            val restoredSessions = linkedMapOf<String, BackupChargingSession>()
+            val restoredHealth = linkedMapOf<String, BackupBatteryHealth>()
+            var sawPart = false
+            for (backup in parts) {
+                sawPart = true
+                backup.trips.forEach { trip ->
+                    if (trip.id in existingTripIds) return@forEach
+                    if (restoredTrips.putIfAbsent(trip.id, trip.copy(samples = emptyList())) == null) {
+                        upsertTrip(writable, trip.toRecord())
+                    }
+                    insertTripSamples(writable, trip.id, trip.toSamples())
+                }
+                backup.chargingSessions.forEach { item ->
+                    if (item.id in existingSessionIds) return@forEach
+                    if (restoredSessions.putIfAbsent(item.id, item.copy(samples = emptyList())) == null) {
+                        insertChargingSession(writable, item.toRecord().copy(samples = emptyList()))
+                    }
+                    insertChargingSamples(writable, item.id, item.toRecord().samples)
+                }
+                backup.batteryHealth.forEach { item ->
+                    if (item.sohPct !in 50.0..100.0 || item.dayKey in existingHealthDayKeys) return@forEach
+                    existingHealthDayKeys += item.dayKey
+                    restoredHealth.putIfAbsent(item.dayKey, item)
+                    insertOrThrow("battery_health", null, ContentValues().apply {
+                        put("timestamp", item.timestampMs)
+                        put("soh", item.sohPct)
+                        put("vehicle_name", item.vehicleName)
+                    })
+                }
+            }
+            check(sawPart) { "backup set is empty" }
+            BackupPlan(
+                trips = restoredTrips.values.toList(),
+                chargingSessions = restoredSessions.values.toList(),
+                batteryHealth = restoredHealth.values.toList(),
             )
-            plan.trips.forEach { trip ->
-                upsertTrip(writable, trip.toRecord())
-                insertTripSamples(writable, trip.id, trip.toSamples())
-            }
-            plan.chargingSessions.forEach { item ->
-                insertChargingSession(writable, item.toRecord())
-            }
-            plan.batteryHealth.forEach { item ->
-                insertOrThrow("battery_health", null, ContentValues().apply {
-                    put("timestamp", item.timestampMs)
-                    put("soh", item.sohPct)
-                    put("vehicle_name", item.vehicleName)
-                })
-            }
-            plan
         }
         refreshAll()
         restored
@@ -467,9 +544,13 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
         check(writable.insertWithOnConflict("charging_sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) {
             "Could not save charging session ${session.id}"
         }
-        session.samples.forEach { sample ->
+        insertChargingSamples(writable, session.id, session.samples)
+    }
+
+    private fun insertChargingSamples(writable: SQLiteDatabase, sessionId: String, samples: List<ChargingSample>) {
+        samples.forEach { sample ->
             writable.insertOrThrow("charging_samples", null, ContentValues().apply {
-                put("session_id", session.id)
+                put("session_id", sessionId)
                 put("timestamp", sample.timestamp.toEpochMilli())
                 put("soc", sample.socPct)
                 put("power", sample.powerKW)
@@ -484,7 +565,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
     private suspend fun loadTrips(): List<TripRecord> = withContext(Dispatchers.IO) {
         val trips = mutableListOf<TripRecord>()
         db.readableDatabase.rawQuery(
-            "SELECT id, start_time, end_time, distance_km, start_soc, end_soc, kwh_used, kwh_recovered, avg_speed, max_power, max_regen, vehicle_name FROM trips ORDER BY start_time DESC",
+            "SELECT id, start_time, end_time, distance_km, start_soc, end_soc, kwh_used, kwh_recovered, avg_speed, max_power, max_regen, vehicle_name, energy_complete FROM trips ORDER BY start_time DESC",
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -501,13 +582,14 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
                     maxPowerKW = cursor.getDouble(9),
                     maxRegenKW = cursor.getDouble(10),
                     vehicleName = cursor.getString(11),
+                    energyComplete = cursor.getInt(12) != 0,
                 )
             }
         }
         trips
     }
 
-    private suspend fun loadChargingSessions(): List<ChargingSessionRecord> = withContext(Dispatchers.IO) {
+    private suspend fun loadChargingSessions(includeSamples: Boolean = true): List<ChargingSessionRecord> = withContext(Dispatchers.IO) {
         val sessions = mutableListOf<ChargingSessionRecord>()
         db.readableDatabase.rawQuery(
             "SELECT id, start_time, end_time, start_soc, end_soc, kwh, peak_power, avg_power, location_name, latitude, longitude, start_temp, end_temp, start_range, end_range, is_dc FROM charging_sessions ORDER BY start_time DESC",
@@ -534,6 +616,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
                 )
             }
         }
+        if (!includeSamples) return@withContext sessions
         // Archived sessions keep their curve: both the card and the detail sheet draw it.
         // One grouped query replaces a per-session query, which cost hundreds of statements
         // per refresh once the history was a few months old.
@@ -552,27 +635,6 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
                     timestamp = Instant.ofEpochMilli(cursor.getLong(1)),
                     socPct = cursor.getDouble(2),
                     powerKW = cursor.getDouble(3),
-                )
-            }
-        }
-        grouped
-    }
-
-    private suspend fun loadAllTripSamples(): Map<String, List<TripSample>> = withContext(Dispatchers.IO) {
-        val grouped = mutableMapOf<String, MutableList<TripSample>>()
-        db.readableDatabase.rawQuery(
-            "SELECT trip_id, timestamp, latitude, longitude, speed, power, soc, battery_temp FROM trip_samples ORDER BY trip_id, timestamp",
-            null,
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                grouped.getOrPut(cursor.getString(0)) { mutableListOf() } += TripSample(
-                    timestamp = Instant.ofEpochMilli(cursor.getLong(1)),
-                    latitude = cursor.getDouble(2),
-                    longitude = cursor.getDouble(3),
-                    speedKmH = cursor.getDouble(4),
-                    powerKW = cursor.getDouble(5),
-                    socPct = cursor.getDouble(6),
-                    batteryTempC = cursor.getDouble(7),
                 )
             }
         }

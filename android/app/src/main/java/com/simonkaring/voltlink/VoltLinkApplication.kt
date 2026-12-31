@@ -48,8 +48,7 @@ class VoltLinkApplication : Application() {
     /** Demo state the trackers were last told about; they never persist simulated rows. */
     private var trackersDemoMode = false
     private var chargingStatusShown = false
-    private var chargingActive = false
-    private var targetNotified = false
+    private var targetNotifiedSessionId: String? = null
     private var lastScanDate: java.time.Instant? = null
 
     /** Last stored battery-health reading, so a 1 Hz SOH does not rewrite the database. */
@@ -65,6 +64,7 @@ class VoltLinkApplication : Application() {
         dtcScanner = DtcScannerService(appScope, vehicleData, DtcLocalDatabase(this))
         historyStore = HistoryStore(this, appScope)
         tripTracker = TripTracker(appScope, historyStore)
+        tripTracker.setAutoTrips(vehicleData.settings.autoTrips.value)
         chargingTracker = ChargingTracker(appScope, historyStore) {
             if (vehicleData.isDemoMode.value) null
             else com.simonkaring.voltlink.services.lastKnownLocation(this@VoltLinkApplication)
@@ -154,15 +154,14 @@ class VoltLinkApplication : Application() {
                         chargingStatusShown = false
                     }
 
-                    if (tracker.isCharging) {
-                        chargingActive = true
-                        if (targetEnabled && !targetNotified && snapshot.stateOfChargePct >= target) {
-                            targetNotified = true
+                    val sessionId = tracker.current?.id
+                    if (!chargingTracker.isDemoMode && tracker.lastCompletedTargetReached && sessionId != null &&
+                        sessionId != targetNotifiedSessionId
+                    ) {
+                        targetNotifiedSessionId = sessionId
+                        if (targetEnabled) {
                             notifications.notifyChargeTargetReached(target, snapshot.stateOfChargePct)
                         }
-                    } else if (chargingActive) {
-                        chargingActive = false
-                        targetNotified = false
                     }
                 }
         }

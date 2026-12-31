@@ -9,6 +9,7 @@
 pub struct TripHistoryEntry {
     pub start_time_ms: i64,
     pub completed: bool,
+    pub energy_complete: bool,
     pub distance_km: f64,
     pub total_kwh_used: f64,
     pub total_kwh_recovered: Option<f64>,
@@ -18,6 +19,7 @@ pub struct TripHistoryEntry {
 #[derive(Debug, Default, Clone, PartialEq, uniffi::Record)]
 pub struct TripHistorySummary {
     pub trip_count: u32,
+    pub energy_complete: bool,
     pub distance_km: f64,
     /// Net energy drawn from the pack (used minus recovered), never negative.
     pub energy_kwh: f64,
@@ -42,8 +44,10 @@ pub fn summarize(
     let mut count: u32 = 0;
     let mut distance = 0.0;
     let mut energy = 0.0;
+    let mut energy_complete = true;
     for trip in completed {
         count += 1;
+        energy_complete &= trip.energy_complete;
         distance += trip.distance_km.max(0.0);
         let recovered = trip.total_kwh_recovered.unwrap_or(0.0);
         let recovered_energy = if recovered.is_finite() {
@@ -53,8 +57,12 @@ pub fn summarize(
         };
         energy += (trip.total_kwh_used - recovered_energy).max(0.0);
     }
-    if count == 0 {
-        return TripHistorySummary::default();
+    if count == 0 || !energy_complete {
+        return TripHistorySummary {
+            trip_count: count,
+            distance_km: distance,
+            ..TripHistorySummary::default()
+        };
     }
 
     let efficiency = if distance > 0.1 {
@@ -69,6 +77,7 @@ pub fn summarize(
     };
     TripHistorySummary {
         trip_count: count,
+        energy_complete,
         distance_km: distance,
         energy_kwh: energy,
         efficiency_kwh_per_100_km: efficiency,
@@ -85,6 +94,7 @@ mod tests {
         TripHistoryEntry {
             start_time_ms: 1_000,
             completed: true,
+            energy_complete: true,
             distance_km,
             total_kwh_used: used,
             total_kwh_recovered: recovered,

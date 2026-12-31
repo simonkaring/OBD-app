@@ -8,19 +8,7 @@
 use crate::isotp;
 
 /// Marker texts that mean the adapter or ECU refused or did not answer a request.
-const FAILURE_MARKERS: &[&str] = &[
-    "NO DATA",
-    "ERROR",
-    "?",
-    "STOPPED",
-    "UNABLE TO CONNECT",
-    "7F 03",
-    "7F03",
-    "7F 07",
-    "7F07",
-    "7F 04",
-    "7F04",
-];
+const FAILURE_MARKERS: &[&str] = &["NO DATA", "ERROR", "?", "STOPPED", "UNABLE TO CONNECT"];
 
 /// One fault-memory record read with UDS service `0x19` (ReadDTCInformation).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -39,7 +27,17 @@ pub fn is_failure_response(raw: &str) -> bool {
     if upper.trim().is_empty() {
         return true;
     }
-    FAILURE_MARKERS.iter().any(|marker| upper.contains(marker))
+    if FAILURE_MARKERS.iter().any(|marker| upper.contains(marker)) {
+        return true;
+    }
+    let starts_with_negative = |text: &str| {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        compact.starts_with("7F03") || compact.starts_with("7F07") || compact.starts_with("7F04")
+    };
+    starts_with_negative(&upper)
+        || isotp::assemble_payloads(raw)
+            .iter()
+            .any(|payload| starts_with_negative(&payload.payload))
 }
 
 /// True when every payload starting with `service_byte` has a count byte and all counted
@@ -212,6 +210,13 @@ mod tests {
         assert_eq!(mode_code(0x40, 0x12), "C0012");
         assert_eq!(mode_code(0x91, 0x23), "B1123");
         assert_eq!(mode_code(0xC1, 0x00), "U0100");
+    }
+
+    #[test]
+    fn negative_service_only_fails_when_it_starts_a_payload() {
+        assert!(is_failure_response("7F 03 12\r>"));
+        assert!(is_failure_response("7E8 03 7F 04 22\r>"));
+        assert!(!is_failure_response("43 01 7F 03\r>"));
     }
 
     #[test]

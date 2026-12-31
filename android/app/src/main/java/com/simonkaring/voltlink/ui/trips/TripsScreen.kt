@@ -96,13 +96,13 @@ fun TripsScreen(
 
     selectedTrip?.let { trip ->
         TripDetail(
-            trip = trip,
+            trip = trips.firstOrNull { it.id == trip.id } ?: trip,
             tracker = tracker,
             units = units,
+            canDelete = state.current?.id != trip.id,
             onBack = { selectedTrip = null },
             onDelete = {
-                tracker.deleteTrip(trip.id)
-                selectedTrip = null
+                if (tracker.deleteTrip(trip.id)) selectedTrip = null
             },
         )
         return
@@ -215,7 +215,11 @@ fun TripsScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    TextButton(onClick = { tracker.setAutoTrips(!state.isAutoTripEnabled) }) {
+                    TextButton(onClick = {
+                        val enabled = !state.isAutoTripEnabled
+                        manager.settings.setAutoTrips(enabled)
+                        tracker.setAutoTrips(enabled)
+                    }) {
                         Text(
                             if (state.isAutoTripEnabled) {
                                 stringResource(R.string.trips_disable_auto)
@@ -301,19 +305,23 @@ private fun MonthlySummaryCard(insights: TripHistoryInsights, units: UnitPrefs) 
                 ),
                 stringResource(R.string.trips_stat_distance),
             )
-            InsightStat(
-                String.format(Locale.US, "%.1f kWh", insights.energyKWh),
-                stringResource(R.string.trips_stat_energy),
-            )
-            InsightStat(
-                String.format(Locale.US, "%.1f %s", units.efficiencyValue(insights.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
-                stringResource(R.string.trips_stat_efficiency),
-            )
-            if (insights.hasCost) {
+            if (!insights.energyComplete) {
+                Text(stringResource(R.string.trips_incomplete_energy), color = Theme.textSecondary, fontSize = 12.sp)
+            } else {
                 InsightStat(
-                    NumberFormat.getCurrencyInstance().format(insights.cost),
-                    stringResource(R.string.trips_stat_cost),
+                    String.format(Locale.US, "%.1f kWh", insights.energyKWh),
+                    stringResource(R.string.trips_stat_energy),
                 )
+                InsightStat(
+                    String.format(Locale.US, "%.1f %s", units.efficiencyValue(insights.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
+                    stringResource(R.string.trips_stat_efficiency),
+                )
+                if (insights.hasCost) {
+                    InsightStat(
+                        NumberFormat.getCurrencyInstance().format(insights.cost),
+                        stringResource(R.string.trips_stat_cost),
+                    )
+                }
             }
         }
     }
@@ -358,10 +366,12 @@ private fun TripCard(trip: TripRecord, units: UnitPrefs, onClick: () -> Unit) {
                 String.format(Locale.US, "%.1f %s", distance, units.distanceUnitLabel),
                 stringResource(R.string.trips_stat_distance),
             )
-            Stat(
-                String.format(Locale.US, "%.1f %s", units.efficiencyValue(trip.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
-                stringResource(R.string.trips_stat_efficiency),
-            )
+            if (trip.energyComplete) {
+                Stat(
+                    String.format(Locale.US, "%.1f %s", units.efficiencyValue(trip.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
+                    stringResource(R.string.trips_stat_efficiency),
+                )
+            }
             Stat(
                 String.format(Locale.US, "%.0f%% → %.0f%%", trip.startSocPct, trip.endSocPct),
                 stringResource(R.string.trips_stat_soc),
@@ -383,13 +393,14 @@ private fun TripDetail(
     trip: TripRecord,
     tracker: TripTracker,
     units: UnitPrefs,
+    canDelete: Boolean,
     onBack: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var samples by remember(trip.id) { mutableStateOf<List<TripSample>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    LaunchedEffect(trip.id) {
+    LaunchedEffect(trip.id, trip.endTime) {
         samples = trip.samples.ifEmpty { tracker.loadSamples(trip.id) }
     }
     val distance = units.distanceValue(trip.distanceKm)
@@ -412,8 +423,10 @@ private fun TripDetail(
                 Text(stringResource(R.string.trips_title), color = Theme.electricCyan)
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { scope.launch { onDelete() } }) {
-                Text(stringResource(R.string.trips_delete), color = Theme.criticalRed)
+            if (canDelete) {
+                TextButton(onClick = onDelete) {
+                    Text(stringResource(R.string.trips_delete), color = Theme.criticalRed)
+                }
             }
         }
         Text(dateFormatter.format(trip.startTime), color = Theme.textSecondary, fontSize = 12.sp)
@@ -442,24 +455,30 @@ private fun TripDetail(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Stat(
-                    String.format(Locale.US, "%.1f kWh", trip.totalKWhUsed),
-                    stringResource(R.string.trips_stat_energy_used),
-                )
-                Stat(
-                    String.format(Locale.US, "%.1f kWh", trip.totalKWhRecovered ?: 0.0),
-                    stringResource(R.string.trips_stat_recovered),
-                )
+                if (trip.energyComplete) {
+                    Stat(
+                        String.format(Locale.US, "%.1f kWh", trip.totalKWhUsed),
+                        stringResource(R.string.trips_stat_energy_used),
+                    )
+                    Stat(
+                        String.format(Locale.US, "%.1f kWh", trip.totalKWhRecovered ?: 0.0),
+                        stringResource(R.string.trips_stat_recovered),
+                    )
+                } else {
+                    Text(stringResource(R.string.trips_incomplete_energy), color = Theme.textSecondary, fontSize = 12.sp)
+                }
                 Stat(
                     String.format(Locale.US, "%.0f kW", trip.maxPowerKW),
                     stringResource(R.string.trips_stat_peak_power),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Stat(
-                    String.format(Locale.US, "%.1f %s", units.efficiencyValue(trip.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
-                    stringResource(R.string.trips_stat_efficiency),
-                )
+                if (trip.energyComplete) {
+                    Stat(
+                        String.format(Locale.US, "%.1f %s", units.efficiencyValue(trip.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
+                        stringResource(R.string.trips_stat_efficiency),
+                    )
+                }
                 Stat(
                     String.format(Locale.US, "%.0f%% → %.0f%%", trip.startSocPct, trip.endSocPct),
                     stringResource(R.string.trips_stat_state_of_charge),

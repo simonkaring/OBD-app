@@ -116,6 +116,8 @@ final class TripAndTelemetryTests: XCTestCase {
         fallback.speedUpdatedAt = recoveryTime
         tracker.recordSnapshot(fallback, at: recoveryTime)
         XCTAssertEqual(tracker.currentTrip?.distanceKm ?? -1, 0.4, accuracy: 0.000_001)
+        XCTAssertEqual(tracker.currentTrip?.samplePoints.first { $0.timestamp == recoveryTime }?.hasValidCoordinate, false)
+        XCTAssertEqual(tracker.currentTrip?.energyComplete, false)
 
         let recovered = location(55.01, at: recoveryTime)
         locationManager.locationManager(CLLocationManager(), didUpdateLocations: [recovered])
@@ -381,6 +383,29 @@ final class TripAndTelemetryTests: XCTestCase {
         XCTAssertFalse(tracker.canMerge(newer, into: older))
         tracker.merge(newer, into: older)
         XCTAssertEqual(older.distanceKm, 10.0, accuracy: 0.01)
+    }
+
+    func testMergeRejectsDifferentVehiclesAndCombinesEnergyCompleteness() {
+        let tracker = TripTrackingManager()
+        let start = Date().addingTimeInterval(-900)
+        let older = TripModel(startTime: start, vehicleName: "Vehicle A")
+        older.endTime = start.addingTimeInterval(300)
+        older.energyComplete = false
+        let newer = TripModel(startTime: start.addingTimeInterval(600), vehicleName: "Vehicle B")
+        newer.endTime = start.addingTimeInterval(900)
+        XCTAssertFalse(tracker.canMerge(newer, into: older))
+
+        newer.vehicleName = older.vehicleName
+        XCTAssertTrue(tracker.canMerge(newer, into: older))
+        tracker.merge(newer, into: older)
+        XCTAssertFalse(older.energyComplete)
+    }
+
+    func testGPSFreshnessRejectsStaleAndFutureFixes() {
+        let now = Date()
+        XCTAssertTrue(TripLocationManager.isFresh(now.addingTimeInterval(-15), at: now))
+        XCTAssertFalse(TripLocationManager.isFresh(now.addingTimeInterval(-16), at: now))
+        XCTAssertFalse(TripLocationManager.isFresh(now.addingTimeInterval(1), at: now))
     }
 
     func testChargingDetectedFromNegativeCurrentWhileParked() {

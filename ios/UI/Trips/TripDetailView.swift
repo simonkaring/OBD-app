@@ -169,7 +169,7 @@ public struct TripDetailView: View {
                             VStack(alignment: .leading) {
                                 Text("Energy Used")
                                     .font(.caption).foregroundStyle(Theme.textSecondary)
-                                Text(UnitPreferences.shared.energy(kilowattHours: trip.totalKWhUsed))
+                                Text(trip.energyComplete ? UnitPreferences.shared.energy(kilowattHours: trip.totalKWhUsed) : "—")
                                     .font(.title2.weight(.semibold))
                                     .foregroundStyle(Theme.textPrimary)
                             }
@@ -179,17 +179,9 @@ public struct TripDetailView: View {
                             VStack(alignment: .leading) {
                                 Text("Avg Efficiency")
                                     .font(.caption).foregroundStyle(Theme.textSecondary)
-                                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                    Text(
-                                        String(
-                                            format: "%.1f",
-                                            UnitPreferences.shared.efficiencyValue(fromKilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km))
-                                    )
+                                Text(trip.energyComplete ? UnitPreferences.shared.efficiency(kilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km) : "—")
                                     .font(.title2.weight(.semibold))
-                                    Text(UnitPreferences.shared.efficiencyUnit)
-                                        .font(.caption)
-                                }
-                                .foregroundStyle(Theme.regenGreen)
+                                    .foregroundStyle(Theme.regenGreen)
                             }
                         }
                     }
@@ -291,7 +283,7 @@ public struct TripDetailView: View {
 
                             TripStatTile(
                                 title: "Avg Power Draw",
-                                value: UnitPreferences.shared.power(kilowatts: trip.averagePowerKW),
+                                value: trip.energyComplete ? UnitPreferences.shared.power(kilowatts: trip.averagePowerKW) : "—",
                                 subtitle: "Mean electrical power",
                                 accentColor: Theme.electricCyan
                             )
