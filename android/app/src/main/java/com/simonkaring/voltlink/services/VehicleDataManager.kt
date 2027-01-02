@@ -352,6 +352,8 @@ class VehicleDataManager(
 
     fun needsExternalSpeed(at: java.time.Instant = java.time.Instant.now()): Boolean = reducer.needsExternalSpeed(at)
 
+    fun hasFreshVehicleSpeed(at: java.time.Instant = java.time.Instant.now()): Boolean = reducer.hasFreshVehicleSpeed(at)
+
     fun clearExternalSpeed() {
         reducer.clearExternalSpeed()
         publish()

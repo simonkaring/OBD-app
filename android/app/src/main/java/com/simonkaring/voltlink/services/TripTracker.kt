@@ -51,6 +51,12 @@ class TripTracker(
     private var stationarySince: Instant? = null
     private var speedTotal = 0.0
     private var speedCount = 0
+    private var latestValidSoc: Double? = null
+    private var lastGpsDistanceMeters = 0.0
+    private var gpsWasUnavailable = false
+    private var vehicleDistanceDuringGpsGapKm = 0.0
+    private var gpsGapWasDisconnected = false
+    private var vehicleWasStationary = false
 
     /** Samples already written to the database for the current trip. */
     private var persistedSamples = 0
@@ -73,7 +79,7 @@ class TripTracker(
 
     fun setDemoMode(enabled: Boolean) {
         if (enabled == isDemoMode) return
-        stop(_state.value.current?.endSocPct ?: 0.0)
+        stop()
         isDemoMode = enabled
     }
 
@@ -89,6 +95,7 @@ class TripTracker(
             startSocPct = startSoc,
             endSocPct = startSoc,
             vehicleName = vehicleName,
+            distanceComplete = true,
         )
         samples = mutableListOf()
         persistedSamples = 0
@@ -98,17 +105,24 @@ class TripTracker(
         lastSaveAt = trip.startTime
         speedTotal = 0.0
         speedCount = 0
+        latestValidSoc = startSoc.takeIf { it.isFinite() && it in 0.0..100.0 }
+        lastGpsDistanceMeters = 0.0
+        gpsWasUnavailable = false
+        vehicleDistanceDuringGpsGapKm = 0.0
+        gpsGapWasDisconnected = false
+        vehicleWasStationary = false
         resetStationary()
         _state.value = _state.value.copy(current = trip, isRecording = true, averageConsumption = null)
     }
 
-    fun stop(endSoc: Double) {
+    fun stop(endSoc: Double? = null) {
         val trip = _state.value.current ?: return
         val now = clock()
         val avgSpeed = averageSpeed(trip.startTime, now, trip.distanceKm)
         val finished = trip.copy(
             endTime = now,
-            endSocPct = endSoc,
+            endSocPct = endSoc?.takeIf { it.isFinite() && it in 0.0..100.0 }
+                ?: latestValidSoc ?: trip.endSocPct,
             averageSpeedKmH = avgSpeed,
         )
         // Capture the samples before the next trip can reset the list. Clear the live trip
@@ -164,24 +178,49 @@ class TripTracker(
     suspend fun loadSamples(tripId: String): List<TripSample> = store.loadTripSamples(tripId)
 
     /** Feeds a telemetry snapshot into the active trip and the auto start/stop policy. */
-    fun process(snapshot: TelemetrySnapshot, vehicleName: String, hasPowerData: Boolean = true) {
+    fun process(
+        snapshot: TelemetrySnapshot,
+        vehicleName: String,
+        hasPowerData: Boolean = true,
+        hasFreshVehicleSpeed: Boolean = snapshot.hasFreshSpeed,
+        isVehicleConnected: Boolean = true,
+    ) {
+        snapshot.socUpdatedAt?.let { updatedAt ->
+            val age = Duration.between(updatedAt, clock()).toMillis() / 1000.0
+            if (age in 0.0..15.0 && snapshot.stateOfChargePct.isFinite() && snapshot.stateOfChargePct in 0.0..100.0) {
+                latestValidSoc = snapshot.stateOfChargePct
+            }
+        }
+        if (hasFreshVehicleSpeed) {
+            if (snapshot.speedKmH < 1.0) vehicleWasStationary = true
+            else if (snapshot.speedKmH >= 5.0) vehicleWasStationary = false
+        }
         val state = _state.value
         if (state.isRecording) {
-            record(snapshot, hasPowerData)
+            record(snapshot, hasPowerData, hasFreshVehicleSpeed, isVehicleConnected)
             if (state.isAutoTripEnabled) {
+                val hasFreshStationarySpeed = hasFreshVehicleSpeed ||
+                    (isVehicleConnected && snapshot.hasFreshSpeed && !vehicleWasStationary)
                 // A missing speed reading is not "parked": an unarmed countdown must not
                 // start on a Bluetooth drop, or a dropped speed PID would end the drive.
-                if (TripMath.isStationary(snapshot.isCharging, snapshot.hasFreshSpeed, snapshot.speedKmH)) {
+                if (stationarySince != null && !hasFreshVehicleSpeed) {
                     startStationaryCountdown(snapshot)
-                } else if (snapshot.hasFreshSpeed) {
+                } else if (TripMath.isStationary(snapshot.isCharging, hasFreshStationarySpeed, snapshot.speedKmH)) {
+                    startStationaryCountdown(snapshot)
+                } else if (hasFreshStationarySpeed) {
                     resetStationary()
                 }
             }
         } else if (state.isAutoTripEnabled) {
             resetStationary()
-            if (TripMath.shouldAutoStart(snapshot.hasFreshSpeed, snapshot.speedKmH, hasPowerData, false)) {
-                start(snapshot.stateOfChargePct, vehicleName)
-                record(snapshot, hasPowerData)
+            if (isVehicleConnected &&
+                TripMath.shouldAutoStart(
+                    hasFreshVehicleSpeed || (snapshot.hasFreshSpeed && !vehicleWasStationary),
+                    snapshot.speedKmH, hasPowerData, false,
+                )
+            ) {
+                start(latestValidSoc ?: 0.0, vehicleName)
+                record(snapshot, hasPowerData, hasFreshVehicleSpeed, isVehicleConnected)
             }
         }
     }
@@ -200,7 +239,7 @@ class TripTracker(
                 _state.value = _state.value.copy(stationarySecondsRemaining = remaining)
                 if (elapsed >= autoStopDelaySeconds) {
                     // Read SoC at fire time; the value captured at countdown start is stale.
-                    stop(_state.value.current?.endSocPct ?: snapshot.stateOfChargePct)
+                    stop(latestValidSoc)
                     break
                 }
                 delay(1_000)
@@ -217,11 +256,19 @@ class TripTracker(
         }
     }
 
-    private fun record(snapshot: TelemetrySnapshot, hasPowerData: Boolean) {
+    private fun record(
+        snapshot: TelemetrySnapshot,
+        hasPowerData: Boolean,
+        hasFreshVehicleSpeed: Boolean,
+        isVehicleConnected: Boolean,
+    ) {
         val trip = _state.value.current ?: return
         val now = clock()
         val interval = lastSampleTime?.let { Duration.between(it, now).toMillis() / 1000.0 }
         lastSampleTime = now
+        val fix = if (isDemoMode || !isVehicleConnected) null else TripLocation.fixFor(now)
+        val gpsCanSupplyDistance = fix != null && !vehicleWasStationary
+        val useGpsDistance = TripMath.useGpsDistance(hasFreshVehicleSpeed, gpsCanSupplyDistance)
 
         val progress = if (interval == null) {
             TripMath.Progress(trip.distanceKm, trip.totalKWhUsed, trip.totalKWhRecovered ?: 0.0, trip.energyComplete)
@@ -234,11 +281,42 @@ class TripTracker(
                 intervalSeconds = interval,
                 speedKmH = snapshot.speedKmH,
                 powerKW = snapshot.powerKW,
-                hasFreshSpeed = snapshot.hasFreshSpeed,
+                hasFreshSpeed = !useGpsDistance && (hasFreshVehicleSpeed ||
+                    (isVehicleConnected && fix == null && snapshot.hasFreshSpeed && !vehicleWasStationary)),
                 hasFreshPower = snapshot.hasFreshPower,
                 hasPowerData = hasPowerData,
                 isCharging = snapshot.isCharging,
             )
+        }
+        var distanceKm = if (useGpsDistance) trip.distanceKm else progress.distanceKm
+        var distanceComplete = trip.distanceComplete
+        if (interval != null) {
+            val hasDistanceSource = hasFreshVehicleSpeed ||
+                (isVehicleConnected && !vehicleWasStationary && (fix != null || snapshot.hasFreshSpeed))
+            if (!TripMath.distanceIntervalComplete(interval, hasDistanceSource)) {
+                distanceComplete = false
+            }
+            if (fix == null && hasFreshVehicleSpeed) {
+                vehicleDistanceDuringGpsGapKm += maxOf(0.0, snapshot.speedKmH) * interval.coerceAtLeast(0.0) / 3600.0
+            }
+        }
+        if (fix == null) {
+            gpsWasUnavailable = true
+            if (!isVehicleConnected) {
+                gpsGapWasDisconnected = true
+                vehicleDistanceDuringGpsGapKm = 0.0
+                lastGpsDistanceMeters = TripLocation.totalDistanceMeters.value
+            }
+        } else {
+            val gpsDistance = TripLocation.totalDistanceMeters.value
+            val delta = maxOf(0.0, gpsDistance - lastGpsDistanceMeters) / 1000.0
+            if (TripMath.useGpsDistance(hasFreshVehicleSpeed, true) && !gpsGapWasDisconnected) {
+                distanceKm += if (gpsWasUnavailable) maxOf(0.0, delta - vehicleDistanceDuringGpsGapKm) else delta
+            }
+            lastGpsDistanceMeters = gpsDistance
+            gpsWasUnavailable = false
+            gpsGapWasDisconnected = false
+            vehicleDistanceDuringGpsGapKm = 0.0
         }
 
         val sampleDue = lastStoredSampleAt == null || Duration.between(lastStoredSampleAt, now).seconds >= 1
@@ -248,14 +326,18 @@ class TripTracker(
         }
         val avgSpeed = averageSpeed(trip.startTime, now, progress.distanceKm)
         val updated = trip.copy(
-            distanceKm = progress.distanceKm,
+            distanceKm = distanceKm,
             totalKWhUsed = progress.kWhUsed,
             totalKWhRecovered = progress.kWhRecovered,
-            endSocPct = snapshot.stateOfChargePct,
+            endSocPct = if (snapshot.socUpdatedAt?.let {
+                    Duration.between(it, now).toMillis() / 1000.0 in 0.0..15.0
+                } == true && snapshot.stateOfChargePct.isFinite() && snapshot.stateOfChargePct in 0.0..100.0
+            ) snapshot.stateOfChargePct else latestValidSoc ?: trip.endSocPct,
             maxPowerKW = maxOf(trip.maxPowerKW, snapshot.powerKW),
             maxRegenKW = minOf(trip.maxRegenKW, snapshot.powerKW),
             averageSpeedKmH = avgSpeed,
             energyComplete = progress.energyComplete,
+            distanceComplete = distanceComplete,
         )
         val consumption = if (updated.energyComplete && hasPowerData && updated.distanceKm > 0.1) {
             updated.efficiencyKWhPer100Km
@@ -268,7 +350,6 @@ class TripTracker(
             lastStoredSampleAt = now
             // A recent fix gives the sample its route coordinate; without one it stays 0/0 and
             // the CSV column is blank, exactly like the iOS recorder before a fix arrives.
-            val fix = if (isDemoMode) null else TripLocation.fixFor(now)
             if (samples.size >= MAX_SAMPLES) {
                 // Four hours at 1 Hz. Thinning the route in place keeps the whole drive in the
                 // export at half the density, and forces one full rewrite of the stored rows.

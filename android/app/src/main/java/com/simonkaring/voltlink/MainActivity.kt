@@ -149,7 +149,7 @@ private fun VoltLinkRoot(
                             tripTracker.start(vehicleData.telemetry.value.stateOfChargePct, vehicleData.vehicleDisplayName)
                         }
                         AppCommand.STOP_TRIP -> if (tripTracker.state.value.isRecording) {
-                            tripTracker.stop(vehicleData.telemetry.value.stateOfChargePct)
+                            tripTracker.stop()
                         }
                         AppCommand.SCAN_DTCS -> scanner.scan()
                         else -> Unit

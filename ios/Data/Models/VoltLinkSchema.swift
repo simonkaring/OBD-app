@@ -45,8 +45,20 @@ public enum VoltLinkSchemaV3: VersionedSchema {
     }
 }
 
+/// V4 records whether every trip interval had a trustworthy distance source.
+public enum VoltLinkSchemaV4: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(4, 0, 0) }
+
+    public static var models: [any PersistentModel.Type] {
+        [
+            TripModel.self, TelemetryPointModel.self, ChargingSessionModel.self, ChargingSampleModel.self,
+            BatteryHealthSampleModel.self,
+        ]
+    }
+}
+
 /// The schema the app container opens. Bumping this is the single switch that opts the
 /// store into a new version.
 public enum VoltLinkCurrentSchema {
-    public static let versioned = VoltLinkSchemaV3.self
+    public static let versioned = VoltLinkSchemaV4.self
 }

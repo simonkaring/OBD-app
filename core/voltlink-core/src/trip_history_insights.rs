@@ -10,6 +10,7 @@ pub struct TripHistoryEntry {
     pub start_time_ms: i64,
     pub completed: bool,
     pub energy_complete: bool,
+    pub distance_complete: bool,
     pub distance_km: f64,
     pub total_kwh_used: f64,
     pub total_kwh_recovered: Option<f64>,
@@ -20,6 +21,7 @@ pub struct TripHistoryEntry {
 pub struct TripHistorySummary {
     pub trip_count: u32,
     pub energy_complete: bool,
+    pub distance_complete: bool,
     pub distance_km: f64,
     /// Net energy drawn from the pack (used minus recovered), never negative.
     pub energy_kwh: f64,
@@ -45,9 +47,11 @@ pub fn summarize(
     let mut distance = 0.0;
     let mut energy = 0.0;
     let mut energy_complete = true;
+    let mut distance_complete = true;
     for trip in completed {
         count += 1;
         energy_complete &= trip.energy_complete;
+        distance_complete &= trip.distance_complete;
         distance += trip.distance_km.max(0.0);
         let recovered = trip.total_kwh_recovered.unwrap_or(0.0);
         let recovered_energy = if recovered.is_finite() {
@@ -57,9 +61,14 @@ pub fn summarize(
         };
         energy += (trip.total_kwh_used - recovered_energy).max(0.0);
     }
-    if count == 0 || !energy_complete {
+    if count == 0 {
+        return TripHistorySummary::default();
+    }
+    if !energy_complete || !distance_complete {
         return TripHistorySummary {
             trip_count: count,
+            energy_complete,
+            distance_complete,
             distance_km: distance,
             ..TripHistorySummary::default()
         };
@@ -78,6 +87,7 @@ pub fn summarize(
     TripHistorySummary {
         trip_count: count,
         energy_complete,
+        distance_complete,
         distance_km: distance,
         energy_kwh: energy,
         efficiency_kwh_per_100_km: efficiency,
@@ -95,6 +105,7 @@ mod tests {
             start_time_ms: 1_000,
             completed: true,
             energy_complete: true,
+            distance_complete: true,
             distance_km,
             total_kwh_used: used,
             total_kwh_recovered: recovered,
@@ -121,6 +132,17 @@ mod tests {
             assert!(!summary.has_cost);
             assert_eq!(summary.cost, 0.0);
         }
+    }
+
+    #[test]
+    fn incomplete_distance_keeps_total_but_hides_efficiency() {
+        let mut partial = trip(10.0, 2.0, None);
+        partial.distance_complete = false;
+        let summary = summarize(&[partial], 0, 0.4);
+        assert_eq!(summary.distance_km, 10.0);
+        assert!(!summary.distance_complete);
+        assert_eq!(summary.efficiency_kwh_per_100_km, 0.0);
+        assert!(!summary.has_cost);
     }
 
     #[test]

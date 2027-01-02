@@ -93,6 +93,56 @@ final class TripAndTelemetryTests: XCTestCase {
         tracker.stopTrip()
     }
 
+    func testMissingSOCDoesNotReplaceLastMeasuredTripSOC() {
+        let tracker = TripTrackingManager()
+        _ = tracker.setDemoMode(true, endSoc: 80)
+        tracker.startTrip(startSoc: 80)
+        let tripID = tracker.currentTrip?.id
+        var measured = TelemetrySnapshot()
+        measured.stateOfChargePct = 0
+        measured.socUpdatedAt = .now
+        tracker.recordSnapshot(measured)
+        tracker.recordSnapshot(TelemetrySnapshot())
+
+        tracker.stopTrip()
+
+        XCTAssertNil(tracker.currentTrip)
+        XCTAssertEqual(tracker.demoTrips.first(where: { $0.id == tripID })?.endSocPct, 0)
+    }
+
+    func testFreshVehicleSpeedWinsOverStationaryGPSAndDisconnectedGPSCannotAutoStart() {
+        let locationManager = TripLocationManager()
+        let tracker = TripTrackingManager(locationManager: locationManager)
+        tracker.isAutoTripEnabled = true
+        let start = Date.now
+        let first = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 55, longitude: 12),
+            altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, course: 0, speed: 0, timestamp: start)
+        tracker.startTrip(startSoc: 80)
+        locationManager.locationManager(CLLocationManager(), didUpdateLocations: [first])
+        tracker.recordSnapshot(TelemetrySnapshot(), at: start, hasFreshVehicleSpeed: false)
+
+        let nextTime = start.addingTimeInterval(10)
+        let moved = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 55.01, longitude: 12),
+            altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, course: 0, speed: 0, timestamp: nextTime)
+        locationManager.locationManager(CLLocationManager(), didUpdateLocations: [moved])
+        var vehicleSpeed = TelemetrySnapshot()
+        vehicleSpeed.speedKmH = 60
+        vehicleSpeed.speedUpdatedAt = nextTime
+        tracker.recordSnapshot(vehicleSpeed, at: nextTime, hasFreshVehicleSpeed: true)
+        XCTAssertEqual(tracker.currentTrip?.distanceKm ?? -1, 1.0 / 6.0, accuracy: 0.0001)
+
+        tracker.stopTrip()
+        let disconnected = TripTrackingManager()
+        var gpsOnly = TelemetrySnapshot()
+        gpsOnly.speedKmH = 10
+        gpsOnly.speedUpdatedAt = .now
+        disconnected.processTelemetrySnapshot(
+            gpsOnly, hasFreshVehicleSpeed: false, isVehicleConnected: false)
+        XCTAssertFalse(disconnected.isRecordingTrip)
+    }
+
     func testGPSRecoverySkipsOverlappingDeltaThenUsesLaterGPSDeltas() {
         let locationManager = TripLocationManager()
         let tracker = TripTrackingManager(locationManager: locationManager)
@@ -396,9 +446,11 @@ final class TripAndTelemetryTests: XCTestCase {
         XCTAssertFalse(tracker.canMerge(newer, into: older))
 
         newer.vehicleName = older.vehicleName
+        newer.distanceComplete = false
         XCTAssertTrue(tracker.canMerge(newer, into: older))
         tracker.merge(newer, into: older)
         XCTAssertFalse(older.energyComplete)
+        XCTAssertFalse(older.distanceComplete)
     }
 
     func testGPSFreshnessRejectsStaleAndFutureFixes() {

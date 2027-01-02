@@ -162,6 +162,11 @@ public struct TripDetailView: View {
                                 Text(UnitPreferences.shared.distance(kilometers: trip.distanceKm))
                                     .font(.title2.weight(.semibold))
                                     .foregroundStyle(Theme.electricCyan)
+                                if !trip.distanceComplete {
+                                    Text("Distance may be incomplete")
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.textSecondary)
+                                }
                             }
 
                             Spacer()
@@ -179,7 +184,7 @@ public struct TripDetailView: View {
                             VStack(alignment: .leading) {
                                 Text("Avg Efficiency")
                                     .font(.caption).foregroundStyle(Theme.textSecondary)
-                                Text(trip.energyComplete ? UnitPreferences.shared.efficiency(kilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km) : "—")
+                                Text(trip.energyComplete && trip.distanceComplete ? UnitPreferences.shared.efficiency(kilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km) : "—")
                                     .font(.title2.weight(.semibold))
                                     .foregroundStyle(Theme.regenGreen)
                             }

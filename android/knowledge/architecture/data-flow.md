@@ -103,11 +103,17 @@ but simulated rows never reach the history database. See [Demo mode](/architectu
   a row the user just removed. Failed final writes stay in memory for retry on the trip or
   charging screen until the process exits.
 - `TripTracker` integrates distance and energy through `core/telemetry/TripMath`, which
-  ignores a reading whose freshness stamp is older than 15 s. The auto-start, stationary and
+  prioritizes fresh vehicle speed over GPS, uses cumulative GPS distance only as a connected
+  fallback, and marks distance incomplete when no source covers an interval. Disconnected
+  GPS cannot auto-start or extend a trip. A vehicle-speed estimate overlapping a recovered GPS
+  segment is subtracted before adding the uncovered remainder. The auto-start, stationary and
   countdown rules also live in the Rust core (`trip_session`): an unarmed countdown does not
   start on a stale speed reading, while an armed one keeps running and closes the trip. The
   auto-trip preference is loaded from Settings before telemetry observation begins; trips with
-  incomplete power coverage retain that flag and do not display energy-derived efficiency.
+  incomplete power or distance coverage retain those flags and do not display efficiency.
+- The `distance_complete` trip field distinguishes complete trips from gaps and defaults old
+  rows to incomplete during the additive SQLite migration. It is persisted with progress/final
+  saves and history backups; the history/detail views warn on incomplete distance.
 - Trip rows are written when the recording stops; while it runs, a save every 30 s appends
   only the samples recorded since the previous one (`HistoryStore.saveTripProgress`). Past
   four hours the in-memory route is thinned by half so the export keeps the whole drive, and

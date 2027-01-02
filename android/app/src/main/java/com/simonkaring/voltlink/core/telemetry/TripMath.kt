@@ -2,6 +2,9 @@ package com.simonkaring.voltlink.core.telemetry
 
 import uniffi.voltlink_core.tripIsStationary
 import uniffi.voltlink_core.tripMathAdvance
+import uniffi.voltlink_core.tripDistanceIntervalComplete
+import uniffi.voltlink_core.tripUseGpsDistance
+import uniffi.voltlink_core.tripGpsDistanceMeters
 import uniffi.voltlink_core.tripShouldAutoStart
 import uniffi.voltlink_core.tripStationarySecondsRemaining
 
@@ -57,6 +60,15 @@ object TripMath {
             energyComplete = progress.energyComplete,
         )
     }
+
+    fun useGpsDistance(hasFreshVehicleSpeed: Boolean, hasGpsDistance: Boolean): Boolean =
+        tripUseGpsDistance(hasFreshVehicleSpeed, hasGpsDistance)
+
+    fun distanceIntervalComplete(intervalSeconds: Double, hasSpeedSource: Boolean): Boolean =
+        tripDistanceIntervalComplete(intervalSeconds, hasSpeedSource)
+
+    fun gpsDistanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        tripGpsDistanceMeters(lat1, lon1, lat2, lon2)
 
     /** True when an idle tracker should open a trip from this snapshot. */
     fun shouldAutoStart(

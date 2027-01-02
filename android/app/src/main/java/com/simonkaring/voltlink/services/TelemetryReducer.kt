@@ -230,6 +230,12 @@ class TelemetryReducer(private var capacityKWh: Double) {
         return age !in 0.0..15.0
     }
 
+    fun hasFreshVehicleSpeed(now: Instant = Instant.now()): Boolean {
+        val at = obdSpeedUpdatedAt ?: return false
+        val age = (now.toEpochMilli() - at.toEpochMilli()) / 1000.0
+        return age in 0.0..15.0
+    }
+
     fun applyExternalSpeed(speedKmH: Double, timestamp: Instant = Instant.now()) {
         val now = Instant.now()
         val age = (now.toEpochMilli() - timestamp.toEpochMilli()) / 1000.0

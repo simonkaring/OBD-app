@@ -54,6 +54,11 @@ public final class VehicleDataManager: OBDConnectionDelegate {
         isDemoMode || latestTelemetry.chargePowerUpdatedAt != nil
     }
 
+    public var hasFreshVehicleSpeed: Bool {
+        guard let obdSpeedUpdatedAt else { return false }
+        return (0...15).contains(Date.now.timeIntervalSince(obdSpeedUpdatedAt))
+    }
+
     @ObservationIgnored private var isInitializing = false
     @ObservationIgnored private var shouldPollAfterInitialization = false
     @ObservationIgnored private var pollingGeneration = 0

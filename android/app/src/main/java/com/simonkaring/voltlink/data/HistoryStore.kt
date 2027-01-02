@@ -55,6 +55,7 @@ data class TripRecord(
     val vehicleName: String = "Vehicle",
     val samples: List<TripSample> = emptyList(),
     val energyComplete: Boolean = true,
+    val distanceComplete: Boolean = true,
 ) {
     val efficiencyKWhPer100Km: Double
         get() = if (distanceKm <= 0.1) 0.0 else ((totalKWhUsed - (totalKWhRecovered ?: 0.0)) / distanceKm) * 100.0
@@ -119,7 +120,11 @@ data class BatteryHealthRecord(
 )
 
 /** SQLite schema mirroring the SwiftData V3 models used by the iOS app. */
-private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "voltlink.db", null, 3) {
+internal class VoltLinkDatabase(
+    context: Context,
+    name: String = "voltlink.db",
+    private val schemaVersion: Int = 4,
+) : SQLiteOpenHelper(context, name, null, schemaVersion) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE trips(
@@ -127,7 +132,7 @@ private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "vo
                 distance_km REAL NOT NULL, start_soc REAL NOT NULL, end_soc REAL NOT NULL,
                 kwh_used REAL NOT NULL, kwh_recovered REAL, avg_speed REAL NOT NULL,
                 max_power REAL NOT NULL, max_regen REAL NOT NULL, vehicle_name TEXT NOT NULL,
-                energy_complete INTEGER NOT NULL DEFAULT 1)""",
+                energy_complete INTEGER NOT NULL DEFAULT 1${if (schemaVersion >= 4) ", distance_complete INTEGER NOT NULL DEFAULT 1" else ""})""",
         )
         db.execSQL(
             """CREATE TABLE trip_samples(
@@ -160,6 +165,9 @@ private class VoltLinkDatabase(context: Context) : SQLiteOpenHelper(context, "vo
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE trips ADD COLUMN energy_complete INTEGER NOT NULL DEFAULT 1")
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE trips ADD COLUMN distance_complete INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 2) {
             // Additive columns: existing sessions keep their rows and simply have no location,
@@ -278,6 +286,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
             put("end_soc", trip.endSocPct)
             put("kwh_used", trip.totalKWhUsed)
             put("energy_complete", trip.energyComplete)
+            put("distance_complete", trip.distanceComplete)
             put("kwh_recovered", trip.totalKWhRecovered)
             put("avg_speed", trip.averageSpeedKmH)
             put("max_power", trip.maxPowerKW)
@@ -565,7 +574,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
     private suspend fun loadTrips(): List<TripRecord> = withContext(Dispatchers.IO) {
         val trips = mutableListOf<TripRecord>()
         db.readableDatabase.rawQuery(
-            "SELECT id, start_time, end_time, distance_km, start_soc, end_soc, kwh_used, kwh_recovered, avg_speed, max_power, max_regen, vehicle_name, energy_complete FROM trips ORDER BY start_time DESC",
+            "SELECT id, start_time, end_time, distance_km, start_soc, end_soc, kwh_used, kwh_recovered, avg_speed, max_power, max_regen, vehicle_name, energy_complete, distance_complete FROM trips ORDER BY start_time DESC",
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -583,6 +592,7 @@ class HistoryStore(context: Context, private val scope: CoroutineScope) : TripHi
                     maxRegenKW = cursor.getDouble(10),
                     vehicleName = cursor.getString(11),
                     energyComplete = cursor.getInt(12) != 0,
+                    distanceComplete = cursor.getInt(13) != 0,
                 )
             }
         }

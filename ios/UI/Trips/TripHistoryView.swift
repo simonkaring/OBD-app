@@ -188,6 +188,11 @@ public struct TripHistoryView: View {
                                 Text(units.distance(kilometers: active.distanceKm))
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(Theme.textPrimary)
+                                if !active.distanceComplete {
+                                    Text("Distance may be incomplete")
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.textSecondary)
+                                }
                             }
 
                             VStack(alignment: .leading) {
@@ -227,8 +232,10 @@ public struct TripHistoryView: View {
                     }
 
                     HStack(spacing: 0) {
-                        insightColumn(title: "Distance", value: units.distance(kilometers: monthlyInsights.distanceKm))
-                        if monthlyInsights.energyComplete {
+                        insightColumn(
+                            title: monthlyInsights.distanceComplete ? "Distance" : "Distance may be incomplete",
+                            value: units.distance(kilometers: monthlyInsights.distanceKm))
+                        if monthlyInsights.energyComplete && monthlyInsights.distanceComplete {
                             insightColumn(title: "Energy", value: units.energy(kilowattHours: monthlyInsights.energyKWh, decimals: 1))
                             insightColumn(
                                 title: "Efficiency",
@@ -273,17 +280,24 @@ public struct TripHistoryView: View {
                                     Text(trip.startTime.formatted(date: .abbreviated, time: .shortened))
                                         .font(.subheadline.weight(.bold))
                                     Spacer()
-                                    Text(units.distance(kilometers: trip.distanceKm))
-                                        .font(.headline)
-                                        .foregroundStyle(Theme.electricCyan)
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(units.distance(kilometers: trip.distanceKm))
+                                            .font(.headline)
+                                            .foregroundStyle(Theme.electricCyan)
+                                        if !trip.distanceComplete {
+                                            Text("Incomplete distance")
+                                                .font(.caption2)
+                                                .foregroundStyle(Theme.textSecondary)
+                                        }
+                                    }
                                 }
                                 HStack {
-                                    if trip.energyComplete {
+                                    if trip.energyComplete && trip.distanceComplete {
                                         Text("Efficiency: \(units.efficiency(kilowattHoursPer100Kilometers: trip.efficiencyKWhPer100Km))")
                                         Spacer()
                                         Text(units.energy(kilowattHours: trip.totalKWhUsed, decimals: 1))
                                     } else {
-                                        Text("Incomplete energy data")
+                                        Text(trip.distanceComplete ? "Incomplete energy data" : "Incomplete distance data")
                                     }
                                 }
                                 .font(.caption)

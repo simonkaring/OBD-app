@@ -189,7 +189,7 @@ fun TripsScreen(
                     Button(
                         onClick = {
                             if (state.isRecording) {
-                                tracker.stop(snapshot.stateOfChargePct)
+                                tracker.stop()
                             } else {
                                 if (!manager.isDemoMode.value) {
                                     // Asked from this user action only: never request GPS at launch.
@@ -305,7 +305,10 @@ private fun MonthlySummaryCard(insights: TripHistoryInsights, units: UnitPrefs) 
                 ),
                 stringResource(R.string.trips_stat_distance),
             )
-            if (!insights.energyComplete) {
+            if (!insights.distanceComplete) {
+                Text("Distance may be incomplete", color = Theme.textSecondary, fontSize = 12.sp)
+            }
+            if (!insights.energyComplete || !insights.distanceComplete) {
                 Text(stringResource(R.string.trips_incomplete_energy), color = Theme.textSecondary, fontSize = 12.sp)
             } else {
                 InsightStat(
@@ -366,7 +369,7 @@ private fun TripCard(trip: TripRecord, units: UnitPrefs, onClick: () -> Unit) {
                 String.format(Locale.US, "%.1f %s", distance, units.distanceUnitLabel),
                 stringResource(R.string.trips_stat_distance),
             )
-            if (trip.energyComplete) {
+            if (trip.energyComplete && trip.distanceComplete) {
                 Stat(
                     String.format(Locale.US, "%.1f %s", units.efficiencyValue(trip.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
                     stringResource(R.string.trips_stat_efficiency),
@@ -376,6 +379,9 @@ private fun TripCard(trip: TripRecord, units: UnitPrefs, onClick: () -> Unit) {
                 String.format(Locale.US, "%.0f%% → %.0f%%", trip.startSocPct, trip.endSocPct),
                 stringResource(R.string.trips_stat_soc),
             )
+        }
+        if (!trip.distanceComplete) {
+            Text("Distance may be incomplete", color = Theme.textSecondary, fontSize = 11.sp)
         }
     }
 }
@@ -454,6 +460,9 @@ private fun TripDetail(
                     stringResource(R.string.trips_stat_avg_speed),
                 )
             }
+            if (!trip.distanceComplete) {
+                Text("Distance may be incomplete", color = Theme.textSecondary, fontSize = 12.sp)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (trip.energyComplete) {
                     Stat(
@@ -473,7 +482,7 @@ private fun TripDetail(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                if (trip.energyComplete) {
+                if (trip.energyComplete && trip.distanceComplete) {
                     Stat(
                         String.format(Locale.US, "%.1f %s", units.efficiencyValue(trip.efficiencyKWhPer100Km), units.efficiencyUnitLabel),
                         stringResource(R.string.trips_stat_efficiency),

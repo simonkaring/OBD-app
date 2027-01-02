@@ -244,7 +244,7 @@ public struct DashboardView: View {
 
                             Button {
                                 if tripTracker.isRecordingTrip {
-                                    tripTracker.stopTrip(endSoc: vehicleData.latestTelemetry.stateOfChargePct)
+                                    tripTracker.stopTrip()
                                 } else {
                                     tripTracker.startTrip(startSoc: vehicleData.latestTelemetry.stateOfChargePct, vehicleName: vehicleData.vehicleName)
                                 }

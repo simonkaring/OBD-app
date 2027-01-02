@@ -64,4 +64,14 @@ class TripLocationTest {
         assertFalse(TripLocation.isRecording.value)
         assertNull(TripLocation.latest.value)
     }
+
+    @Test
+    fun recordsGpsDistanceAcrossAllAcceptedFixes() {
+        TripLocation.markRecording(true)
+        TripLocation.record(fix())
+        TripLocation.record(fix(latitude = 52.5210))
+
+        assertTrue(TripLocation.totalDistanceMeters.value > 100.0)
+        assertTrue(TripLocation.totalDistanceMeters.value < 120.0)
+    }
 }

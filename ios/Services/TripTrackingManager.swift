@@ -61,11 +61,14 @@ public final class TripTrackingManager {
     @ObservationIgnored private var lastSampleTime: Date? = nil
     @ObservationIgnored private var lastGPSDistanceMeters: Double = 0
     @ObservationIgnored private var gpsWasUnavailable = false
+    @ObservationIgnored private var vehicleDistanceDuringGPSGapKm: Double = 0
+    @ObservationIgnored private var gpsGapWasDisconnected = false
+    @ObservationIgnored private var vehicleWasStationary = false
     @ObservationIgnored private var lastStoredSampleTime: Date?
     @ObservationIgnored private var lastSaveTime: Date?
     /// Most recent SoC seen by `processTelemetrySnapshot`, so the auto-stop timer can read
     /// the value at fire time rather than the one captured when the countdown started.
-    @ObservationIgnored private var latestSoc: Double = 0.0
+    @ObservationIgnored private var latestSoc: Double?
 
     public init(locationManager: TripLocationManager = TripLocationManager()) {
         self.locationManager = locationManager
@@ -96,9 +99,13 @@ public final class TripTrackingManager {
         self.currentTrip = trip
         self.isRecordingTrip = true
         self.averageConsumption = nil
+        latestSoc = startSoc.isFinite && (0...100).contains(startSoc) ? startSoc : nil
         self.lastSampleTime = nil
         self.lastGPSDistanceMeters = 0
         self.gpsWasUnavailable = false
+        self.vehicleDistanceDuringGPSGapKm = 0
+        self.gpsGapWasDisconnected = false
+        self.vehicleWasStationary = false
         self.lastStoredSampleTime = nil
         self.lastSaveTime = Date()
         resetStationaryTimer()
@@ -110,11 +117,15 @@ public final class TripTrackingManager {
     }
 
     @discardableResult
-    public func stopTrip(endSoc: Double = 75.0) -> Bool {
+    public func stopTrip(endSoc: Double? = nil) -> Bool {
         guard let trip = currentTrip else { return true }
         if trip.endTime == nil {
             trip.endTime = Date()
-            trip.endSocPct = endSoc
+            if let soc = endSoc, soc.isFinite, (0...100).contains(soc) {
+                trip.endSocPct = soc
+            } else if let latestSoc {
+                trip.endSocPct = latestSoc
+            }
         }
         trip.averageSpeedKmH = trip.computedAverageSpeedKmH
         locationManager.stopTracking()
@@ -137,7 +148,7 @@ public final class TripTrackingManager {
     }
 
     @discardableResult
-    public func setDemoMode(_ enabled: Bool, endSoc: Double) -> Bool {
+    public func setDemoMode(_ enabled: Bool, endSoc: Double? = nil) -> Bool {
         guard enabled != isDemoMode else { return true }
         guard stopTrip(endSoc: endSoc) else { return false }
         demoTrips.removeAll()
@@ -279,6 +290,7 @@ public final class TripTrackingManager {
         guard let trip = rows.first, trip.endTime == nil else { return }
         trip.endTime = max(trip.samplePoints.map(\.timestamp).max() ?? trip.startTime, trip.startTime)
         trip.energyComplete = false
+        trip.distanceComplete = false
         trip.averageSpeedKmH = trip.computedAverageSpeedKmH
         if save() { UserDefaults.standard.removeObject(forKey: Self.checkpointKey) }
     }
@@ -315,6 +327,7 @@ public final class TripTrackingManager {
                 older.samples?.append(contentsOf: copies)
             }
             older.distanceKm += newer.distanceKm
+            older.distanceComplete = older.distanceComplete && newer.distanceComplete
             older.totalKWhUsed += newer.totalKWhUsed
             older.energyComplete = older.energyComplete && newer.energyComplete
             if let olderRecovered = older.totalKWhRecovered, let newerRecovered = newer.totalKWhRecovered {
@@ -393,48 +406,83 @@ public final class TripTrackingManager {
     }
 
     public func processTelemetrySnapshot(
-        _ telemetry: TelemetrySnapshot, vehicleName: String = "Vehicle", hasPowerData: Bool = true, requiresPowerForAutoStart: Bool = false
+        _ telemetry: TelemetrySnapshot, vehicleName: String = "Vehicle", hasPowerData: Bool = true,
+        requiresPowerForAutoStart: Bool = false, hasFreshVehicleSpeed: Bool? = nil, isVehicleConnected: Bool = true
     ) {
-        latestSoc = telemetry.stateOfChargePct
+        if let updatedAt = telemetry.socUpdatedAt,
+            (0...15).contains(Date.now.timeIntervalSince(updatedAt)),
+            telemetry.stateOfChargePct.isFinite, (0...100).contains(telemetry.stateOfChargePct)
+        {
+            latestSoc = telemetry.stateOfChargePct
+        }
+        if hasFreshVehicleSpeed == true {
+            if telemetry.speedKmH < 1 { vehicleWasStationary = true }
+            else if telemetry.speedKmH >= 5 { vehicleWasStationary = false }
+        }
 
         if isRecordingTrip {
-            recordSnapshot(telemetry, hasPowerData: hasPowerData)
+            recordSnapshot(
+                telemetry, hasPowerData: hasPowerData, hasFreshVehicleSpeed: hasFreshVehicleSpeed,
+                isVehicleConnected: isVehicleConnected)
 
             if isAutoTripEnabled {
                 // A missing speed reading is not "parked": the adapter or GPS can drop
                 // mid-drive, and the manager publishes an empty snapshot when that happens.
                 // An armed countdown keeps running (the car was last seen stationary), but
                 // an unarmed one is not started, so a Bluetooth drop cannot end a drive.
-                if RustCore.tripStationary(
+                let vehicleSpeedFresh = hasFreshVehicleSpeed ?? telemetry.hasFreshSpeed
+                if stationaryStartDate != nil && !vehicleSpeedFresh {
+                    startStationaryCountdownIfNeeded()
+                } else if RustCore.tripStationary(
                     isCharging: telemetry.isCharging,
-                    hasFreshSpeed: telemetry.hasFreshSpeed,
+                    hasFreshSpeed: vehicleSpeedFresh || (isVehicleConnected && telemetry.hasFreshSpeed && !vehicleWasStationary),
                     speedKmh: telemetry.speedKmH
                 ) {
                     startStationaryCountdownIfNeeded()
-                } else if telemetry.hasFreshSpeed {
+                } else if vehicleSpeedFresh || (isVehicleConnected && telemetry.hasFreshSpeed && !vehicleWasStationary) {
                     resetStationaryTimer()
                 }
             }
-        } else if isAutoTripEnabled {
+        } else if isAutoTripEnabled && isVehicleConnected {
             resetStationaryTimer()
 
+            let vehicleSpeedFresh = hasFreshVehicleSpeed ?? telemetry.hasFreshSpeed
+            let gpsSpeedFresh = isVehicleConnected && telemetry.hasFreshSpeed && !vehicleWasStationary
             if RustCore.tripAutoStart(
-                hasFreshSpeed: telemetry.hasFreshSpeed,
+                hasFreshSpeed: vehicleSpeedFresh || gpsSpeedFresh,
                 speedKmh: telemetry.speedKmH,
                 hasPowerData: hasPowerData,
                 requiresPowerForAutoStart: requiresPowerForAutoStart
             ) {
-                startTrip(startSoc: telemetry.stateOfChargePct, vehicleName: vehicleName)
-                recordSnapshot(telemetry, hasPowerData: hasPowerData)
+                startTrip(startSoc: latestSoc ?? 0, vehicleName: vehicleName)
+                recordSnapshot(
+                    telemetry, hasPowerData: hasPowerData, hasFreshVehicleSpeed: hasFreshVehicleSpeed,
+                    isVehicleConnected: isVehicleConnected)
             }
         }
     }
 
-    public func recordSnapshot(_ telemetry: TelemetrySnapshot, at now: Date = .now, hasPowerData: Bool = true) {
+    public func recordSnapshot(
+        _ telemetry: TelemetrySnapshot, at now: Date = .now, hasPowerData: Bool = true,
+        hasFreshVehicleSpeed: Bool? = nil, isVehicleConnected: Bool = true
+    ) {
         guard let trip = currentTrip, trip.endTime == nil else { return }
+        if telemetry.socUpdatedAt.map({ (0...15).contains(now.timeIntervalSince($0)) }) == true,
+            telemetry.stateOfChargePct.isFinite, (0...100).contains(telemetry.stateOfChargePct)
+        {
+            latestSoc = telemetry.stateOfChargePct
+        }
+        let vehicleSpeedFresh = hasFreshVehicleSpeed ?? telemetry.hasFreshSpeed
+        if vehicleSpeedFresh {
+            if telemetry.speedKmH < 1 { vehicleWasStationary = true }
+            else if telemetry.speedKmH >= 5 { vehicleWasStationary = false }
+        }
         // Integrate every update, but persist route/chart points at one-second resolution.
         // This keeps energy independent of the number of PIDs returned by a response.
-        var fallbackDistanceKm: Double?
+        let location = isDemoMode || !isVehicleConnected ? nil : locationManager.freshLocation(at: now)
+        let gpsCanSupplyDistance = location != nil && !vehicleWasStationary
+        let useGPSDistance = RustCore.tripUsesGPSDistance(
+            hasFreshVehicleSpeed: vehicleSpeedFresh, hasGPSDistance: gpsCanSupplyDistance)
         if let last = lastSampleTime {
             let interval = now.timeIntervalSince(last)
             let progress = TripMath.advance(
@@ -445,37 +493,58 @@ public final class TripTrackingManager {
                 intervalSeconds: interval,
                 speedKmH: telemetry.speedKmH,
                 powerKW: telemetry.powerKW,
-                hasFreshSpeed: telemetry.hasFreshSpeed,
+                hasFreshSpeed: !useGPSDistance
+                    && (vehicleSpeedFresh || (isVehicleConnected && location == nil && telemetry.hasFreshSpeed && !vehicleWasStationary)),
                 hasFreshPower: telemetry.hasFreshPower,
                 hasPowerData: hasPowerData,
                 isCharging: telemetry.isCharging)
             trip.energyComplete = progress.energyComplete
-            fallbackDistanceKm = progress.distanceKm
-            if isDemoMode { trip.distanceKm = progress.distanceKm }
+            if isDemoMode || !useGPSDistance { trip.distanceKm = progress.distanceKm }
             trip.totalKWhUsed = progress.kWhUsed
             trip.totalKWhRecovered = progress.kWhRecovered
+            let hasDistanceSource = vehicleSpeedFresh
+                || (isVehicleConnected && !vehicleWasStationary && (location != nil || telemetry.hasFreshSpeed))
+            if !RustCore.distanceIntervalComplete(intervalSeconds: interval, hasSpeedSource: hasDistanceSource) {
+                trip.distanceComplete = false
+            }
+            if location == nil, vehicleSpeedFresh {
+                vehicleDistanceDuringGPSGapKm += max(0, telemetry.speedKmH) * max(0, interval) / 3600
+            }
         }
         lastSampleTime = now
-        let location = isDemoMode ? nil : locationManager.freshLocation(at: now)
         if !isDemoMode {
             if location != nil {
                 let gpsDistance = locationManager.totalDistanceMeters
-                if gpsWasUnavailable {
-                    // The first recovered GPS total spans the same gap already estimated from
-                    // speed, so rebaseline and start applying only subsequent GPS deltas.
-                    lastGPSDistanceMeters = gpsDistance
-                    gpsWasUnavailable = false
+                if useGPSDistance {
+                    let delta = max(0, gpsDistance - lastGPSDistanceMeters) / 1000
+                    if !gpsGapWasDisconnected {
+                        trip.distanceKm += gpsWasUnavailable
+                            ? max(0, delta - vehicleDistanceDuringGPSGapKm) : delta
+                    }
                 } else {
-                    trip.distanceKm += max(0, gpsDistance - lastGPSDistanceMeters) / 1000
-                    lastGPSDistanceMeters = gpsDistance
+                    // Track the GPS baseline while OBD owns distance, so later fallback
+                    // cannot add the same segment a second time.
                 }
+                lastGPSDistanceMeters = gpsDistance
+                gpsWasUnavailable = false
+                vehicleDistanceDuringGPSGapKm = 0
+                gpsGapWasDisconnected = false
             } else {
                 gpsWasUnavailable = true
-                if let fallbackDistanceKm { trip.distanceKm = fallbackDistanceKm }
+                if !isVehicleConnected {
+                    gpsGapWasDisconnected = true
+                    lastGPSDistanceMeters = locationManager.totalDistanceMeters
+                    vehicleDistanceDuringGPSGapKm = 0
+                }
             }
         }
-        averageConsumption = trip.energyComplete && hasPowerData && trip.distanceKm > 0.1 ? trip.efficiencyKWhPer100Km : nil
-        trip.endSocPct = telemetry.stateOfChargePct
+        averageConsumption = trip.energyComplete && trip.distanceComplete && hasPowerData && trip.distanceKm > 0.1
+            ? trip.efficiencyKWhPer100Km : nil
+        if telemetry.socUpdatedAt.map({ (0...15).contains(now.timeIntervalSince($0)) }) == true,
+            telemetry.stateOfChargePct.isFinite, (0...100).contains(telemetry.stateOfChargePct)
+        {
+            trip.endSocPct = telemetry.stateOfChargePct
+        }
         trip.maxPowerKW = max(trip.maxPowerKW, telemetry.powerKW)
         trip.maxRegenKW = min(trip.maxRegenKW, telemetry.powerKW)
         if let lastSaveTime, now.timeIntervalSince(lastSaveTime) >= 30 {

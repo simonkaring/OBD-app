@@ -25,6 +25,31 @@ class HistoryStoreDatabaseTest {
     }
 
     @Test
+    fun versionThreeTripsMigrateWithUnknownDistanceCompleteness() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "history-test-${UUID.randomUUID()}.db"
+        val isolated = DatabaseContext(context, dbName)
+        val start = Instant.parse("2026-10-24T07:30:00Z")
+        try {
+            VoltLinkDatabase(isolated, dbName, 3).use { legacy ->
+                legacy.writableDatabase.execSQL(
+                    """INSERT INTO trips(
+                        id, start_time, distance_km, start_soc, end_soc, kwh_used,
+                        avg_speed, max_power, max_regen, vehicle_name, energy_complete
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    arrayOf("legacy", start.toEpochMilli(), 12.0, 80.0, 70.0, 4.0, 50.0, 20.0, 0.0, "EQA", 1),
+                )
+            }
+            val store = HistoryStore(isolated, CoroutineScope(Dispatchers.Unconfined))
+            val restored = store.backupSnapshot().trips.single()
+            assertEquals("legacy", restored.id)
+            assertEquals(false, restored.distanceComplete)
+        } finally {
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
     fun invalidSampleRollsBackWholeRestore() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbName = "history-test-${UUID.randomUUID()}.db"
@@ -75,7 +100,10 @@ class HistoryStoreDatabaseTest {
         val store = HistoryStore(DatabaseContext(context, dbName), CoroutineScope(Dispatchers.Unconfined))
         try {
             val start = Instant.parse("2026-10-24T07:30:00Z")
-            val original = TripRecord(id = "existing", startTime = start, distanceKm = 12.0, energyComplete = false)
+            val original = TripRecord(
+                id = "existing", startTime = start, distanceKm = 12.0,
+                energyComplete = false, distanceComplete = false,
+            )
             store.saveTrip(original, listOf(TripSample(start, speedKmH = 10.0)))
             val backup = HistoryBackup(
                 trips = listOf(
@@ -96,6 +124,7 @@ class HistoryStoreDatabaseTest {
             assertEquals(2, rows.size)
             assertEquals(12.0, rows.getValue("existing").distanceKm, 0.0)
             assertEquals(false, rows.getValue("existing").energyComplete)
+            assertEquals(false, rows.getValue("existing").distanceComplete)
             assertEquals(listOf(20.0, 30.0), rows.getValue("new").samples.map { it.speedKmH })
             assertEquals(10.0, rows.getValue("existing").samples.single().speedKmH, 0.0)
         } finally {

@@ -25,6 +25,7 @@ class TripHistoryInsightsTest {
         startSocPct = 80.0,
         totalKWhUsed = used,
         totalKWhRecovered = recovered,
+        distanceComplete = true,
     )
 
     @Test

@@ -66,7 +66,9 @@ struct StopTripIntent: AppIntent {
                 return "No trip is being recorded."
             }
             let saved = environment.tripTracker.stopTrip(
-                endSoc: environment.vehicleData.latestTelemetry.stateOfChargePct)
+                endSoc: environment.vehicleData.latestTelemetry.socUpdatedAt.map {
+                    (0...15).contains(Date.now.timeIntervalSince($0))
+                } == true ? environment.vehicleData.latestTelemetry.stateOfChargePct : nil)
             return saved ? "Trip saved." : "The trip could not be saved."
         }
         return .result(dialog: IntentDialog(stringLiteral: message))

@@ -250,4 +250,42 @@ class TripTrackerTest {
         testScheduler.advanceUntilIdle()
         assertFalse(fakeStore.savedTrips.single().first.energyComplete)
     }
+
+    @Test
+    fun missingSocDoesNotReplaceLastMeasuredTripSocIncludingZero() = testScope.runTest {
+        var now = Instant.parse("2026-10-25T10:00:00Z")
+        val recorder = TripTracker(testScope, fakeStore) { now }
+        recorder.start(80.0, "EQA")
+        recorder.process(
+            TelemetrySnapshot(stateOfChargePct = 0.0, socUpdatedAt = now),
+            "EQA",
+        )
+        now = now.plusSeconds(1)
+        recorder.process(TelemetrySnapshot(), "EQA")
+        recorder.stop()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(0.0, fakeStore.savedTrips.single().first.endSocPct, 0.0)
+    }
+
+    @Test
+    fun disconnectedGpsCannotAutoStartAndMissingDistanceSourceIsFlagged() = testScope.runTest {
+        var now = Instant.parse("2026-10-25T10:00:00Z")
+        val recorder = TripTracker(testScope, fakeStore) { now }
+        recorder.setAutoTrips(true)
+        val walkingGps = TelemetrySnapshot(speedKmH = 5.0, speedUpdatedAt = now)
+        recorder.process(walkingGps, "EQA", isVehicleConnected = false)
+        assertFalse(recorder.state.value.isRecording)
+
+        recorder.start(80.0, "EQA")
+        recorder.process(TelemetrySnapshot(), "EQA", isVehicleConnected = false)
+        now = now.plusSeconds(10)
+        recorder.process(TelemetrySnapshot(), "EQA", isVehicleConnected = false)
+        assertFalse(recorder.state.value.current!!.distanceComplete)
+        assertEquals(0.0, recorder.state.value.current!!.distanceKm, 0.0)
+        recorder.stop()
+        testScheduler.advanceUntilIdle()
+        assertFalse(fakeStore.savedTrips.single().first.distanceComplete)
+    }
+
 }

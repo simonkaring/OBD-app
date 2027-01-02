@@ -196,6 +196,14 @@ enum RustCore {
             isCharging: isCharging)
     }
 
+    static func tripUsesGPSDistance(hasFreshVehicleSpeed: Bool, hasGPSDistance: Bool) -> Bool {
+        tripUseGpsDistance(hasFreshVehicleSpeed: hasFreshVehicleSpeed, hasGpsDistance: hasGPSDistance)
+    }
+
+    static func distanceIntervalComplete(intervalSeconds: Double, hasSpeedSource: Bool) -> Bool {
+        tripDistanceIntervalComplete(intervalSeconds: intervalSeconds, hasSpeedSource: hasSpeedSource)
+    }
+
     static func serviceReminderDecision(
         remainingKm: Double,
         thresholdKm: Double,

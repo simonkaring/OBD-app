@@ -156,9 +156,14 @@ not clear.
 
 # Trip display
 
-Real trips use GPS distance with fresh vehicle speed as a fallback when GPS is
-unavailable. The recorder avoids counting the same interval again when GPS
-resumes. Demo trips always use simulated speed.
+Real trips prefer fresh vehicle speed over GPS distance, including when a GPS
+fix reports a stationary speed. GPS distance is the fallback while connected;
+overlapping distance is removed when GPS recovers after a vehicle-speed gap.
+Disconnected GPS cannot start or extend trips, which prevents walking from
+becoming vehicle distance. Intervals without a trustworthy source and gaps of
+five minutes or more mark distance incomplete. Migrated trip rows default to
+incomplete because older recordings did not persist source coverage. Demo trips
+use simulated speed.
 GPS fixes must be no more than 15 seconds old and cannot be future-dated.
 
 `TripDetailView` reduces stored `TelemetryPointModel` samples for rendering and

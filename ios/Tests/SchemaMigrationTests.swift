@@ -38,6 +38,7 @@ final class SchemaMigrationTests: XCTestCase {
         let trips = try context.fetch(FetchDescriptor<TripModel>())
         XCTAssertEqual(trips.map(\.id), [tripID], "Existing trips survive the schema upgrade")
         XCTAssertEqual(trips.first?.samplePoints.count, 1)
+        XCTAssertTrue(trips.first?.distanceComplete ?? false)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<ChargingSessionModel>()), 0)
     }
 }

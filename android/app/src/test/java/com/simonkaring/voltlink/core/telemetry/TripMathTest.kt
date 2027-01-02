@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TripMathTest {
+    @Test
+    fun `vehicle speed has priority over gps and missing distance is incomplete`() {
+        assertFalse(TripMath.useGpsDistance(hasFreshVehicleSpeed = true, hasGpsDistance = true))
+        assertTrue(TripMath.useGpsDistance(hasFreshVehicleSpeed = false, hasGpsDistance = true))
+        assertFalse(TripMath.distanceIntervalComplete(1.0, hasSpeedSource = false))
+        assertFalse(TripMath.distanceIntervalComplete(300.0, hasSpeedSource = true))
+    }
+
     private fun advance(
         distanceKm: Double = 0.0,
         kWhUsed: Double = 0.0,

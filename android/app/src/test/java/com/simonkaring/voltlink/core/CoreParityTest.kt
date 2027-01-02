@@ -422,6 +422,7 @@ class CoreParityTest {
             totalKWhUsed = case.dbl("total_kwh_used"),
             totalKWhRecovered = case.optionalDbl("total_kwh_recovered"),
             energyComplete = case["energy_complete"]?.jsonPrimitive?.boolean ?: true,
+            distanceComplete = case["distance_complete"]?.jsonPrimitive?.boolean ?: true,
         )
     }
 

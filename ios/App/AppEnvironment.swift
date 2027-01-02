@@ -143,10 +143,12 @@ public final class AppEnvironment: ObservableObject {
 
         vData.prepareDemoModeChange = { [weak vData, weak tTracker, weak cTracker] enabled in
             guard let vData, let tTracker, let cTracker else { return false }
-            let soc = vData.latestTelemetry.stateOfChargePct
+            let soc = vData.latestTelemetry.socUpdatedAt.map { (0...15).contains(Date.now.timeIntervalSince($0)) }
+                == true ? vData.latestTelemetry.stateOfChargePct : nil
             // Save both real recordings before switching either manager to transient data.
             guard tTracker.stopTrip(endSoc: soc), cTracker.stopSession(endSoc: soc) else { return false }
-            return tTracker.setDemoMode(enabled, endSoc: soc) && cTracker.setDemoMode(enabled, endSoc: soc)
+            return tTracker.setDemoMode(enabled, endSoc: soc)
+                && cTracker.setDemoMode(enabled, endSoc: soc ?? cTracker.currentSession?.endSocPct ?? 0)
         }
 
         // `Published` used to replay its current value on subscription; mirror that so
@@ -165,7 +167,9 @@ public final class AppEnvironment: ObservableObject {
                 let hasPower = vData?.isDemoMode == true || (vData?.liveMetrics.contains(.power) == true && snapshot.hasFreshPower)
                 tTracker?.processTelemetrySnapshot(
                     snapshot, vehicleName: vData?.vehicleName ?? "Vehicle", hasPowerData: hasPower,
-                    requiresPowerForAutoStart: vData?.supportedMetrics.contains(.power) == true)
+                    requiresPowerForAutoStart: vData?.supportedMetrics.contains(.power) == true,
+                    hasFreshVehicleSpeed: vData?.hasFreshVehicleSpeed == true,
+                    isVehicleConnected: vData?.connectionState.isConnected == true)
                 cTracker?.processTelemetrySnapshot(snapshot, displayedSoc: vData?.displayedTelemetry.stateOfChargePct)
                 guard let self, let vData else { return }
                 self.publishSharedState(snapshot: snapshot, vehicleData: vData, tripTracker: tTracker)
@@ -215,10 +219,7 @@ public final class AppEnvironment: ObservableObject {
         locationManager.$currentLocation
             .compactMap { $0 }
             .sink { location in
-                guard location.speed >= 0,
-                    vData.hasSelectedVehicle,
-                    vData.connectionState.isConnected,
-                    !vData.isDemoMode
+                guard location.speed >= 0, vData.hasSelectedVehicle, vData.connectionState.isConnected, !vData.isDemoMode
                 else { return }
                 vData.applyExternalSpeed(location.speed * 3.6, timestamp: location.timestamp)
             }

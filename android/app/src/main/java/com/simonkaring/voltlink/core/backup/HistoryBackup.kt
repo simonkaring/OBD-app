@@ -103,6 +103,7 @@ data class HistoryBackup(
                     maxRegenKW = trip.maxRegenKW,
                     vehicleName = trip.vehicleName,
                     energyComplete = trip.energyComplete,
+                    distanceComplete = trip.distanceComplete,
                     samples = trip.samples.map { it.toBackup() },
                 )
             },
@@ -251,6 +252,7 @@ data class BackupTrip(
     val maxRegenKW: Double = 0.0,
     val vehicleName: String = "Vehicle",
     val energyComplete: Boolean? = null,
+    val distanceComplete: Boolean? = null,
     val samples: List<BackupTripSample> = emptyList(),
 ) {
     fun toRecord(): TripRecord = TripRecord(
@@ -267,6 +269,7 @@ data class BackupTrip(
         maxRegenKW = maxRegenKW,
         vehicleName = vehicleName,
         energyComplete = energyComplete ?: true,
+        distanceComplete = distanceComplete ?: true,
     )
 
     fun toSamples(): List<TripSample> = samples.map {

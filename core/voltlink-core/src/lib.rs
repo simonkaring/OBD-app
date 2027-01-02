@@ -682,6 +682,24 @@ pub fn trip_math_advance(
     )
 }
 
+/// Whether GPS distance should be used instead of fresh vehicle speed.
+#[uniffi::export]
+pub fn trip_use_gps_distance(has_fresh_vehicle_speed: bool, has_gps_distance: bool) -> bool {
+    trip_math::use_gps_distance(has_fresh_vehicle_speed, has_gps_distance)
+}
+
+/// Whether this trip interval had a usable distance source.
+#[uniffi::export]
+pub fn trip_distance_interval_complete(interval_seconds: f64, has_speed_source: bool) -> bool {
+    trip_math::distance_interval_complete(interval_seconds, has_speed_source)
+}
+
+/// Great-circle distance between GPS fixes in meters, with invalid/jump rejection.
+#[uniffi::export]
+pub fn trip_gps_distance_meters(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
+    trip_math::gps_distance_meters(lat1, lon1, lat2, lon2)
+}
+
 /// Every reading a profile emits for one response command.
 #[uniffi::export]
 pub fn profile_configuration(profile: VehicleProfileKind) -> VehicleProfileConfiguration {

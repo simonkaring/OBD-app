@@ -20,6 +20,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.simonkaring.voltlink.MainActivity
 import com.simonkaring.voltlink.R
+import com.simonkaring.voltlink.core.telemetry.TripMath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,12 +51,26 @@ object TripLocation {
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+    private val _totalDistanceMeters = MutableStateFlow(0.0)
+    val totalDistanceMeters: StateFlow<Double> = _totalDistanceMeters.asStateFlow()
+    private var previousDistanceFix: LocationFix? = null
 
     fun record(fix: LocationFix) {
         _latest.value = fix
+        if (_isRecording.value) {
+            previousDistanceFix?.let { previous ->
+                _totalDistanceMeters.value += TripMath.gpsDistanceMeters(
+                    previous.latitude, previous.longitude, fix.latitude, fix.longitude)
+            }
+            previousDistanceFix = fix
+        }
     }
 
     fun markRecording(recording: Boolean) {
+        if (recording && !_isRecording.value) {
+            _totalDistanceMeters.value = 0.0
+            previousDistanceFix = null
+        }
         _isRecording.value = recording
     }
 
@@ -72,6 +87,8 @@ object TripLocation {
     fun clear() {
         _latest.value = null
         _isRecording.value = false
+        _totalDistanceMeters.value = 0.0
+        previousDistanceFix = null
     }
 
     /** Matches the iOS `TripLocationManager` accuracy bound. */

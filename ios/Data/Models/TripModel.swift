@@ -45,6 +45,7 @@ public final class TripModel {
     public var endSocPct: Double = 0
     public var totalKWhUsed: Double = 0
     public var energyComplete: Bool = true
+    public var distanceComplete: Bool = false
     /// Nil for older recordings which did not track recovered energy.
     public var totalKWhRecovered: Double?
     public var averageSpeedKmH: Double = 0
@@ -70,6 +71,7 @@ public final class TripModel {
         self.startSocPct = startSocPct
         self.endSocPct = startSocPct
         self.totalKWhUsed = 0.0
+        self.distanceComplete = true
         self.totalKWhRecovered = 0.0
         self.averageSpeedKmH = 0.0
         self.maxPowerKW = 0.0

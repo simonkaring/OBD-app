@@ -134,6 +134,7 @@ final class TripPersistenceTests: XCTestCase {
 
         XCTAssertEqual(localTrip.endTime, lastTripPoint)
         XCTAssertFalse(localTrip.energyComplete)
+        XCTAssertFalse(localTrip.distanceComplete)
         XCTAssertEqual(localSession.endTime, localSession.lastReadingAt)
         XCTAssertTrue(localSession.interrupted)
         XCTAssertNil(otherDeviceTrip.endTime)

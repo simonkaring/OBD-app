@@ -101,10 +101,13 @@ class VoltLinkApplication : Application() {
             }
         }
         appScope.launch {
-            combine(TripLocation.latest, TripLocation.isRecording, vehicleData.isDemoMode) { _, recording, demo ->
-                if (recording && !demo) TripLocation.fixFor(Instant.now()) else null
+            combine(TripLocation.latest, TripLocation.isRecording, vehicleData.isDemoMode, vehicleData.connectionState) {
+                    _, recording, demo, connection ->
+                if (recording && !demo && connection.isConnected) TripLocation.fixFor(Instant.now()) else null
             }.collectLatest { fix ->
-                if (fix != null && fix.speedKmH.isFinite() && tripTracker.state.value.isRecording) {
+                if (fix != null && fix.speedKmH.isFinite() && tripTracker.state.value.isRecording &&
+                    vehicleData.connectionState.value.isConnected
+                ) {
                     vehicleData.applyExternalSpeed(fix.speedKmH, fix.timestamp)
                     val age = Duration.between(fix.timestamp, Instant.now()).toMillis()
                     delay((TripLocation.staleAfterSeconds * 1_000).toLong() - age)
@@ -241,7 +244,13 @@ class VoltLinkApplication : Application() {
                     chargingTracker.setDemoMode(feed.isDemoMode)
                 } else {
                     val hasPower = feed.isDemoMode || TelemetryMetric.POWER in feed.liveMetrics
-                    tripTracker.process(feed.snapshot, vehicleData.vehicleDisplayName, hasPowerData = hasPower)
+                    tripTracker.process(
+                        feed.snapshot,
+                        vehicleData.vehicleDisplayName,
+                        hasPowerData = hasPower,
+                        hasFreshVehicleSpeed = vehicleData.hasFreshVehicleSpeed(),
+                        isVehicleConnected = vehicleData.connectionState.value.isConnected,
+                    )
                     chargingTracker.onTelemetry(feed.snapshot, feed.targetPercent.toDouble())
                 }
                 // Battery health is a measured SOH reading, never a simulated one. SOH arrives on
