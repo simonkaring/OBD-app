@@ -107,12 +107,17 @@ public protocol OBDConnectionProtocol: AnyObject {
     var delegate: OBDConnectionDelegate? { get set }
     func connect(peripheralName: String?)
     func disconnect()
+    /// Schedules another background attempt to reach the saved adapter after a failure.
+    func retryConnectionLater()
     /// Completion runs on the main actor so callers can resume continuations and
     /// mutate published state without hopping actors.
     func sendCommand(_ command: String, completion: (@MainActor @Sendable (Result<String, Error>) -> Void)?)
 }
 
 extension OBDConnectionProtocol {
+    /// Adapters that do not remember a device (demo, mocks) have nothing to retry.
+    public func retryConnectionLater() {}
+
     /// Reset restores automatic functional addressing for both 11- and 29-bit OBD.
     /// It also removes profile-specific receive filters, priority and raw CAN formatting.
     public static var diagnosticSetupCommands: [String] {

@@ -114,6 +114,7 @@ fun SettingsScreen(
     val alertChargeTarget by settings.alertChargeTargetReached.collectAsStateWithLifecycle()
     val alertChargingFinished by settings.alertChargingFinished.collectAsStateWithLifecycle()
     val alertAdapterDisconnected by settings.alertAdapterDisconnected.collectAsStateWithLifecycle()
+    val autoReconnectAdapter by settings.autoReconnectAdapter.collectAsStateWithLifecycle()
     val alertFaultCodes by settings.alertFaultCodes.collectAsStateWithLifecycle()
     val serviceRemindersEnabled by settings.serviceRemindersEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -152,6 +153,16 @@ fun SettingsScreen(
                         checked = isDemoMode,
                         onCheckedChange = { manager.setDemoMode(it) },
                         switchModifier = Modifier.testTag(DEMO_MODE_TOGGLE_TAG),
+                    )
+                    SettingDivider()
+                    ToggleRow(
+                        title = stringResource(R.string.settings_auto_reconnect_title),
+                        subtitle = stringResource(R.string.settings_auto_reconnect_subtitle),
+                        checked = autoReconnectAdapter,
+                        onCheckedChange = { enabled ->
+                            settings.setAutoReconnectAdapter(enabled)
+                            manager.autoReconnectPreferenceChanged()
+                        },
                     )
                     SettingDivider()
                     Text(

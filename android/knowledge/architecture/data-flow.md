@@ -19,7 +19,12 @@ sources:
 # The chain
 
 1. **Connection** — `services/BleObdConnection` drives the adapter: writes a command, collects
-   ELM327 notifications until its terminator, and reports the raw text. Initialization commands
+   ELM327 notifications until its terminator, and reports the raw text. `VehicleDataManager`
+   retries the adapter address saved in Settings in the background every 10 s while
+   disconnected, on any screen, unless the "Reconnect to last adapter" setting is off;
+   retries start at launch, when the setting or demo mode turns on/off, and after a dropped
+   link or failed setup. A manual scan or disconnect stops them until the user connects
+   again or the app restarts. Initialization commands
    (`AT Z`, `AT E0`, `AT S1`, protocol and header setup) come from the profile and are verified
    with one retry, because a single dropped notification is common right after the link comes up.
    If a route command fails, polling skips dependent reads until a valid route is set.

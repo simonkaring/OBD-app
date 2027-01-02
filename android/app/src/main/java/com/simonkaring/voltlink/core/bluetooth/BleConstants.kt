@@ -71,6 +71,9 @@ object BleConstants {
      */
     const val STALE_RESPONSE_DRAIN_DELAY_MS: Long = 300
 
+    /** Delay between background reconnect attempts to the last adapter while disconnected. */
+    const val AUTO_RECONNECT_RETRY_MS: Long = 10_000
+
     /** Names that identify an OBD-II adapter during a scan. */
     const val ADAPTER_NAME_HINT_REGEX = "(?i)(vgate|vlinker|obd|elm|icar|veepeak|konnwei|carista|kds)"
 

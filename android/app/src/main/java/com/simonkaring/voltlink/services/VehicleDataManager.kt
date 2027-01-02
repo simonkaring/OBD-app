@@ -13,13 +13,17 @@ import com.simonkaring.voltlink.core.vehicles.VehicleModelEntry
 import com.simonkaring.voltlink.core.vehicles.VehicleProfile
 import com.simonkaring.voltlink.core.vehicles.VehicleProfileId
 import com.simonkaring.voltlink.data.SettingsStore
+import com.simonkaring.voltlink.core.bluetooth.BleConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 
 /**
  * Main-actor telemetry facade: owns the active connection (real BLE or demo), initialises the
@@ -68,6 +72,9 @@ class VehicleDataManager(
     private var initializeJob: Job? = null
     private var isCommandSessionActive = false
     private var isInitializing = false
+    private var autoReconnectJob: Job? = null
+    private var autoReconnectSuppressed = false
+    private var isManualScanActive = false
 
     private val commandMetrics = mutableMapOf<String, MutableSet<TelemetryMetric>>()
     private val commandMisses = mutableMapOf<String, Int>()
@@ -83,9 +90,55 @@ class VehicleDataManager(
         _connectionState.value = active.state.value
         stateJob = scope.launch {
             active.state.collect { state ->
-                if (connection === active) _connectionState.value = state
+                if (connection === active) {
+                    _connectionState.value = state
+                    if (active === bleConnection && shouldAutoReconnect()) startAutoReconnect()
+                }
             }
         }
+    }
+
+    private fun shouldAutoReconnect(): Boolean = AutoReconnectPolicy.shouldRetry(
+        isDemoMode = _isDemoMode.value,
+        suppressed = autoReconnectSuppressed,
+        isManualScan = isManualScanActive,
+        enabled = settings.autoReconnectAdapter.value,
+        isBleConnection = connection === bleConnection,
+        lastAdapterAddress = settings.lastAdapterAddress,
+        connectionState = bleConnection.state.value,
+    )
+
+    /**
+     * Retries the adapter used last in the background while the app is open, on any screen.
+     * Stops while connected, during a manual scan, in demo mode, or after a manual disconnect.
+     */
+    private fun startAutoReconnect() {
+        if (autoReconnectJob?.isActive == true) return
+        if (!shouldAutoReconnect()) return
+        autoReconnectJob = scope.launch {
+            // Let the caller finish (scan, demo switch, explicit connect) before the first attempt.
+            yield()
+            while (isActive && shouldAutoReconnect()) {
+                val address = settings.lastAdapterAddress ?: break
+                connection.connect(address)
+                if (!isActive) break
+                if (connection.state.value.isConnected) {
+                    initializeProfile()
+                    if (connection.state.value.isConnected || !isActive) break
+                }
+                delay(BleConstants.AUTO_RECONNECT_RETRY_MS)
+            }
+        }
+    }
+
+    private fun stopAutoReconnect() {
+        autoReconnectJob?.cancel()
+        autoReconnectJob = null
+    }
+
+    /** Applies a change to the "Reconnect to last adapter" setting immediately. */
+    fun autoReconnectPreferenceChanged() {
+        if (settings.autoReconnectAdapter.value) startAutoReconnect() else stopAutoReconnect()
     }
 
     // ---------------------------------------------------------------- connection lifecycle
@@ -96,9 +149,12 @@ class VehicleDataManager(
      */
     fun setDemoMode(enabled: Boolean) {
         if (_isDemoMode.value == enabled) return
+        autoReconnectSuppressed = false
+        stopAutoReconnect()
         stopPolling()
-        connection.disconnect()
+        // Flip the flag first so the old source's disconnect cannot restart BLE retries.
         _isDemoMode.value = enabled
+        connection.disconnect()
         connection = if (enabled) mockAdapter else bleConnection
         if (enabled) mockAdapter.startSimulation()
         observeConnectionState()
@@ -110,28 +166,52 @@ class VehicleDataManager(
     }
 
     fun startScan() {
+        isManualScanActive = true
         if (_isDemoMode.value) setDemoMode(false)
+        stopAutoReconnect()
+        if (!bleConnection.state.value.isConnected) bleConnection.disconnect()
         bleConnection.startScan()
     }
 
-    fun stopScan() = bleConnection.stopScan()
+    fun stopScan() {
+        bleConnection.stopScan()
+        isManualScanActive = false
+        startAutoReconnect()
+    }
 
     fun connectToAdapter(address: String? = null) {
         if (_isDemoMode.value) setDemoMode(false)
+        isManualScanActive = false
+        autoReconnectSuppressed = false
+        stopAutoReconnect()
+        // Remember the chosen adapter even if this attempt fails, so background retries reach it.
+        address?.let { settings.lastAdapterAddress = it }
         scope.launch {
             connection.connect(address ?: settings.lastAdapterAddress)
             if (connection.state.value.isConnected) {
-                address?.let { settings.lastAdapterAddress = it }
                 initializeProfile()
             }
         }
     }
 
     fun disconnect() {
+        autoReconnectSuppressed = true
+        stopAutoReconnect()
         stopPolling()
         connection.disconnect()
         reducer.resetValidity()
         publish()
+    }
+
+    /** Drops the link after an adapter failure; background reconnect keeps retrying. */
+    fun disconnectForRetry() {
+        autoReconnectSuppressed = false
+        stopAutoReconnect()
+        stopPolling()
+        connection.disconnect()
+        reducer.resetValidity()
+        publish()
+        startAutoReconnect()
     }
 
     /** Name shown for the current vehicle: the catalog row when one was picked, else the profile. */
@@ -173,16 +253,20 @@ class VehicleDataManager(
         publish()
         var failedCommand: String? = null
         var failedReply: String? = null
-        for (command in selectedProfile.initializationCommands) {
-            if (!connection.state.value.isConnected) break
-            val reply = rejectedReply(command)
-            if (reply != null) {
-                failedCommand = command
-                failedReply = reply
-                break
+        try {
+            for (command in selectedProfile.initializationCommands) {
+                if (!connection.state.value.isConnected) break
+                val reply = rejectedReply(command)
+                if (reply != null) {
+                    failedCommand = command
+                    failedReply = reply
+                    break
+                }
             }
+        } finally {
+            // Also runs when a reconnect job is cancelled mid-setup, so the flag never sticks.
+            isInitializing = false
         }
-        isInitializing = false
         when {
             failedCommand != null ->
                 handleRoutingFailure("$failedCommand during profile initialisation", failedReply)
@@ -368,4 +452,24 @@ class VehicleDataManager(
     }
 
     val simulation: MockDrivingSimulation get() = mockAdapter.simulation
+}
+
+/** Pure retry rules, kept separate so the decision can be tested without Android. */
+internal object AutoReconnectPolicy {
+    fun shouldRetry(
+        isDemoMode: Boolean,
+        suppressed: Boolean,
+        isManualScan: Boolean,
+        enabled: Boolean,
+        isBleConnection: Boolean,
+        lastAdapterAddress: String?,
+        connectionState: BleConnectionState,
+    ): Boolean {
+        if (isDemoMode || suppressed || isManualScan || !enabled) return false
+        if (!isBleConnection || lastAdapterAddress == null) return false
+        return when (connectionState) {
+            BleConnectionState.Disconnected, is BleConnectionState.Error -> true
+            else -> false
+        }
+    }
 }

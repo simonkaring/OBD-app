@@ -22,6 +22,11 @@ BLE adapter -> ISO-TP parser -> vehicle profile -> VehicleDataManager -> SwiftUI
 ```
 
 1. `Core/Bluetooth/BluetoothManager` owns the CoreBluetooth/ELM327 connection.
+   It remembers the last adapter and tries it again in the background every 10 s on
+   any screen while disconnected (unless the "Reconnect to Last Adapter" pref is
+   off). Retries start on launch, when Bluetooth powers on, after a dropped link,
+   and after a failed profile setup; a manual scan or disconnect stops them until
+   the user connects again or the app restarts.
 2. `Services/TelemetryPollingLoop` sends profile polling commands in round-robin
    order, awaiting each reply, and keeps a short settling delay. It is a
    `@MainActor` class whose work runs in a cancellable `Task`; `stopPolling()`

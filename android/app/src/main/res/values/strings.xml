@@ -172,6 +172,8 @@
     <string name="settings_connection">Connection</string>
     <string name="settings_demo_title">Demo / Simulation mode</string>
     <string name="settings_demo_subtitle">Stream simulated telemetry without an adapter</string>
+    <string name="settings_auto_reconnect_title">Reconnect to last adapter</string>
+    <string name="settings_auto_reconnect_subtitle">Retry the adapter used last every 10 seconds while disconnected</string>
     <string name="settings_state_connected">Connected to %1$s</string>
     <string name="settings_state_connecting">Connecting to %1$s…</string>
     <string name="settings_state_scanning">Scanning for adapters…</string>

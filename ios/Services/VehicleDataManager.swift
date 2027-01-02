@@ -923,6 +923,7 @@ public final class VehicleDataManager: OBDConnectionDelegate {
                 self.obdConnection.disconnect()
                 self.connectionState = .error(
                     "Adapter setup failed at \(command) (\(Self.describeReply(result))). Reconnect the scanner.")
+                self.obdConnection.retryConnectionLater()
                 return
             }
             self.initializeProfile(commandIndex: commandIndex + 1, resumePolling: resumePolling)

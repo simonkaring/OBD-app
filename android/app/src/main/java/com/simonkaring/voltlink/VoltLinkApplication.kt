@@ -206,7 +206,9 @@ class VoltLinkApplication : Application() {
                     (state is com.simonkaring.voltlink.core.obd.BleConnectionState.Error ||
                         state is com.simonkaring.voltlink.core.obd.BleConnectionState.Disconnected)
                 if (lostRealConnection) chargingTracker.onDisconnected()
-                if (state is com.simonkaring.voltlink.core.obd.BleConnectionState.Error &&
+                // Only a link that was really up may alert; retry failures are not a new loss.
+                if (lostRealConnection &&
+                    state is com.simonkaring.voltlink.core.obd.BleConnectionState.Error &&
                     vehicleData.settings.alertAdapterDisconnected.value
                 ) {
                     notifications.notifyAdapterLost(tripTracker.state.value.isRecording)

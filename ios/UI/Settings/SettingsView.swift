@@ -725,6 +725,9 @@ private struct BluetoothSettingsView: View {
         }
         .navigationTitle("Bluetooth")
         .inlineTitleDisplayMode()
+        .onChange(of: autoReconnectToAdapter) { _, _ in
+            (vehicleData.obdConnection as? BluetoothManager)?.applyAutoReconnectPreference()
+        }
     }
 }
 

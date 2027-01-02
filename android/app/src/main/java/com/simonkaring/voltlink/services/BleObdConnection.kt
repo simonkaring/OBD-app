@@ -245,11 +245,23 @@ class BleObdConnection(
 
     @SuppressLint("MissingPermission")
     override suspend fun connect(deviceAddress: String?) {
+        // Background reconnect can run before the permission gate's dialog is answered.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            _state.value = BleConnectionState.Error("Bluetooth permission is required to connect")
+            return
+        }
         val adapter = adapter ?: run {
             _state.value = BleConnectionState.Error("This device does not support Bluetooth")
             return
         }
-        if (!adapter.isEnabled) {
+        val enabled = try {
+            adapter.isEnabled
+        } catch (e: SecurityException) {
+            false
+        }
+        if (!enabled) {
             _state.value = BleConnectionState.Error("Bluetooth is off")
             return
         }

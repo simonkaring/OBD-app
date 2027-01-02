@@ -79,6 +79,9 @@ public enum BLEConstants {
     public static let defaultTimeout: TimeInterval = 4.0
     public static let connectionTimeout: TimeInterval = 10.0
 
+    // Delay between background reconnect attempts to the last adapter while disconnected.
+    public static let autoReconnectRetryInterval: TimeInterval = 10.0
+
     // Grace period after a command timeout before dispatching the next command,
     // so a late/stale BLE notification for the timed-out command drains and gets
     // discarded instead of being merged into the next command's response buffer.

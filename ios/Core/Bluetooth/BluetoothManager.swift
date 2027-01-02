@@ -31,7 +31,9 @@ public final class BluetoothManager: NSObject, ObservableObject, OBDConnectionPr
     /// Remember the last adapter so relaunching doesn't force another scan.
     static let lastPeripheralIDKey = "lastConnectedPeripheralID"
     static let autoReconnectKey = "autoReconnectToAdapter"
-    private var didAttemptAutoReconnect = false
+    private var autoReconnectTimer: Timer?
+    /// Test hook: reports whether a background retry timer is pending.
+    var isAutoReconnectRetryScheduled: Bool { autoReconnectTimer != nil }
     private var boundService: CBService?
     private var writeCharacteristic: CBCharacteristic?
     private var notifyCharacteristic: CBCharacteristic?
@@ -84,7 +86,8 @@ public final class BluetoothManager: NSObject, ObservableObject, OBDConnectionPr
         state = .ready(deviceName: "Test Adapter")
     }
 
-    deinit {
+    isolated deinit {
+        autoReconnectTimer?.invalidate()
         if let failure = captureWriter?.finish() {
             NSLog("OBD capture close failed; file may be partial: %@", failure.localizedDescription)
         }
@@ -176,6 +179,7 @@ public final class BluetoothManager: NSObject, ObservableObject, OBDConnectionPr
 
     public func connect(peripheralName: String? = nil) {
         guard activePeripheral == nil else { return }
+        stopAutoReconnectRetry()
         state = .scanning
         discoveredDevices.removeAll()
         delegate?.obdConnectionStateDidChange(state)
@@ -186,6 +190,7 @@ public final class BluetoothManager: NSObject, ObservableObject, OBDConnectionPr
 
     public func connect(to peripheral: CBPeripheral) {
         guard peripheral !== activePeripheral else { return }
+        stopAutoReconnectRetry()
         if activePeripheral != nil { disconnect() }
         centralManager.stopScan()
         activePeripheral = peripheral
@@ -200,6 +205,7 @@ public final class BluetoothManager: NSObject, ObservableObject, OBDConnectionPr
     }
 
     public func disconnect() {
+        stopAutoReconnectRetry()
         centralManager?.stopScan()
         if let peripheral = activePeripheral {
             centralManager.cancelPeripheralConnection(peripheral)
@@ -218,6 +224,7 @@ public final class BluetoothManager: NSObject, ObservableObject, OBDConnectionPr
                     self.disconnect()
                     self.state = .error("Connection to \(deviceName) timed out")
                     self.delegate?.obdConnectionStateDidChange(self.state)
+                    self.scheduleAutoReconnectRetry()
                 }
             }
         }
@@ -426,33 +433,91 @@ private final class CaptureLogWriter: @unchecked Sendable {
 }
 
 extension BluetoothManager: @preconcurrency CBCentralManagerDelegate {
-    /// Reconnect to the adapter used last, without rescanning. Called once per launch
-    /// when Bluetooth becomes available; the user's manual scan still overrides it.
-    public func attemptAutoReconnect() {
-        guard !didAttemptAutoReconnect, activePeripheral == nil, centralManager != nil else { return }
-        didAttemptAutoReconnect = true
-        guard UserDefaults.standard.object(forKey: Self.autoReconnectKey) as? Bool ?? true,
-            let saved = UserDefaults.standard.string(forKey: Self.lastPeripheralIDKey),
-            let identifier = UUID(uuidString: saved),
-            centralManager.state == .poweredOn
+    private var autoReconnectEnabled: Bool {
+        UserDefaults.standard.object(forKey: Self.autoReconnectKey) as? Bool ?? true
+    }
+
+    private var savedPeripheralID: UUID? {
+        UserDefaults.standard.string(forKey: Self.lastPeripheralIDKey).flatMap(UUID.init(uuidString:))
+    }
+
+    /// Reconnect to the adapter used last, then keep retrying in the background while
+    /// disconnected. Runs on any screen; a manual scan or disconnect overrides it.
+    private func beginAutoReconnect() {
+        attemptAutoReconnect()
+        scheduleAutoReconnectRetry()
+    }
+
+    private func scheduleAutoReconnectRetry() {
+        guard autoReconnectTimer == nil, autoReconnectEnabled, savedPeripheralID != nil,
+            centralManager != nil, !state.isConnected
         else { return }
+        let timer = Timer(timeInterval: BLEConstants.autoReconnectRetryInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.attemptAutoReconnect() }
+        }
+        autoReconnectTimer = timer
+        // Common modes keep retrying while a list scrolls or a menu is open.
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func stopAutoReconnectRetry() {
+        autoReconnectTimer?.invalidate()
+        autoReconnectTimer = nil
+    }
+
+    /// Try the saved adapter once, without rescanning.
+    public func attemptAutoReconnect() {
+        guard let centralManager, centralManager.state == .poweredOn,
+            activePeripheral == nil
+        else { return }
+        switch state {
+        case .scanning, .connecting, .ready, .demoMode:
+            return
+        case .disconnected, .error:
+            break
+        }
+        guard autoReconnectEnabled, let identifier = savedPeripheralID else {
+            stopAutoReconnectRetry()
+            return
+        }
         let known = centralManager.retrievePeripherals(withIdentifiers: [identifier])
         guard let peripheral = known.first else { return }
         connect(to: peripheral)
     }
 
+    /// Keeps trying after an adapter setup or routing failure, for example while the car is off.
+    public func retryConnectionLater() {
+        guard !state.isConnected else { return }
+        scheduleAutoReconnectRetry()
+    }
+
+    /// Applies a change to the "Reconnect to Last Adapter" setting immediately.
+    public func applyAutoReconnectPreference() {
+        if autoReconnectEnabled {
+            attemptAutoReconnect()
+            scheduleAutoReconnectRetry()
+        } else {
+            stopAutoReconnectRetry()
+        }
+    }
+
     public func forgetSavedAdapter() {
+        stopAutoReconnectRetry()
         UserDefaults.standard.removeObject(forKey: Self.lastPeripheralIDKey)
     }
 
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
-            if case .scanning = state {
+            switch state {
+            case .scanning:
                 central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
-            } else if case .disconnected = state {
-                attemptAutoReconnect()
+            case .disconnected, .error:
+                beginAutoReconnect()
+            default:
+                break
             }
         } else {
+            stopAutoReconnectRetry()
             state = .error("Bluetooth is off or unauthorized")
             resetConnectionState()
             Haptics.error()
@@ -476,7 +541,9 @@ extension BluetoothManager: @preconcurrency CBCentralManagerDelegate {
 
         if matchesKnownService || matchesName {
             central.stopScan()
+            stopAutoReconnectRetry()
             activePeripheral = peripheral
+            UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.lastPeripheralIDKey)
             peripheral.delegate = self
             let devName = name.isEmpty ? "OBD Adapter" : name
             state = .connecting(deviceName: devName)
@@ -499,6 +566,7 @@ extension BluetoothManager: @preconcurrency CBCentralManagerDelegate {
         resetConnectionState()
         state = .error(msg)
         delegate?.obdConnectionStateDidChange(state)
+        scheduleAutoReconnectRetry()
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
@@ -506,6 +574,7 @@ extension BluetoothManager: @preconcurrency CBCentralManagerDelegate {
         state = .disconnected
         resetConnectionState()
         delegate?.obdConnectionStateDidChange(state)
+        scheduleAutoReconnectRetry()
     }
 }
 
@@ -517,6 +586,7 @@ extension BluetoothManager: @preconcurrency CBPeripheralDelegate {
             resetConnectionState()
             state = .error(msg)
             delegate?.obdConnectionStateDidChange(state)
+            scheduleAutoReconnectRetry()
             return
         }
 
@@ -578,11 +648,13 @@ extension BluetoothManager: @preconcurrency CBPeripheralDelegate {
                 resetConnectionState()
                 state = .error(msg)
                 delegate?.obdConnectionStateDidChange(state)
+                scheduleAutoReconnectRetry()
             }
             return
         }
         guard case .connecting = state else { return }
         cancelConnectionTimeout()
+        stopAutoReconnectRetry()
         let devName = peripheral.name ?? "OBD Adapter"
         state = .ready(deviceName: devName)
         Haptics.success()

@@ -242,7 +242,7 @@ class DtcScannerService(
                 errorMessage = "Profile restoration failed. Reconnect the scanner.",
                 scanSucceeded = false,
             )
-            manager.disconnect()
+            manager.disconnectForRetry()
         }
     }
 

@@ -79,6 +79,9 @@ class SettingsStore(context: Context) {
     private val _autoTrips = MutableStateFlow(prefs.getBoolean(KEY_AUTO_TRIPS, true))
     val autoTrips: StateFlow<Boolean> = _autoTrips.asStateFlow()
 
+    private val _autoReconnectAdapter = MutableStateFlow(prefs.getBoolean(KEY_AUTO_RECONNECT, true))
+    val autoReconnectAdapter: StateFlow<Boolean> = _autoReconnectAdapter.asStateFlow()
+
     private val _dashboardLayout = MutableStateFlow(
         DashboardLayout.decode(prefs.getString(KEY_DASHBOARD_LAYOUT, null)),
     )
@@ -160,6 +163,11 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_TRIPS, enabled).apply()
     }
 
+    fun setAutoReconnectAdapter(enabled: Boolean) {
+        _autoReconnectAdapter.value = enabled
+        prefs.edit().putBoolean(KEY_AUTO_RECONNECT, enabled).apply()
+    }
+
     fun setDashboardLayout(layout: DashboardLayout) {
         _dashboardLayout.value = layout
         prefs.edit().putString(KEY_DASHBOARD_LAYOUT, layout.encode()).apply()
@@ -184,6 +192,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ALERT_FAULTS = "alert_fault_codes"
         private const val KEY_SERVICE_REMINDER = "service_reminder_enabled"
         private const val KEY_AUTO_TRIPS = "auto_trips_enabled"
+        private const val KEY_AUTO_RECONNECT = "auto_reconnect_adapter"
         private const val KEY_DASHBOARD_LAYOUT = "dashboard_layout"
         private const val KEY_LAST_ADAPTER = "last_adapter"
     }

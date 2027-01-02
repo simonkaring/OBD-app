@@ -178,6 +178,54 @@ final class BluetoothManagerTests: XCTestCase {
         manager.disconnect()
         XCTAssertEqual(delegate.states, [.scanning, .disconnected])
     }
+
+    @MainActor
+    func testAutoReconnectRetryScheduledOnlyWhileEnabledAndSaved() {
+        let defaults = UserDefaults.standard
+        let savedID = defaults.object(forKey: BluetoothManager.lastPeripheralIDKey)
+        let savedPref = defaults.object(forKey: BluetoothManager.autoReconnectKey)
+        defer {
+            restore(defaults, key: BluetoothManager.lastPeripheralIDKey, value: savedID)
+            restore(defaults, key: BluetoothManager.autoReconnectKey, value: savedPref)
+        }
+
+        defaults.set(true, forKey: BluetoothManager.autoReconnectKey)
+        defaults.removeObject(forKey: BluetoothManager.lastPeripheralIDKey)
+        let manager = BluetoothManager()
+
+        // No saved adapter: nothing to retry.
+        manager.retryConnectionLater()
+        XCTAssertFalse(manager.isAutoReconnectRetryScheduled)
+
+        defaults.set(UUID().uuidString, forKey: BluetoothManager.lastPeripheralIDKey)
+        manager.retryConnectionLater()
+        XCTAssertTrue(manager.isAutoReconnectRetryScheduled)
+
+        // Turning the pref off stops the pending timer and blocks new retries.
+        defaults.set(false, forKey: BluetoothManager.autoReconnectKey)
+        manager.applyAutoReconnectPreference()
+        XCTAssertFalse(manager.isAutoReconnectRetryScheduled)
+        manager.retryConnectionLater()
+        XCTAssertFalse(manager.isAutoReconnectRetryScheduled)
+
+        // Turning it back on while disconnected starts retrying again.
+        defaults.set(true, forKey: BluetoothManager.autoReconnectKey)
+        manager.applyAutoReconnectPreference()
+        XCTAssertTrue(manager.isAutoReconnectRetryScheduled)
+
+        // Forgetting the adapter clears both the timer and its saved identifier.
+        manager.forgetSavedAdapter()
+        XCTAssertFalse(manager.isAutoReconnectRetryScheduled)
+        XCTAssertNil(defaults.string(forKey: BluetoothManager.lastPeripheralIDKey))
+    }
+
+    private func restore(_ defaults: UserDefaults, key: String, value: Any?) {
+        if let value {
+            defaults.set(value, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
 }
 
 @MainActor

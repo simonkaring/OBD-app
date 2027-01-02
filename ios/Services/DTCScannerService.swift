@@ -252,6 +252,7 @@ public final class DTCScannerService: ObservableObject {
                 self?.scanErrorMessage = "Profile restoration failed. Reconnect the scanner."
                 self?.scanSucceeded = false
                 connection.disconnect()
+                connection.retryConnectionLater()
             }
             self?.isScanning = false
             self?.scanProgress = 1
